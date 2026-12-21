@@ -37,7 +37,12 @@ export class GLBInspector {
      for(let i=0;i<sampleCount;i++){
       const sum=weights.getX(i)+weights.getY(i)+weights.getZ(i)+weights.getW(i);
       checkedWeightVertices++;
-      if(!Number.isFinite(sum)||sum<0.98||sum>1.02)invalidWeightVertices++;\n      if(object.skeleton){\n       const jointIndices=[indices.getX(i),indices.getY(i),indices.getZ(i),indices.getW(i)];\n       const jointWeights=[weights.getX(i),weights.getY(i),weights.getZ(i),weights.getW(i)];\n       for(let j=0;j<4;j++)if(jointWeights[j]>0&&jointIndices[j]>=object.skeleton.bones.length)invalidBoneIndices++;\n      }
+      if(!Number.isFinite(sum)||sum<0.98||sum>1.02)invalidWeightVertices++;
+      if(object.skeleton){
+       const jointIndices=[indices.getX(i),indices.getY(i),indices.getZ(i),indices.getW(i)];
+       const jointWeights=[weights.getX(i),weights.getY(i),weights.getZ(i),weights.getW(i)];
+       for(let j=0;j<4;j++)if(jointWeights[j]>0&&jointIndices[j]>=object.skeleton.bones.length)invalidBoneIndices++;
+      }
      }
     }
    });
@@ -49,7 +54,14 @@ export class GLBInspector {
     arms:names.some(n=>/arm|shoulder|hand|wrist/.test(n)),
     legs:names.some(n=>/leg|thigh|calf|foot|ankle/.test(n))
    };
-   const skeletonDetails=[...skeletons].map((skeleton,index)=>{\n    const boneSet=new Set(skeleton.bones);\n    const bones=skeleton.bones.map(bone=>({name:bone.name||'(unnamed)',parent:bone.parent?.name||null,parentInSkeleton:boneSet.has(bone.parent)}));\n    const roots=bones.filter(bone=>!bone.parentInSkeleton).map(bone=>bone.name);\n    if(roots.length>1)findings.warnings.push('Skeleton '+(index+1)+' has '+roots.length+' root bones; verify the intended hierarchy.');\n    return {index:index+1,boneCount:bones.length,rootBones:roots,bones};\n   });\n   const clips=(gltf.animations||[]).map(clip=>{
+   const skeletonDetails=[...skeletons].map((skeleton,index)=>{
+    const boneSet=new Set(skeleton.bones);
+    const bones=skeleton.bones.map(bone=>({name:bone.name||'(unnamed)',parent:bone.parent?.name||null,parentInSkeleton:boneSet.has(bone.parent)}));
+    const roots=bones.filter(bone=>!bone.parentInSkeleton).map(bone=>bone.name);
+    if(roots.length>1)findings.warnings.push('Skeleton '+(index+1)+' has '+roots.length+' root bones; verify the intended hierarchy.');
+    return {index:index+1,boneCount:bones.length,rootBones:roots,bones};
+   });
+   const clips=(gltf.animations||[]).map(clip=>{
     let unresolved=0;
     for(const track of clip.tracks){
      try{
@@ -64,7 +76,8 @@ export class GLBInspector {
    if(skeletons.size>1)findings.warnings.push('Multiple independent skeletons found ('+skeletons.size+').');
    if(skinnedMeshCount&&boneNames.size<15)findings.warnings.push('Skeleton has fewer than 15 named/unique bones; humanoid rig completeness may be limited.');
    for(const [region,present] of Object.entries(regions))if(skinnedMeshCount&&!present)findings.warnings.push('Humanoid bone region not recognized: '+region+'.');
-   if(checkedWeightVertices&&invalidWeightVertices)findings.warnings.push(invalidWeightVertices+' of '+checkedWeightVertices+' sampled vertices have skin-weight sums outside 0.98–1.02.');\n   if(invalidBoneIndices)findings.errors.push(invalidBoneIndices+' sampled non-zero skin influences reference bone indices outside their skeleton.');
+   if(checkedWeightVertices&&invalidWeightVertices)findings.warnings.push(invalidWeightVertices+' of '+checkedWeightVertices+' sampled vertices have skin-weight sums outside 0.98–1.02.');
+   if(invalidBoneIndices)findings.errors.push(invalidBoneIndices+' sampled non-zero skin influences reference bone indices outside their skeleton.');
    if(!clips.length)findings.warnings.push('No animation clips are embedded.');
    const unresolved=clips.reduce((sum,clip)=>sum+clip.unresolved,0);
    if(unresolved)findings.warnings.push(unresolved+' animation tracks target nodes that could not be resolved.');
@@ -79,7 +92,8 @@ export class GLBInspector {
    const report={
     asset:url,meshCount:meshes.length,vertexCount,skinnedMeshCount,skeletonCount:skeletons.size,
     boneCount:boneNames.size,boneNames:[...boneNames].sort(),regions,
-    skinWeights:{sampledVertices:checkedWeightVertices,invalidVertices:invalidWeightVertices,invalidBoneIndices},\n    skeletons:skeletonDetails,
+    skinWeights:{sampledVertices:checkedWeightVertices,invalidVertices:invalidWeightVertices,invalidBoneIndices},
+    skeletons:skeletonDetails,
     animations:clips,materialCount:materials.size,textureCount:textures.size,
     dimensions:{width:size.x,height:size.y,depth:size.z,minY:bounds.min.y},
     compatibility:{avatar:avatarCompatible?'candidate':'not established',object:meshes.length&&!findings.errors.length?'candidate':'not established',

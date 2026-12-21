@@ -104,7 +104,7 @@ export class AssetBrowser {
    summary.textContent='Technical details';details.append(summary);
    const pre=document.createElement('pre');pre.textContent=JSON.stringify({
     meshes:report.meshCount,vertices:report.vertexCount,skinnedMeshes:report.skinnedMeshCount,
-    skeletons:report.skeletonCount,bones:report.boneNames,recognizedRegions:report.regions,
+    skeletons:report.skeletonCount,skeletonHierarchy:report.skeletons,bones:report.boneNames,recognizedRegions:report.regions,
     skinWeights:report.skinWeights,animations:report.animations,materials:report.materialCount,
     textures:report.textureCount,dimensions:report.dimensions
    },null,2);details.append(pre);this.reportElement.append(details);
