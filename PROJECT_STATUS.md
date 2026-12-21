@@ -55,3 +55,20 @@ Before implementation, inspect the current CORE 3.0 repository and confirm the s
 - Git branch: `main`
 - What was actually verified: Documentation files and Obsidian source notes were committed to the repository.
 - Known limitations: No viable 3D world environment has been demonstrated; no application/runtime acceptance has been completed.
+
+## Release workflow status
+
+**Decision:** DEC-010 is accepted. CORE 3.0 is to use Development → Testing → Staging → Live with a protected administration/control interface and explicit owner approval for promotion.
+
+**Implementation status:** Not implemented or verified. No development URL, staging deployment, deployment runner, test-job interface, or release administration UI is currently claimed to exist.
+
+**Next infrastructure work:**
+- Inspect the repository's actual source/build structure and current GitHub workflow capabilities.
+- Inspect Ubuntu/Apache virtual hosts, document roots, DNS/available hostnames, PHP/runtime versions, service accounts, permissions, and existing deployment directories.
+- Agree the development URL and deployment roots from verified host facts.
+- Design isolated environment configuration/data/log paths and a least-privilege runner.
+- Implement a small administration control surface and automated checks, then verify a real browser session at the development URL.
+- Keep the Phase 1 integrated Three.js environment proof as the first game-runtime acceptance gate.
+
+Do not infer that a pushed commit is deployed merely because it exists on GitHub. Display and verify the exact deployed commit SHA in each environment. Do not use production data or credentials in development/staging.
+
