@@ -1,7 +1,7 @@
 DirectoryIndex index.php
 RewriteEngine On
 RewriteRule ^(?:app|config|tests|docs|\.agents|\.git)(?:/|$) - [F,L,NC]
-RewriteRule ^(?:\.env|\.gitignore|.*\.(?:md|lock|ya?ml|xml|log|sql|sh|bat|ps1))$ - [F,L,NC]
+RewriteRule ^(?:\.env|\.gitignore|\.htaccess|.*\.(?:md|lock|ya?ml|xml|log|sql|sh|bat|ps1))$ - [F,L,NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [QSA,L]

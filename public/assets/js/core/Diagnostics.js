@@ -1,6 +1,8 @@
 export class Diagnostics {
  constructor(endpoint) {
-  this.endpoint=endpoint; this.runtimeId=crypto.randomUUID().replaceAll('-',''); this.events=[]; this.timer=null; this.started=performance.now();
+  this.endpoint=endpoint;
+  this.runtimeId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  this.events=[]; this.timer=null; this.started=performance.now();
   this.record('browser_instance_created',{user_agent:navigator.userAgent,platform:navigator.platform,language:navigator.language,
    viewport_width:innerWidth,viewport_height:innerHeight,device_pixel_ratio:devicePixelRatio,visibility:document.visibilityState,route:location.pathname});
  }
