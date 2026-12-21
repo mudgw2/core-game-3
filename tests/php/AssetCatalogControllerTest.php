@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-require dirname(__DIR__, 2) . '/app/Http/AssetCatalogController.php';
-
 use Core\\Http\\AssetCatalogController;
+
+require dirname(__DIR__, 2) . '/app/Http/AssetCatalogController.php';
 
 $root = sys_get_temp_dir() . '/core-asset-catalog-' . bin2hex(random_bytes(5));
 $models = $root . '/models';
