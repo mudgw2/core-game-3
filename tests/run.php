@@ -13,12 +13,12 @@ $phpTestOutput=[];$phpTestStatus=0;
 exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/tests/php/AssetCatalogControllerTest.php').' 2>&1',$phpTestOutput,$phpTestStatus);
 if($phpTestStatus!==0)$failed[]="PHP asset catalog tests failed: ".implode("\n",$phpTestOutput);
 $nodeOutput=[];$nodeStatus=0;
-$nodeCommand='node --test '.escapeshellarg($root.'/tests/js/PlayerAnimationController.test.mjs').' '.escapeshellarg($root.'/tests/js/PlayerController.test.mjs').' 2>&1';
+$nodeCommand='node --test '.escapeshellarg($root.'/tests/js/PlayerAnimationController.test.mjs').' '.escapeshellarg($root.'/tests/js/PlayerController.test.mjs').' '.escapeshellarg($root.'/tests/js/AvatarOrientation.test.mjs').' 2>&1';
 exec($nodeCommand,$nodeOutput,$nodeStatus);
 if($nodeStatus!==0)$failed[]="JavaScript tests failed: ".implode("\n",$nodeOutput);
 $jsFiles=[
  '/public/assets/js/main.js','/public/assets/js/core/GameRuntime.js',
- '/public/assets/js/world/World.js','/public/assets/js/assets/AvatarLoader.js',
+ '/public/assets/js/world/World.js','/public/assets/js/assets/AvatarLoader.js','/public/assets/js/assets/AvatarOrientation.js',
  '/public/assets/js/assets/AssetBrowser.js','/public/assets/js/assets/GLBInspector.js',
  '/public/assets/js/assets/ObjectPreviewLoader.js','/public/assets/js/player/PlayerController.js',
  '/public/assets/js/player/PlayerAnimationController.js','/public/assets/js/camera/FollowCamera.js'
