@@ -141,3 +141,35 @@ Resolve each decision with evidence from the proof or an explicit owner approval
 DEC-009 makes exception handling and operational logging mandatory. Use narrow try/catch/finally boundaries around failure-prone operations and lifecycle transitions. Do not wrap every line mechanically, use exceptions for normal validation, swallow errors, or continue with partially initialized state. Preserve error causes/stacks, report actionable context, and guarantee cleanup where possible.
 
 A shared structured logging design must cover server request/service/persistence operations and the browser runtime. Each browser instance creates a correlation ID and records startup stage/timing, app build, browser/platform, viewport/device pixel ratio, WebGL capability, Three.js/renderer initialization, scene/camera/input/world/player subsystem outcomes, critical asset load results, runtime errors, unhandled promise rejections, critical network failures, WebGL context loss/restoration, and cleanup. Browser diagnostics are sent to a protected server endpoint; server-side validation, sanitization, field allowlisting, size/rate limits, and correlation are required before persistence. Persist text or JSON (prefer JSON Lines) in a private /log or /logs directory outside the public document root, with restrictive permissions and rotation/retention. Exclude secrets and unnecessary personal data. Logging must be best-effort and must not stall or crash the browser runtime. Test normal and induced failure paths, including inaccessible log storage.
+
+## 11. Development, testing, staging, and live environments
+
+DEC-010 establishes a four-stage release lifecycle.
+
+### Development
+A dedicated browser-accessible URL serves the current selected development commit. It is the place for rapid visual and interactive work on the integrated Three.js environment. The UI and server must report the exact deployed commit SHA, commit message, and deployment timestamp so a Git push is not confused with a successful deployment.
+
+### Testing
+A constrained server-side runner executes the required checks against the exact immutable candidate artifact/commit. The initial suite should grow with the codebase and include PHP/JavaScript syntax, unit and integration tests, dependency/version and architecture policy checks (including a prohibition on Babylon.js), logging/security checks, and browser tests where practical. Manual visual/interactive acceptance remains mandatory for the 3D environment gate. A failed or missing required check blocks promotion.
+
+### Staging
+Staging hosts the same candidate artifact that passed Testing. It must be isolated from Development and Live in mutable data, credentials, configuration, and logs while remaining as close to Live as practical. The owner reviews the actual browser application here before approval.
+
+### Live
+Live receives only an explicitly owner-approved artifact. No automatic promotion is permitted. Retain the last known-good release for code rollback; data/schema changes require separately planned backups and recovery.
+
+### Administration/control interface
+The initial administration interface is an operational release dashboard, not yet the complete game administration system. It must show:
+- Each environment's URL, status, deployed commit SHA/message, and deployment time.
+- Candidate commit/artifact identity and change summary.
+- Required test names, status, timestamps, and actionable failure output.
+- Current stage, promotion eligibility, owner approval/rejection, and promotion history.
+- Deployment/job activity and correlated logs without exposing secrets.
+
+Actions must be authenticated, authorized, CSRF-protected, explicitly confirmed, and audited. The browser-facing PHP application must not execute arbitrary commands. A separate least-privilege runner accepts only allowlisted job types and validated immutable commit/artifact identifiers. The mechanism for receiving pushes and scheduling jobs is intentionally unresolved until the repository and server are inspected.
+
+### Environment isolation and deployment facts
+Keep source, build artifacts, per-environment configuration, mutable data, logs, backups, and secrets separate. Development and staging must not share production credentials or writable production data. Keep runtime logs outside the public document root. Do not put environment deployment copies inside the source repository.
+
+The exact development/staging hostnames, Apache virtual hosts, document roots, deployment paths, service users, and job runner are host-specific facts. Inspect and verify them before implementation; never guess them or silently change existing server configuration.
+
