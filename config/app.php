@@ -28,20 +28,6 @@ return [
             'url_prefix' => '/core-game-3/public/assets/models/avatars',
         ],
         [
-            'key' => 'object',
-            'label' => 'OBJECTS',
-            'category' => 'object',
-            'directory' => $projectRoot . '/public/assets/models/objects',
-            'url_prefix' => '/core-game-3/public/assets/models/objects',
-        ],
-        [
-            'key' => 'equipment',
-            'label' => 'EQUIPMENT',
-            'category' => 'equipment',
-            'directory' => $projectRoot . '/public/assets/models/equipment',
-            'url_prefix' => '/core-game-3/public/assets/models/equipment',
-        ],
-        [
             'key' => 'candidate',
             'label' => 'UNAPPROVED CANDIDATES',
             'category' => 'candidate',
