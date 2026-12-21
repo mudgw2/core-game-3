@@ -9,6 +9,7 @@ use SplFileInfo;
 final class AssetCatalogController
 {
     private const MAX_ASSETS = 300;
+    private const APPROVED_AVATAR_URL = '/core-game-3/public/assets/models/avatars';
 
     public function __construct(private readonly array $sources) {}
 
@@ -27,52 +28,81 @@ final class AssetCatalogController
     public function catalog(): array
     {
         $assets = [];
+        $approvedAvatarDirectory = realpath(dirname(__DIR__, 2) . '/public/assets/models/avatars');
+
         foreach ($this->sources as $source) {
-            if (!is_array($source) || !isset($source['key'], $source['label'], $source['directory'], $source['url_prefix'])) continue;
+            if (!is_array($source) || !isset(
+                $source['key'],
+                $source['label'],
+                $source['category'],
+                $source['directory'],
+                $source['url_prefix']
+            )) {
+                continue;
+            }
+
+            $category = (string) $source['category'];
+            if (!in_array($category, ['avatar', 'object', 'equipment', 'candidate'], true)) {
+                continue;
+            }
+
             $root = realpath((string) $source['directory']);
-            if ($root === false || !is_dir($root) || !is_readable($root)) continue;
+            if ($root === false || !is_dir($root) || !is_readable($root)) {
+                continue;
+            }
+
+            // Avatar approval is represented by physical placement in the one
+            // owner-designated approved directory. No other source can supply avatars.
+            if ($category === 'avatar' && (
+                $approvedAvatarDirectory === false
+                || $root !== $approvedAvatarDirectory
+                || rtrim((string) $source['url_prefix'], '/') !== self::APPROVED_AVATAR_URL
+            )) {
+                continue;
+            }
+
             try {
-                // Deliberately non-recursive: only GLBs directly inside each
-                // configured directory are eligible for this catalog source.
+                // Only direct physical GLB files are eligible. Never recurse,
+                // follow symlinks, infer categories from filenames, or search elsewhere.
                 $iterator = new FilesystemIterator($root, FilesystemIterator::SKIP_DOTS);
                 foreach ($iterator as $file) {
-                    if (!$file instanceof SplFileInfo || !$file->isFile() || $file->isLink()) continue;
-                    if (strtolower($file->getExtension()) !== 'glb') continue;
+                    if (!$file instanceof SplFileInfo || !$file->isFile() || $file->isLink()) {
+                        continue;
+                    }
+                    if (strtolower($file->getExtension()) !== 'glb') {
+                        continue;
+                    }
+
                     $realFile = realpath($file->getPathname());
-                    if ($realFile === false || dirname($realFile) !== $root) continue;
-                    $relative = $file->getFilename();
-                    $segments = rawurlencode($relative);
-                    $category = isset($source['category'])
-                        ? (string) $source['category']
-                        : ((string) $source['key'] === 'candidate' ? 'candidate' : $this->categoryFor($relative));
-                    if (!in_array($category, ['avatar', 'object', 'equipment', 'candidate'], true)) continue;
+                    if ($realFile === false || dirname($realFile) !== $root) {
+                        continue;
+                    }
+
+                    $filename = $file->getFilename();
                     $assets[] = [
-                        'id' => (string) $source['key'] . ':' . $relative,
-                        'name' => $this->displayName(pathinfo($relative, PATHINFO_FILENAME)),
+                        'id' => (string) $source['key'] . ':' . $filename,
+                        'name' => $this->displayName(pathinfo($filename, PATHINFO_FILENAME)),
                         'category' => $category,
                         'source' => (string) $source['label'],
-                        'url' => rtrim((string) $source['url_prefix'], '/') . '/' . $segments,
+                        'url' => rtrim((string) $source['url_prefix'], '/') . '/' . rawurlencode($filename),
                         'size_bytes' => $file->getSize(),
                     ];
-                    if (count($assets) >= self::MAX_ASSETS) break 2;
+
+                    if (count($assets) >= self::MAX_ASSETS) {
+                        break 2;
+                    }
                 }
             } catch (\\UnexpectedValueException $exception) {
                 error_log('CORE asset catalog scan failed: ' . $exception->getMessage());
             }
         }
+
         usort($assets, static fn(array $a, array $b): int =>
             [$a['category'], strtolower($a['name']), $a['source']]
             <=> [$b['category'], strtolower($b['name']), $b['source']]
         );
-        return $assets;
-    }
 
-    private function categoryFor(string $relativePath): string
-    {
-        $path = strtolower(str_replace('\\\\', '/', $relativePath));
-        if (preg_match('~(^|/)(avatar|avatars|character|characters)(/|$)~', $path)) return 'avatar';
-        if (preg_match('~(^|/)(equipment|gear|weapons|armor|armour)(/|$)~', $path)) return 'equipment';
-        return 'object';
+        return $assets;
     }
 
     private function displayName(string $filename): string
