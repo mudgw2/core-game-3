@@ -23,3 +23,59 @@ Record decisions that have been explicitly approved. Do not turn suggestions or 
 - **Decision:** CORE 3.0 uses Three.js for 3D rendering. Babylon.js must not be introduced.
 - **Context:** Explicit project direction from the owner.
 - **Consequences:** Dependencies, implementation, tests, and documentation must remain consistent with Three.js.
+
+## DEC-002 — Free and open-source tooling only
+
+- **Status:** Accepted
+- **Date:** 2026-12-21
+- **Decision:** Use free/open-source development tools, libraries, and dependencies. CORE 3.0 is a personal hobby project with no budget for commercial tooling. Do not make paid subscriptions, commercial SDKs, paid asset pipelines, or paid service tiers required for development or operation.
+- **Context:** Explicit project direction from the owner.
+- **Consequences:** Evaluate licensing and actual costs before adoption. A free tier that imposes a critical paid upgrade for the intended workflow is not an acceptable foundational dependency. Prefer self-hostable tools where practical.
+
+## DEC-003 — Current stable JavaScript library versions
+
+- **Status:** Accepted
+- **Date:** 2026-12-21
+- **Decision:** Prefer the latest stable release of each JavaScript library that is compatible with the project runtime and the rest of the dependency set.
+- **Context:** Explicit project direction from the owner.
+- **Consequences:** Check official release information when selecting/upgrading dependencies; avoid prereleases and nightly builds unless separately approved for a specific experiment; record exact versions and use lockfiles or equivalent reproducible version records. Do not upgrade blindly when a newer major release is incompatible or introduces an unacceptable migration risk.
+
+## DEC-004 — Modular code; no monolithic pages
+
+- **Status:** Accepted
+- **Date:** 2026-12-21
+- **Decision:** Keep application code split into focused, cohesive files and modules. Do not put unrelated page, domain, persistence, rendering, input, networking, and UI responsibilities into giant PHP or JavaScript files.
+- **Context:** Explicit project direction from the owner, including the need to limit broad AI-generated changes and hallucinated cross-cutting edits.
+- **Consequences:** Entry points and pages may coordinate components but must not contain entire feature implementations. Define clear responsibility and contracts; avoid arbitrary micro-file fragmentation.
+
+## DEC-005 — 3D environment proof before wider game commitment
+
+- **Status:** Accepted
+- **Date:** 2026-12-21
+- **Decision:** Establish and demonstrate a viable, navigable Three.js 3D environment before committing to broader application and gameplay implementation.
+- **Context:** The owner requires evidence that a playable world environment can be built, due to unresolved environment/rendering failures in prior CORE versions.
+- **Consequences:** The first implementation milestone must have observable browser acceptance criteria, including real asset display, visible world/terrain, player movement, camera behavior, and ground interaction. Static checks or successful asset loading alone do not pass this gate. Broader gameplay work must not be used to obscure or bypass the proof.
+
+## DEC-006 — Seed-driven world generation and UWP
+
+- **Status:** Accepted in principle; detailed semantics to be reconciled with source notes
+- **Date:** 2026-12-21
+- **Decision:** Treat seed values and UWP as important, explicit parts of world generation and world data. Keep the seed's deterministic-generation role distinct from the UWP's role as a structured description/profile of a world. The exact UWP definition and field mappings must be confirmed against the owner's design notes before implementation.
+- **Context:** Explicit project direction from the owner. Existing source notes also establish deterministic seeded universe identity and generation.
+- **Consequences:** Generation should be reproducible for a given seed, generator version, and configuration. Persisted world profiles and changes must remain compatible and separately versioned. Do not silently assume field semantics or treat a UWP as a substitute for a seed.
+
+## DEC-007 — Server and development workflow
+
+- **Status:** Accepted
+- **Date:** 2026-12-21
+- **Decision:** The primary development workflow uses Visual Studio Code and Git, with the application hosted on an Ubuntu Apache2 server to which the owner has full CLI access. Blender is installed on that server.
+- **Context:** Environment details supplied by the owner.
+- **Consequences:** Prefer reproducible commands and repository-visible changes. Request exact CLI output when host inspection is required. Verify Blender's version, path, permissions, and headless behavior before designing a workflow around it. Blender is a potential future tool for asset generation/processing, not yet an adopted runtime dependency.
+
+## DEC-008 — Multiplayer library remains undecided
+
+- **Status:** Proposed
+- **Date:** 2026-12-21
+- **Decision:** Select a multiplayer networking library only after evaluating candidates against CORE's browser client, PHP backend, server-authoritative state needs, persistence, deployment, security, reconnection, and hosting constraints. CORE 2's prior use of Colyseus is evidence to inspect, not automatic approval for CORE 3.0.
+- **Context:** The owner requires the multiplayer library to be defined, but no candidate has yet been approved.
+- **Consequences:** Do not introduce a multiplayer dependency until the evaluation and decision are recorded. The initial 3D environment proof should remain independently testable without multiplayer unless the owner explicitly changes its acceptance scope.
