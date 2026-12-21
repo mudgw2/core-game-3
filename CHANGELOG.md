@@ -5,10 +5,11 @@ Record meaningful, user-visible or architectural changes. Do not use this file a
 ## Unreleased
 
 ### Added
-- Added the initial AI development governance and documentation framework.
+- Added explicit avatar forward-axis normalization and regression tests.
+- Added visible per-category asset counts, including candidate GLBs, to the workbench filters.
 
 ### Changed
-- None.
+- Default and candidate avatar imports now correct +Z-authored models to the runtime's local -Z forward convention.
 
 ### Fixed
-- None.
+- Addressed the apparent reversed W/S locomotion caused by avatar forward orientation not matching the player controller's coordinate convention.
