@@ -21,7 +21,7 @@ A page may coordinate components, but it must not contain the entire feature. Sp
 
 ## 3. Free and open-source tooling
 
-CORE is a personal hobby project with no commercial tooling budget. Use free/open-source tools and libraries. Do not make paid subscriptions, commercial SDKs, paid asset pipelines, or paid service tiers required dependencies.
+CORE is a personal hobby project with no commercial tooling budget. Use tools and libraries that are free to use for the intended personal hobby workflow; prefer open-source options. Do not make paid subscriptions, commercial SDKs, paid asset pipelines, or paid service tiers required dependencies.
 
 Check the license and practical cost of tools and assets before adoption. A nominally free tier is not suitable as a foundational dependency if the required workflow depends on a paid upgrade.
 
