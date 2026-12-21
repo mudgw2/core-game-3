@@ -47,7 +47,7 @@ A successful model-loader callback, a valid mesh buffer, or a static screenshot 
 | Multiplayer | Not selected yet; evaluate candidates before adopting a library |
 | Version control/development | Git and Visual Studio Code |
 
-Use free/open-source tools and libraries only. CORE is a personal hobby project with no budget for commercial tools. Do not introduce paid subscriptions, commercial SDKs, paid asset pipelines, or dependencies whose intended use requires a paid tier.
+Use tools and libraries that are free to use for the intended personal hobby workflow; prefer open-source options. CORE is a personal hobby project with no budget for commercial tools. Do not introduce paid subscriptions, commercial SDKs, paid asset pipelines, or dependencies whose intended use requires a paid tier.
 
 For JavaScript libraries, prefer the latest stable version that is compatible with the project runtime and dependency set. Verify official release information before adoption or upgrade. Do not blindly use nightly, prerelease, or incompatible releases. Record exact versions and keep dependency versions reproducible.
 
