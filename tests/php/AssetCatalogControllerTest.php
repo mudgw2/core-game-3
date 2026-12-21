@@ -6,14 +6,12 @@ use Core\\Http\\AssetCatalogController;
 require dirname(__DIR__, 2) . '/app/Http/AssetCatalogController.php';
 
 $root = sys_get_temp_dir() . '/core-asset-catalog-' . bin2hex(random_bytes(5));
-$projectRoot = dirname(__DIR__, 2);
-$approvedAvatars = $projectRoot . '/public/assets/models/avatars';
+$approvedAvatars = $root . '/public/assets/models/avatars';
 $nested = $approvedAvatars . '/catalog-test-' . bin2hex(random_bytes(3));
 $outsideAvatars = $root . '/wrong-avatars';
 $objects = $root . '/objects';
 $candidates = $root . '/candidates';
 
-mkdir($root, 0777, true);
 mkdir($nested, 0777, true);
 mkdir($outsideAvatars, 0777, true);
 mkdir($objects, 0777, true);
@@ -45,7 +43,7 @@ try {
         ['key' => 'candidate', 'label' => 'Candidates', 'category' => 'candidate', 'directory' => $candidates, 'url_prefix' => '/test/candidates'],
     ];
 
-    $catalog = (new AssetCatalogController($sources))->catalog();
+    $catalog = (new AssetCatalogController($sources, $root))->catalog();
     $byName = [];
     foreach ($catalog as $asset) {
         $byName[$asset['name']] = $asset;
@@ -85,7 +83,7 @@ try {
     }
 
     foreach ([$nested, $approvedAvatars, $outsideAvatars, $objects, $candidates, $root] as $directory) {
-        if (is_dir($directory) && $directory !== $approvedAvatars) {
+        if (is_dir($directory)) {
             rmdir($directory);
         }
     }
