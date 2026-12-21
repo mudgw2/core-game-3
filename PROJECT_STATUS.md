@@ -1,7 +1,7 @@
 # CORE 3.0 — Project Status
 
 **Last updated:** 2026-12-21  
-**Latest implementation commit:** `f0f26ec201e796975686dfcf2fc31dba147f1c2b`
+**Latest implementation commit:** pending final patch SHA
 **Documentation baseline:** 3.0 direction addenda committed to `main`  
 **Verification environment:** Ubuntu server running Apache2; Blender is installed on the same host (owner-reported; version, executable path, permissions, and runtime invocation remain unverified).
 
@@ -13,11 +13,11 @@ A minimal PHP/Three.js development test workbench is present in source. It inclu
 
 ## Current web UI state
 
-A minimal model/avatar workbench and asset library are implemented in source. Candidate models have a separate workbench category and diagnostic report. The rendered UI has not been browser-verified against the no-borders design rule.
+A minimal model/avatar workbench and asset library are implemented in source. Candidate models have a separate workbench category and diagnostic report; category buttons now display discovered asset counts so candidate availability is visible without opening the filter. The rendered UI has not been browser-verified against the no-borders design rule.
 
 ## Current rendering state
 
-A bounded Three.js model/avatar test environment is implemented in source. A/D now rotate the player and W/S move along the player's facing direction; camera orbit remains independent. These changes have automated regression coverage but have not been verified in the actual browser. The environment is not yet an accepted Phase 1 baseline.
+A bounded Three.js model/avatar test environment is implemented in source. The controller uses local -Z as forward; the configured default and candidate avatar import path now rotates +Z-authored GLBs by 180 degrees during loading. A/D rotate the player and W/S move along the player's facing direction; camera orbit remains independent. Orientation mapping has unit-test coverage but still requires visual verification in the actual browser. The environment is not yet an accepted Phase 1 baseline.
 
 ## Available server tooling
 
@@ -35,7 +35,7 @@ A bounded Three.js model/avatar test environment is implemented in source. A/D n
 - Separate unapproved candidate folder at `public/assets/model-candidates/`; candidate binaries are Git-ignored and served to the development workbench.
 - Candidate GLB inspection for meshes/geometry, skeletons/bone regions, sampled skin weights, animation tracks/targets, materials/textures, dimensions, and basic compatibility heuristics.
 - Player control baseline: A/D character turning; W/S movement relative to character facing; independent mouse camera orbit; walk/run/crouch/crawl/jump states.
-- Unit/regression tests for player turning/movement, animation state, and asset catalog classification.
+- Unit/regression tests for player turning/movement, animation state, avatar forward-axis normalization, and asset catalog classification.
 
 These are source-code implementation claims, not claims of successful deployment or browser acceptance.
 
@@ -44,13 +44,13 @@ These are source-code implementation claims, not claims of successful deployment
 - Candidate diagnostics are heuristic and cannot prove correct skin deformation, retargeting, or animation quality.
 - Candidate files are intentionally web-accessible to the development workbench; do not store confidential or restricted assets there.
 - Candidate preview is selected automatically as an avatar when basic skeletal heuristics pass, otherwise as an object. No conversion or retargeting is performed.
-- Character turning and movement have automated tests but still require visual browser verification with the actual avatar. Turn-in-place animation clips are not mapped as a separate state.
+- Avatar forward-axis configuration currently defaults to +Z for the default and candidate GLBs; assets authored facing -Z need an explicit `forwardAxis: 'negative-z'` override when asset metadata support is added. The actual facing direction must still be visually checked. Turn-in-place animation clips are not mapped as a separate state.
 - The workbench's integrated 3D behavior, model orientation, collision/navigation, performance, and cleanup still require browser acceptance.
 
 ## Unverified areas
 
 - Actual browser rendering and interactive acceptance of the Three.js environment.
-- Actual browser verification of character turning, locomotion, animation, and candidate previews.
+- Actual browser verification of character turning, locomotion, animation, avatar forward orientation, and candidate previews.
 - Terrain/world generation and UWP-driven environmental generation.
 - Blender availability and suitability for any future server-side workflow.
 - Multiplayer library and network architecture.
