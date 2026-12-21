@@ -9,6 +9,8 @@ Only record facts that have been inspected or tested. Separate implemented, part
 
 ## Current application state
 
+The asset browser now scans approved avatars exclusively from `public/assets/models/avatars/`; it no longer scans the whole `models/` tree. Candidate GLBs remain isolated in `public/assets/model-candidates/` and appear only in the Candidates filter. The default runtime avatar is selected dynamically from the approved avatar directory; there is no candidate or external-project fallback. If no approved avatar exists, startup reports that condition rather than silently loading an unapproved model.
+
 CORE 3.0 asset isolation is enforced in configuration: asset source filesystem paths are rooted at this repository, CORE 2.0 is no longer registered as an asset source, and the workbench bootstrap avatar points to the existing CORE 3.0 `model-candidates/Elf_Male.glb` because `models/avatars/` is currently empty. This candidate remains unapproved; it is used only to allow the development workbench to initialize while approved avatar assets are prepared. A regression test checks configured asset roots and URLs for cross-project references.
 
 A minimal PHP/Three.js development test workbench is present in source. It includes a bounded test environment, GLB asset catalog, player/avatar loading, camera, locomotion controller, animation controller, and browser/server diagnostics. The integrated browser experience has not yet been accepted.
