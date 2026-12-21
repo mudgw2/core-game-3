@@ -21,7 +21,9 @@ export class AssetBrowser {
    if(!payload||!Array.isArray(payload.assets))throw new Error('Asset catalog returned an invalid response.');
    this.assets=payload.assets.filter(asset=>asset&&typeof asset.id==='string'&&typeof asset.url==='string'
     &&typeof asset.name==='string'&&['avatar','object','equipment','candidate'].includes(asset.category));
-   this.status.textContent=this.assets.length+' GLB model'+(this.assets.length===1?'':'s')+' available.';
+   this.updateFilterCounts();
+   const candidateCount=this.assets.filter(asset=>asset.category==='candidate').length;
+   this.status.textContent=this.assets.length+' GLB model'+(this.assets.length===1?'':'s')+' available · '+candidateCount+' candidate'+(candidateCount===1?'':'s')+'.';
    this.render();
    const current=this.assets.find(asset=>asset.url===this.defaultAvatar);
    if(current)this.selectionStatus.textContent='Current avatar: '+current.name;
@@ -31,6 +33,15 @@ export class AssetBrowser {
    const empty=document.createElement('p');empty.className='asset-empty';
    empty.textContent='The catalog could not be read. Check the browser diagnostics and the assets.php response.';
    this.list.append(empty);
+  }
+ }
+ updateFilterCounts(){
+  const labels={avatar:'Avatars',object:'Objects',equipment:'Equipment',candidate:'Candidates'};
+  for(const button of this.filters.querySelectorAll('button[data-category]')){
+   const category=button.dataset.category;
+   const count=this.assets.filter(asset=>asset.category===category).length;
+   button.textContent=(labels[category]||category)+' ('+count+')';
+   button.setAttribute('aria-label',(labels[category]||category)+', '+count+' models');
   }
  }
  render(){
