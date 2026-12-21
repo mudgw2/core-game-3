@@ -1,7 +1,7 @@
 # CORE 3.0 — Project Status
 
 **Last updated:** 2026-12-21  
-**Latest implementation commit:** pending final patch SHA
+**Latest implementation commit:** `a47f49c54477bc470ae8b23529c262800ce1dbf4`
 **Documentation baseline:** 3.0 direction addenda committed to `main`  
 **Verification environment:** Ubuntu server running Apache2; Blender is installed on the same host (owner-reported; version, executable path, permissions, and runtime invocation remain unverified).
 
