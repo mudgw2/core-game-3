@@ -81,3 +81,10 @@ The application is hosted on Ubuntu with Apache2. The owner has full CLI access 
 ## Open decisions
 
 See the 3.0 system architecture note for the complete list. Key items include exact Three.js version/delivery, browser baseline, terrain and movement algorithms, UWP schema/mappings, generator versioning, multiplayer topology, and persistence concurrency/recovery.
+
+
+## Exception handling and operational observability
+
+Exception handling and structured logging are mandatory engineering requirements (DEC-009). Failure-prone boundaries—including request handling, service operations, persistence, generation, asset loading, browser initialization, network calls, and cleanup—must have deliberate error propagation, recovery, and diagnostics. Do not mechanically wrap every line; use narrow try/catch blocks at meaningful boundaries, preserve stack/cause, avoid swallowed errors, and guarantee cleanup where required.
+
+Each browser instance must generate a correlation ID and report startup milestones, browser/runtime capabilities, Three.js/renderer initialization, critical subsystem initialization, asset outcomes, runtime errors and unhandled rejections, network failures, WebGL context events, and cleanup. A server endpoint validates and sanitizes these events and writes structured text/JSON records under a private application log directory such as /log or /logs, outside the public document root. Apply authentication or abuse protection, field allowlists, size/rate limits, rotation/retention, and strict secret/PII exclusions. The browser sends telemetry; it cannot write directly to the server filesystem. Logging must be best-effort and must not block or crash the game.
