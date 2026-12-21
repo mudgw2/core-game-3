@@ -58,6 +58,10 @@ Final directory structure, coordinate conventions, dependency versions, persiste
 
 ## Current status
 
-Repository initialization only. No game runtime, renderer, backend, or assets have been added yet.
+M1 implementation is committed:
+- Static entry page: `index.html`
+- Renderer and direct GLB load: `src/main.js`
+- Page styling: `src/styles.css`
+- Locally vendored Three.js r170 and its GLTFLoader utility dependency under `assets/vendor/three/0.170.0/`
 
-The first implementation milestone is M1: prove that the actual GLB renders in a minimal Three.js scene. Do not expand scope until that proof is observed in-browser.
+The model binary is not included yet. The inspected CORE 2.0 candidate and exact copy destination are documented in `assets/models/characters/README.md`. M1 remains pending until the unchanged GLB is copied into place and the page is verified in the target browser.
