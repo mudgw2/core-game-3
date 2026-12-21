@@ -79,3 +79,12 @@ Record decisions that have been explicitly approved. Do not turn suggestions or 
 - **Decision:** Select a multiplayer networking library only after evaluating candidates against CORE's browser client, PHP backend, server-authoritative state needs, persistence, deployment, security, reconnection, and hosting constraints. CORE 2's prior use of Colyseus is evidence to inspect, not automatic approval for CORE 3.0.
 - **Context:** The owner requires the multiplayer library to be defined, but no candidate has yet been approved.
 - **Consequences:** Do not introduce a multiplayer dependency until the evaluation and decision are recorded. The initial 3D environment proof should remain independently testable without multiplayer unless the owner explicitly changes its acceptance scope.
+
+## DEC-009 — Exception handling and operational logging are mandatory
+
+- **Status:** Accepted
+- **Date:** 2026-12-21
+- **Decision:** Operational code must use deliberate exception/error handling and structured logging wherever failures can occur and meaningful context or recovery can be provided. Every browser application instance must create correlated startup/diagnostic records, and critical runtime events and failures must be sent to the server and persisted as text or JSON in a private application log directory outside the public document root.
+- **Context:** Explicit owner requirement, informed by the supplied GeeksforGeeks try/catch reference.
+- **Consequences:** Implement shared PHP and browser logging facilities; add a validated, abuse-protected telemetry endpoint; correlate browser and server events; capture startup stages, environment/capability details, critical subsystem initialization, asset outcomes, runtime exceptions/rejections, WebGL failures, and cleanup. Protect secrets and personal data, limit event size/rate/retention, rotate logs, and ensure logging failure does not crash the application. Do not add try/catch mechanically around every line: validate expected conditions normally and catch exceptions at meaningful recovery/reporting boundaries. See AGENTS.md and the architecture notes.
+- **Evidence or source notes:** https://www.geeksforgeeks.org/software-engineering/try-catch-block-in-programming/ (specific exception handling, narrow try blocks, avoid empty catches, cleanup, and logging practices).
