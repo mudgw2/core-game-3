@@ -1,7 +1,7 @@
 # CORE 3.0 — Project Status
 
 **Last updated:** 2026-12-21  
-**Latest implementation commit:** `a47f49c54477bc470ae8b23529c262800ce1dbf4`
+**Latest implementation commit:** `873b734281cbb6eeff4e270bc248e66011102530`
 **Documentation baseline:** 3.0 direction addenda committed to `main`  
 **Verification environment:** Ubuntu server running Apache2; Blender is installed on the same host (owner-reported; version, executable path, permissions, and runtime invocation remain unverified).
 
@@ -17,7 +17,7 @@ A minimal model/avatar workbench and asset library are implemented in source. Ca
 
 ## Current rendering state
 
-A bounded Three.js model/avatar test environment is implemented in source. The controller uses local -Z as forward; the configured default and candidate avatar import path now rotates +Z-authored GLBs by 180 degrees during loading. A/D rotate the player and W/S move along the player's facing direction; camera orbit remains independent. Orientation mapping has unit-test coverage but still requires visual verification in the actual browser. The environment is not yet an accepted Phase 1 baseline.
+A bounded Three.js model/avatar test environment is implemented in source. The controller uses local -Z as forward; the configured default and candidate avatar import path now rotates +Z-authored GLBs by 180 degrees during loading. A/D rotate the player and W/S move along the player's facing direction; camera orbit remains independent. The game canvas suppresses the browser context menu so right-button camera use does not open the native image/context menu; browser behavior still requires owner verification. Orientation mapping has unit-test coverage but still requires visual verification in the actual browser. The environment is not yet an accepted Phase 1 baseline.
 
 ## Available server tooling
 
@@ -67,7 +67,7 @@ Before implementation, inspect the current CORE 3.0 repository and confirm the s
 
 - Git branch: `main`
 - What was actually verified: The candidate directory, catalog integration, GLB inspection module, revised movement controller, and regression tests are committed to `main`.
-- Automated tests: Present in `tests/run.php`, but not executed as part of this GitHub-source patch.
+- Automated tests: The owner ran `php tests/run.php` immediately before the latest context-menu patch; PHP syntax checks (9 files), the asset catalog test, 14 JavaScript tests, and JavaScript syntax checks (11 files) all passed. The latest context-menu patch itself has not yet been retested.
 - Known limitations: No actual browser acceptance or deployment verification has been completed.
 
 ## Release workflow status
