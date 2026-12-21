@@ -20,7 +20,7 @@ The first implementation gate is a working, navigable 3D environment. The archit
 - **Three.js:** the only approved 3D renderer. Babylon.js is prohibited.
 - **Blender:** installed on the Ubuntu Apache2 host; optional future tool for asset generation, conversion, inspection, or batch processing. Verify version/path/permissions/headless use before relying on it.
 - **Multiplayer:** library not yet selected. Candidate evaluation is a separate architecture decision.
-- **Tooling:** free/open-source tools and dependencies only; no paid service or commercial software dependency.
+- **Tooling:** tools and dependencies must be free to use for the intended personal hobby workflow; prefer open-source options; no paid service or commercial software dependency.
 
 For JavaScript libraries, choose the latest stable compatible versions at implementation time. Verify official release information and compatibility, then pin exact versions in the repository's dependency/lock records. Do not assume a version number from memory.
 
@@ -115,7 +115,7 @@ Do not add the library before the decision is recorded. The first local 3D proof
 
 ## 8. Asset and dependency policy
 
-Use free/open-source tools and appropriately licensed assets. Record provenance and license information for third-party assets.
+Use tools and appropriately licensed assets that are free to use for the intended personal hobby workflow; prefer open-source tools. Record provenance and license information for third-party assets.
 
 Use the latest stable compatible JavaScript library versions at the time of adoption. Pin exact versions. Avoid runtime dependencies on remote CDNs where local reproducible dependencies are practical and consistent with the deployment design.
 
