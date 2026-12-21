@@ -49,7 +49,7 @@ export class GameRuntime {
   sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-100,right:100,top:100,bottom:-100});this.scene.add(sun);
  }
  async replaceAvatar(asset){
-  const nextAvatar=await AvatarLoader.load(asset.url,this.diagnostics);
+  const nextAvatar=await AvatarLoader.load(asset.url,this.diagnostics,asset.forwardAxis||this.config.avatarForwardAxis||'positive-z');
   const previousAvatar=this.avatar,previousController=this.animationController;
   if(previousController)previousController.dispose();
   this.avatar=nextAvatar;this.activeAvatarAsset=asset;this.player.add(nextAvatar);
