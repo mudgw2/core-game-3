@@ -20,8 +20,12 @@ export class GameRuntime {
    const avatar=await AvatarLoader.load(this.config.avatarAsset,this.diagnostics);
    this.player=new THREE.Group();this.player.add(avatar);this.player.position.set(0,this.world.getHeightAt(0,0),0);this.scene.add(this.player);
    const clips=avatar.userData.animationClips||[];
-   const idleClip=clips.find(clip=>/idle|stand|neutral/i.test(clip.name));
-   if(idleClip){this.mixer=new THREE.AnimationMixer(avatar);this.mixer.clipAction(idleClip).play();
+   // Prefer an explicitly upright idle. Broad "idle" matching previously selected
+   // Crouch_Idle because it appears earlier in this GLB's animation list.
+   const idleNames=['Idle_A','Idle_Subtle','Idle_Listening','Idle_Talking','Idle_FoldArms'];
+   const idleClip=idleNames.map(name=>clips.find(clip=>clip.name===name)).find(Boolean)
+    ||clips.find(clip=>/^(idle|stand|neutral)(_|$)/i.test(clip.name)&&!/crouch|sit|sleep|zombie/i.test(clip.name));
+   if(idleClip){this.mixer=new THREE.AnimationMixer(avatar);this.mixer.clipAction(idleClip).reset().play();
     this.diagnostics.record('avatar_idle_animation_started',{clip:idleClip.name,duration_seconds:idleClip.duration});}
    else{this.diagnostics.record('avatar_idle_animation_unavailable',{available_clips:clips.map(clip=>clip.name)});}
    this.followCamera=new FollowCamera(this.camera,this.renderer.domElement);
