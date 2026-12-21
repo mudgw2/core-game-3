@@ -8,6 +8,9 @@ return [
     'environment' => 'development',
     'log_directory' => getenv('CORE_LOG_DIRECTORY') ?: '/var/lib/core-game-3/logs',
     'avatar_asset' => '/core-game/assets/models/characters/core-humanoid.glb',
+    // Runtime movement uses local -Z as forward. The current CORE 2 humanoid
+    // and candidate GLBs in this workbench are authored facing local +Z.
+    'avatar_forward_axis' => 'positive-z',
     'asset_catalog_endpoint' => '/core-game-3/assets.php',
     'asset_sources' => [
         [
