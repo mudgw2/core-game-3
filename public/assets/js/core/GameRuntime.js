@@ -19,7 +19,8 @@ export class GameRuntime {
    this.diagnostics.record('webgl_capability_checked',{webgl2:typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext,
     max_texture_size:gl.getParameter(gl.MAX_TEXTURE_SIZE)});
    this.initializeRenderer();this.initializeScene();this.world=new World();this.scene.add(this.world.group);this.diagnostics.record('world_initialized',{kind:'model_test_floor'});
-   this.status.textContent='Loading player model…';
+   if(!this.config.avatarAsset)throw new Error('No approved avatar GLB found. Add an approved model to public/assets/models/avatars/. Unapproved candidates are not used as runtime avatars.');
+   this.status.textContent='Loading approved player avatar…';
    this.player=new THREE.Group();this.player.position.set(0,this.world.getHeightAt(0,0),0);this.scene.add(this.player);
    await this.replaceAvatar({url:this.config.avatarAsset,name:'Default avatar',id:'default-avatar'});
    this.followCamera=new FollowCamera(this.camera,this.renderer.domElement);
