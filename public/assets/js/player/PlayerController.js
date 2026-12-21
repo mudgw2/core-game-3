@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 
 export class PlayerController {
  constructor(player,world,camera){
@@ -25,8 +24,8 @@ export class PlayerController {
    Number(this.keys.has('KeyS')||this.keys.has('ArrowDown'));
   const right=Number(this.keys.has('KeyD')||this.keys.has('ArrowRight'))-
    Number(this.keys.has('KeyA')||this.keys.has('ArrowLeft'));
-  const input=new THREE.Vector2(right,forward),moving=input.lengthSq()>0;
-  if(moving)input.normalize();
+  const inputLength=Math.hypot(right,forward),moving=inputLength>0;
+  const inputX=moving?right/inputLength:0,inputY=moving?forward/inputLength:0;
 
   const crawling=this.keys.has('KeyX'),crouching=!crawling&&this.keys.has('KeyC');
   const running=!crawling&&!crouching&&(this.keys.has('ShiftLeft')||this.keys.has('ShiftRight'));
@@ -34,8 +33,8 @@ export class PlayerController {
   if(moving){
    const yaw=this.camera.yaw,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
    const speed=crawling?this.crawlSpeed:crouching?this.crouchSpeed:running?this.runSpeed:this.walkSpeed;
-   x=THREE.MathUtils.clamp(x+(rx*input.x+fx*input.y)*speed*delta,-this.boundary,this.boundary);
-   z=THREE.MathUtils.clamp(z+(rz*input.x+fz*input.y)*speed*delta,-this.boundary,this.boundary);
+   x=Math.max(-this.boundary,Math.min(this.boundary,x+(rx*inputX+fx*inputY)*speed*delta));
+   z=Math.max(-this.boundary,Math.min(this.boundary,z+(rz*inputX+fz*inputY)*speed*delta));
   }
 
   let jumped=false,landed=false;
