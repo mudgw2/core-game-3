@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use Core\\Http\\AssetCatalogController;
+use Core\Http\AssetCatalogController;
 
 require dirname(__DIR__, 2) . '/app/Http/AssetCatalogController.php';
 
@@ -46,7 +46,7 @@ try {
         throw new RuntimeException('Candidate URL was not constructed as expected.');
     }
 
-    echo "Asset catalog tests passed.\\n";
+    echo "Asset catalog tests passed.\n";
 } finally {
     foreach ([
         $models . '/avatars/Elf_Male.glb',
