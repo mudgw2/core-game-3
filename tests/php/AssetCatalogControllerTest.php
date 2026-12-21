@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use Core\\Http\\AssetCatalogController;
+use Core\Http\AssetCatalogController;
 
 require dirname(__DIR__, 2) . '/app/Http/AssetCatalogController.php';
 
