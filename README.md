@@ -19,10 +19,14 @@ Log file: /var/lib/core-game-3/logs/application.jsonl
 If storage is unavailable, browser telemetry is rejected and PHP emits a warning to the Apache error log.
 
 ## Controls
-- WASD or arrows: move relative to camera heading.
+- WASD or arrows: walk relative to camera heading.
+- Shift + WASD or arrows: run.
+- Space: jump (not available while crouching or crawling).
+- Hold C: crouch; movement uses the crouch-walk animation.
+- Hold X: crawl; X takes precedence if C is also held.
 - Drag pointer: orbit camera.
 - Mouse wheel: zoom.
-- Player height follows the generated terrain surface; movement is constrained to terrain bounds.
+- Player height follows the generated terrain surface; jumping uses gravity and returns to terrain contact. Horizontal movement is constrained to terrain bounds.
 These are proof-stage controls, not a finalized control scheme.
 
 ## Check
