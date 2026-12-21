@@ -9,6 +9,8 @@ Only record facts that have been inspected or tested. Separate implemented, part
 
 ## Current application state
 
+CORE 3.0 asset isolation is enforced in configuration: asset source filesystem paths are rooted at this repository, CORE 2.0 is no longer registered as an asset source, and the workbench bootstrap avatar points to the existing CORE 3.0 `model-candidates/Elf_Male.glb` because `models/avatars/` is currently empty. This candidate remains unapproved; it is used only to allow the development workbench to initialize while approved avatar assets are prepared. A regression test checks configured asset roots and URLs for cross-project references.
+
 A minimal PHP/Three.js development test workbench is present in source. It includes a bounded test environment, GLB asset catalog, player/avatar loading, camera, locomotion controller, animation controller, and browser/server diagnostics. The integrated browser experience has not yet been accepted.
 
 ## Current web UI state
