@@ -36,13 +36,13 @@ An avatar-only page or isolated model viewer is not the requested result.
 - Blender is installed on the Ubuntu Apache2 host and may be used for future asset workflows after verification.
 - Use properly licensed assets and record provenance.
 
+## Code organization
+
+No monolithic PHP pages or giant JavaScript files. Keep page composition, domain logic, persistence, rendering, player controls, camera, networking, and UI responsibilities in cohesive modules. No unnecessary micro-fragmentation.
+
 ## Seeds and UWP
 
 Seeds drive deterministic generation and identity resolution in combination with generator version/configuration. UWP is provisionally the Traveller-style Universal World Profile and describes world characteristics. UWP is not a seed or entity ID. Its schema and exact influence on world/environment generation must be documented before implementation.
-
-## Code organization
-
-No monolithic PHP pages or giant JavaScript files. Keep page composition, domain logic, persistence, rendering, player controls, camera, networking, and UI responsibilities in cohesive modules. Avoid unnecessary micro-fragmentation.
 
 ## Multiplayer
 
@@ -55,3 +55,13 @@ The exact navigation, screens, visual language, player lifecycle, controls, HUD,
 ## Acceptance
 
 For each milestone, define observable acceptance criteria. For 3D behavior, include browser visual and interactive verification; static tests alone are insufficient. Record actual test commands, observed results, and remaining limitations.
+
+## Golden UI rule — no borders
+
+**Do not use borders on UI elements unless the owner explicitly requests them.** This is a project-wide rule, not a suggestion or a default that can be overridden by an agent's design preference.
+
+Do not add borders to panels, cards, containers, sections, buttons, tabs, menus, list items, form controls, or other UI elements by default. Subtle, transparent, low-contrast, and one-pixel borders are still borders and are not exceptions.
+
+Use spacing, alignment, typography, contrast, and restrained surface/background differences to establish hierarchy. Form controls must also be borderless by default; provide clear focus and interaction states without introducing borders. Before considering a UI task complete, inspect the CSS and rendered interface for unintended borders.
+
+A border is allowed only when the owner specifically requests or explicitly approves that bordered treatment.
