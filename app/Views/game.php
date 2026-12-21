@@ -15,7 +15,7 @@ $avatar = htmlspecialchars($config['avatar_asset'], ENT_QUOTES, 'UTF-8');
 <div id="loading-panel" role="status"><span class="eyebrow">CORE 3.0 / DEVELOPMENT</span><h1>Initializing environment</h1><p id="runtime-status">Starting browser runtime…</p></div>
 <div id="runtime-error" role="alert" hidden></div><div id="runtime-hud"><div class="brand">CORE <span>3.0</span></div>
 <div class="runtime-meta"><span>BUILD <?= $build ?></span><span>THREE.JS r<?= substr($version, 2) ?></span></div></div>
-<div id="controls-hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span><span>DRAG TO ORBIT</span><span>SCROLL TO ZOOM</span></div>
+<div id="controls-hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span><span><kbd>SHIFT</kbd> RUN</span><span><kbd>SPACE</kbd> JUMP</span><span><kbd>C</kbd> CROUCH</span><span><kbd>X</kbd> CRAWL</span><span>DRAG TO ORBIT</span><span>SCROLL TO ZOOM</span></div>
 </div></main><script>
 window.CORE_CONFIG = Object.freeze({
  avatarAsset: <?= json_encode($avatar, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
