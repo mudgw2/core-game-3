@@ -44,7 +44,10 @@ final class AssetCatalogController
                     if ($realFile === false || !str_starts_with($realFile, $root . DIRECTORY_SEPARATOR)) continue;
                     $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($realFile, strlen($root) + 1));
                     $segments = array_map('rawurlencode', explode('/', $relative));
-                    $category = (string) $source['key'] === 'candidate' ? 'candidate' : $this->categoryFor($relative);
+                    $category = isset($source['category'])
+                        ? (string) $source['category']
+                        : ((string) $source['key'] === 'candidate' ? 'candidate' : $this->categoryFor($relative));
+                    if (!in_array($category, ['avatar', 'object', 'equipment', 'candidate'], true)) continue;
                     $assets[] = [
                         'id' => (string) $source['key'] . ':' . $relative,
                         'name' => $this->displayName(pathinfo($relative, PATHINFO_FILENAME)),
