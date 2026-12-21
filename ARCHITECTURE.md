@@ -1,41 +1,83 @@
 # CORE 3.0 — Technical Architecture
 
-**Status:** TODO — must be completed from the actual repository and approved Obsidian architecture notes.
+**Status:** Current architecture direction; implementation not yet proven  
+**Last reconciled:** 2026-12-21
 
-## Authority
+## Authority and source notes
 
-The owner's approved Obsidian architecture notes are the source specification. Record their exact note titles/locations and revision dates here when available. This file is a maintained repository reference, not permission to invent architecture.
+The original Obsidian notes remain the historical design starting point. CORE 3.0 updates and clarifications are recorded in:
 
-## Confirmed constraints
+- `docs/obsidian/CORE - Project Overview/CORE 3.0 Direction and Scope.md`
+- `docs/obsidian/CORE - Design Principles/CORE - Design Principles 3.0.md`
+- `docs/obsidian/CORE - System Architecture/CORE - System Architecture 3.0.md`
+- `docs/obsidian/CORE - Data Architecture/CORE - Seeds and UWP.md`
+- `docs/obsidian/CORE - Persistence and Saves/CORE - Persistence and Saves 3.0.md`
+- `docs/obsidian/CORE - Development Roadmap/CORE 3.0 Development Roadmap.md`
 
-- 3D rendering technology: Three.js.
-- Babylon.js is prohibited.
-- Other architectural details remain to be verified against the source notes and current implementation.
+Where earlier notes conflict with these 3.0 updates, the 3.0 updates and accepted records in `DECISIONS.md` take precedence. The original notes are retained as context and are not silently rewritten.
 
-## Application structure
+## Confirmed project constraints
 
-TODO: Document the actual application entry points, routing, backend/runtime, frontend structure, and deployment arrangement.
+- Three.js is the 3D renderer. Babylon.js is prohibited.
+- Free/open-source tools and dependencies only; CORE is a personal hobby project with no commercial tooling budget.
+- Prefer the latest stable compatible JavaScript library releases. Verify official release information and pin exact versions; do not blindly adopt incompatible major versions or prereleases.
+- Code must be modular and cohesive. No monolithic PHP pages or giant JavaScript files.
+- The first implementation gate is a viable, navigable Three.js environment, demonstrated in the actual browser and accepted by the owner.
+- Seeds, generator version/configuration, UWP, generated baseline, and persistent state are distinct concepts.
+- Multiplayer library selection remains open pending evaluation and approval.
+- Ubuntu/Apache2 hosting, owner CLI access, Visual Studio Code, Git, and server-installed Blender are the known development context. Verify server-specific facts before relying on them.
 
-## Subsystems and ownership
+## First implementation gate: 3D environment proof
 
-TODO: List actual subsystems, their responsibilities, and which subsystem owns each piece of state.
+The first runtime milestone must demonstrate an integrated browser environment with:
 
-## Dependency and data flow
+- A real GLB correctly displayed in Three.js.
+- Visible terrain/ground, sky or atmosphere, lighting, and surrounding environment.
+- A correctly scaled player/avatar positioned relative to the ground.
+- Usable camera and input.
+- Demonstrated movement, ground contact, and collision/navigation constraints.
+- Stable initialization, resize, reload, cleanup, and useful diagnostics.
+- Browser-level visual and interactive acceptance.
 
-TODO: Document actual dependencies, initialization order, API boundaries, event/message contracts, and persistence flows.
+A static avatar, isolated model preview, successful GLB request, or geometry-buffer test is insufficient.
 
-## 3D runtime
+## Application architecture
 
-TODO: Document the actual Three.js version, renderer lifecycle, scene ownership, world/terrain pipeline, avatar pipeline, camera, controls, animation, asset paths, and cleanup.
+The intended server-side foundation remains modular object-oriented PHP, with JSON/flat-file storage as the initial direction. Exact implementation details must be established from inspected code and tested contracts.
 
-## Persistence and API contracts
+Keep responsibilities separate:
+- HTTP entry/routing and controllers.
+- Application services/use cases.
+- Domain modules and rules.
+- Persistence interfaces and infrastructure.
+- Browser application shell and page composition.
+- Three.js runtime, world/terrain, assets, camera, player input/movement, and diagnostics.
+- Networking, only after the multiplayer decision is approved.
 
-TODO: Document actual storage formats, schemas, API endpoints, validation, authorization, and compatibility rules.
+Pages and entry points may coordinate components but must not contain entire feature implementations. Split by cohesion and responsibility, not arbitrary line counts.
 
-## Extension rules
+## World generation and data
 
-TODO: Record approved rules for adding modules, services, endpoints, rendering features, and UI features.
+Generation identity must account for seed, generator version, configuration, and applicable world-generation rules. UWP is provisionally the Traveller-style Universal World Profile and must be formally specified before implementing its schema or field mappings.
 
-## Open questions
+Keep separate:
+- Seed and generation inputs.
+- Generator version/configuration.
+- UWP/profile schema and values.
+- Stable universe/world IDs.
+- Generated baseline data.
+- Persistent changes.
 
-- TODO
+The same supported generation inputs should produce equivalent baseline output. Regeneration must not silently erase persistent state.
+
+## Multiplayer
+
+No library is selected. Evaluate Colyseus (used by CORE 2) and alternatives against browser support, server runtime, PHP integration, authoritative state, persistence, synchronization, security, reconnection, deployment, maintenance, and cost. Record the final choice in `DECISIONS.md` before adding a dependency. The first local 3D proof does not depend on multiplayer.
+
+## Hosting and Blender
+
+The application is hosted on Ubuntu with Apache2. The owner has full CLI access and can supply exact command output. Blender is installed on the server and may be useful for future headless asset generation or processing. Verify its version, path, permissions, headless behavior, resource limits, and output validation before designing automation around it.
+
+## Open decisions
+
+See the 3.0 system architecture note for the complete list. Key items include exact Three.js version/delivery, browser baseline, terrain and movement algorithms, UWP schema/mappings, generator versioning, multiplayer topology, and persistence concurrency/recovery.
