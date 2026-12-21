@@ -9,9 +9,12 @@ $files=[
 $failed=[];
 foreach($files as $file){$out=[];$status=0;exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($root.$file).' 2>&1',$out,$status);
  if($status!==0)$failed[]=$file.': '.implode("\n",$out);}
-$phpTestOutput=[];$phpTestStatus=0;
-exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/tests/php/AssetCatalogControllerTest.php').' 2>&1',$phpTestOutput,$phpTestStatus);
-if($phpTestStatus!==0)$failed[]="PHP asset catalog tests failed: ".implode("\n",$phpTestOutput);
+foreach (['AssetCatalogControllerTest.php', 'ProjectAssetBoundaryTest.php'] as $test) {
+ $phpTestOutput=[];$phpTestStatus=0;
+ exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/tests/php/'.$test).' 2>&1',$phpTestOutput,$phpTestStatus);
+ if($phpTestStatus!==0)$failed[]=$test.' failed: '.implode("\n",$phpTestOutput);
+ else $phpOutput[$test]=$phpTestOutput;
+}
 $nodeOutput=[];$nodeStatus=0;
 $nodeCommand='node --test '.escapeshellarg($root.'/tests/js/PlayerAnimationController.test.mjs').' '.escapeshellarg($root.'/tests/js/PlayerController.test.mjs').' '.escapeshellarg($root.'/tests/js/AvatarOrientation.test.mjs').' 2>&1';
 exec($nodeCommand,$nodeOutput,$nodeStatus);
@@ -27,5 +30,6 @@ foreach($jsFiles as $file){$out=[];$status=0;exec('node --check '.escapeshellarg
  if($status!==0)$failed[]=$file.': '.implode("\n",$out);}
 if($failed){fwrite(STDERR,implode("\n\n",$failed)."\n");exit(1);}
 echo 'PHP syntax checks passed for '.count($files)." files.\n";
-echo implode("\n",$phpTestOutput)."\n";echo implode("\n",$nodeOutput)."\n";
+foreach ($phpOutput as $output) echo implode("\n",$output)."\n";
+echo implode("\n",$nodeOutput)."\n";
 echo 'JavaScript syntax checks passed for '.count($jsFiles)." files.\n";
