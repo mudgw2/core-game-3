@@ -146,7 +146,7 @@ Build the planned JSON API and integrations only after stable application servic
 
 ## Cross-phase engineering rules
 
-- Free/open-source tools and libraries only.
+- Tools and libraries must be free to use for the intended personal hobby workflow; prefer open-source options.
 - Latest stable compatible JavaScript library versions, pinned exactly.
 - Three.js only; Babylon.js prohibited.
 - Modular, cohesive code; no monolithic PHP pages or JavaScript files.
