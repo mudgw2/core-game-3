@@ -1,5 +1,7 @@
 import { GameRuntime } from './core/GameRuntime.js';
 import { Diagnostics } from './core/Diagnostics.js';
+import { AssetBrowser } from './assets/AssetBrowser.js';
+
 const diagnostics = new Diagnostics(window.CORE_CONFIG.diagnosticsEndpoint);
 const runtime = new GameRuntime({
  viewport: document.getElementById('game-viewport'), status: document.getElementById('runtime-status'),
@@ -7,7 +9,24 @@ const runtime = new GameRuntime({
  config: window.CORE_CONFIG, diagnostics
 });
 diagnostics.installGlobalHandlers();
-runtime.start().catch((error) => { diagnostics.record('runtime_startup_error', {message:error.message}); runtime.showFailure(error); });
-window.addEventListener('pagehide', () => {
- runtime.dispose(); diagnostics.record('runtime_pagehide'); diagnostics.flush();
-}, {once:true});
+let assetBrowser=null;
+
+runtime.start().then(()=>{
+ assetBrowser=new AssetBrowser({
+  endpoint:window.CORE_CONFIG.assetCatalogEndpoint,
+  list:document.getElementById('asset-list'),
+  status:document.getElementById('asset-library-status'),
+  search:document.getElementById('asset-search'),
+  filters:document.getElementById('asset-filters'),
+  selectionStatus:document.getElementById('asset-selection-status'),
+  defaultAvatar:window.CORE_CONFIG.avatarAsset,
+  onSelectAvatar:asset=>runtime.selectAvatar(asset),
+  onSelectObject:asset=>runtime.selectObject(asset)
+ });
+ return assetBrowser.load();
+}).catch(error=>{
+ diagnostics.record('runtime_startup_error',{message:error.message});runtime.showFailure(error);
+});
+window.addEventListener('pagehide',()=>{
+ assetBrowser?.dispose();runtime.dispose();diagnostics.record('runtime_pagehide');diagnostics.flush();
+},{once:true});

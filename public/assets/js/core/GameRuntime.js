@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import {World} from '../world/World.js';
 import {AvatarLoader} from '../assets/AvatarLoader.js';
+import {ObjectPreviewLoader} from '../assets/ObjectPreviewLoader.js';
 import {PlayerController} from '../player/PlayerController.js';
 import {PlayerAnimationController} from '../player/PlayerAnimationController.js';
 import {FollowCamera} from '../camera/FollowCamera.js';
 
 export class GameRuntime {
  constructor(options){Object.assign(this,options);this.renderer=this.scene=this.camera=this.world=this.player=null;
-  this.controller=this.followCamera=this.resizeObserver=this.mixer=this.animationController=null;this.frameId=0;this.running=false;this.disposed=false;this.contextLost=false;}
+  this.controller=this.followCamera=this.resizeObserver=this.mixer=this.animationController=null;
+  this.avatar=null;this.objectPreview=null;this.activeAvatarAsset=null;this.frameId=0;this.running=false;this.disposed=false;this.contextLost=false;}
  async start(){
   const started=performance.now();
   try{
@@ -16,20 +18,10 @@ export class GameRuntime {
    if(!gl)throw new Error('This browser does not provide a supported WebGL context.');
    this.diagnostics.record('webgl_capability_checked',{webgl2:typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext,
     max_texture_size:gl.getParameter(gl.MAX_TEXTURE_SIZE)});
-   this.initializeRenderer();this.initializeScene();this.world=new World();this.scene.add(this.world.group);this.diagnostics.record('world_initialized');
+   this.initializeRenderer();this.initializeScene();this.world=new World();this.scene.add(this.world.group);this.diagnostics.record('world_initialized',{kind:'model_test_floor'});
    this.status.textContent='Loading player model…';
-   const avatar=await AvatarLoader.load(this.config.avatarAsset,this.diagnostics);
-   this.player=new THREE.Group();this.player.add(avatar);this.player.position.set(0,this.world.getHeightAt(0,0),0);this.scene.add(this.player);
-   const clips=avatar.userData.animationClips||[];
-   // Prefer an explicitly upright idle. Broad "idle" matching previously selected
-   // Crouch_Idle because it appears earlier in this GLB's animation list.
-   const idleNames=['Idle_A','Idle_Subtle','Idle_Listening','Idle_Talking','Idle_FoldArms'];
-   const idleClip=idleNames.map(name=>clips.find(clip=>clip.name===name)).find(Boolean)
-    ||clips.find(clip=>/^(idle|stand|neutral)(_|$)/i.test(clip.name)&&!/crouch|sit|sleep|zombie/i.test(clip.name));
-   this.mixer=new THREE.AnimationMixer(avatar);
-   this.animationController=new PlayerAnimationController(this.mixer,clips,this.diagnostics,THREE.LoopOnce,THREE.LoopRepeat);
-   if(idleClip)this.diagnostics.record('avatar_idle_animation_started',{clip:idleClip.name,duration_seconds:idleClip.duration});
-   else this.diagnostics.record('avatar_idle_animation_unavailable',{available_clips:clips.map(clip=>clip.name)});
+   this.player=new THREE.Group();this.player.position.set(0,this.world.getHeightAt(0,0),0);this.scene.add(this.player);
+   await this.replaceAvatar({url:this.config.avatarAsset,name:'Default avatar',id:'default-avatar'});
    this.followCamera=new FollowCamera(this.camera,this.renderer.domElement);
    this.controller=new PlayerController(this.player,this.world,this.followCamera);
    this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.viewport);this.resize();
@@ -56,11 +48,37 @@ export class GameRuntime {
   const sun=new THREE.DirectionalLight(0xffe7c5,2.2);sun.position.set(-120,180,90);sun.castShadow=true;
   sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-100,right:100,top:100,bottom:-100});this.scene.add(sun);
  }
+ async replaceAvatar(asset){
+  const nextAvatar=await AvatarLoader.load(asset.url,this.diagnostics);
+  const previousAvatar=this.avatar,previousController=this.animationController;
+  if(previousController)previousController.dispose();
+  this.avatar=nextAvatar;this.activeAvatarAsset=asset;this.player.add(nextAvatar);
+  this.mixer=new THREE.AnimationMixer(nextAvatar);
+  this.animationController=new PlayerAnimationController(this.mixer,nextAvatar.userData.animationClips||[],
+   this.diagnostics,THREE.LoopOnce,THREE.LoopRepeat);
+  if(previousAvatar){this.player.remove(previousAvatar);this.disposeModel(previousAvatar);}
+  this.diagnostics.record('active_avatar_changed',{asset:asset.url,clip_count:(nextAvatar.userData.animationClips||[]).length});
+ }
+ async selectAvatar(asset){await this.replaceAvatar(asset);}
+ async selectObject(asset){
+  const nextPreview=await ObjectPreviewLoader.load(asset,this.diagnostics);
+  const previous=this.objectPreview;
+  this.objectPreview=nextPreview;this.player.add(nextPreview);
+  if(previous){this.player.remove(previous);this.disposeModel(previous);}
+  this.diagnostics.record('active_object_changed',{asset:asset.url});
+ }
+ disposeModel(root){
+  root.traverse(object=>{
+   object.geometry?.dispose();
+   if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];
+    materials.forEach(material=>{Object.values(material).forEach(value=>{if(value?.isTexture)value.dispose();});material.dispose();});}
+  });
+ }
  frame(time){
   if(!this.running||this.disposed||this.contextLost)return;
   const delta=Math.min((time-this.lastFrame)/1000,.05);this.lastFrame=time;
   const animationState=this.controller.update(delta);this.animationController?.setState(animationState);this.animationController?.update(delta);
-  this.followCamera.update(delta,this.player.position);this.renderer.render(this.scene,this.camera);
+  this.followCamera.update(delta,this.player.position,this.objectPreview?1.8:0);this.renderer.render(this.scene,this.camera);
   this.frameId=requestAnimationFrame(t=>this.frame(t));
  }
  resize(){
@@ -74,9 +92,8 @@ export class GameRuntime {
  }
  dispose(){
   if(this.disposed)return;this.disposed=true;this.running=false;if(this.frameId)cancelAnimationFrame(this.frameId);
-  this.resizeObserver?.disconnect();if(this.animationController)this.animationController.dispose();else this.mixer?.stopAllAction();this.controller?.dispose();this.followCamera?.dispose();this.world?.dispose();
-  this.player?.traverse(o=>{o.geometry?.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];
-   ms.forEach(m=>{Object.values(m).forEach(v=>{if(v?.isTexture)v.dispose();});m.dispose();});}});
+  this.resizeObserver?.disconnect();this.animationController?.dispose();this.controller?.dispose();this.followCamera?.dispose();this.world?.dispose();
+  if(this.player)this.disposeModel(this.player);
   this.renderer?.dispose();this.renderer?.domElement.remove();this.diagnostics.record('runtime_disposed',{context_lost:this.contextLost});
  }
 }

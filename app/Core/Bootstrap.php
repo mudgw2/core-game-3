@@ -1,7 +1,9 @@
 <?php
 declare(strict_types=1);
+
 namespace Core\Core;
 
+use Core\Http\AssetCatalogController;
 use Core\Http\DiagnosticsController;
 use Core\Http\GameController;
 
@@ -39,6 +41,8 @@ final class Bootstrap
         try {
             if ($method === 'GET' && $path === '/') {
                 (new GameController($config))->show();
+            } elseif ($method === 'GET' && $path === '/assets.php') {
+                (new AssetCatalogController($config['asset_sources']))->show();
             } elseif ($method === 'POST' && $path === '/diagnostics.php') {
                 (new DiagnosticsController($logger))->receive($correlationId);
             } else {

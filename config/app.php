@@ -1,9 +1,27 @@
 <?php
 declare(strict_types=1);
+
+$webRoot = dirname(__DIR__, 2);
+
 return [
-    'build' => '0.1.0-dev',
+    'build' => '0.2.0-dev',
     'environment' => 'development',
     'log_directory' => getenv('CORE_LOG_DIRECTORY') ?: '/var/lib/core-game-3/logs',
     'avatar_asset' => '/core-game/assets/models/characters/core-humanoid.glb',
+    'asset_catalog_endpoint' => '/core-game-3/assets.php',
+    'asset_sources' => [
+        [
+            'key' => 'core3',
+            'label' => 'CORE 3.0',
+            'directory' => $webRoot . '/core-game-3/public/assets/models',
+            'url_prefix' => '/core-game-3/public/assets/models',
+        ],
+        [
+            'key' => 'core2',
+            'label' => 'CORE 2.0 · read only',
+            'directory' => $webRoot . '/core-game/assets/models',
+            'url_prefix' => '/core-game/assets/models',
+        ],
+    ],
     'three_version' => '0.188.0',
 ];

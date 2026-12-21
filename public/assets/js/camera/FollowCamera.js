@@ -9,8 +9,8 @@ export class FollowCamera {
   canvas.addEventListener('pointerdown',this.down);canvas.addEventListener('pointermove',this.move);
   canvas.addEventListener('pointerup',this.up);canvas.addEventListener('pointercancel',this.up);canvas.addEventListener('wheel',this.wheel,{passive:true});
  }
- update(delta,pos){
-  this.target.set(pos.x,pos.y+1.15,pos.z);const horizontal=Math.cos(this.pitch)*this.distance;
+ update(delta,pos,targetOffsetX=0){
+  this.target.set(pos.x+targetOffsetX,pos.y+1.15,pos.z);const horizontal=Math.cos(this.pitch)*this.distance;
   const desired=new THREE.Vector3(this.target.x+Math.sin(this.yaw)*horizontal,
    this.target.y+Math.sin(this.pitch)*this.distance,this.target.z+Math.cos(this.yaw)*horizontal);
   this.camera.position.lerp(desired,1-Math.exp(-8*delta));this.camera.lookAt(this.target);
