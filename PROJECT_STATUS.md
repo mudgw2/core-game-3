@@ -49,8 +49,8 @@ These are source-code implementation claims, not claims of successful deployment
 
 ## Unverified areas
 
-- Three.js environment viability and browser/runtime behavior.
-- GLB asset loading and integrated display.
+- Actual browser rendering and interactive acceptance of the Three.js environment.
+- Actual browser verification of character turning, locomotion, animation, and candidate previews.
 - Terrain/world generation and UWP-driven environmental generation.
 - Blender availability and suitability for any future server-side workflow.
 - Multiplayer library and network architecture.
@@ -66,8 +66,9 @@ Before implementation, inspect the current CORE 3.0 repository and confirm the s
 ## Last known good checkpoint
 
 - Git branch: `main`
-- What was actually verified: Documentation files and Obsidian source notes were committed to the repository.
-- Known limitations: No viable 3D world environment has been demonstrated; no application/runtime acceptance has been completed.
+- What was actually verified: The candidate directory, catalog integration, GLB inspection module, revised movement controller, and regression tests are committed to `main`.
+- Automated tests: Present in `tests/run.php`, but not executed as part of this GitHub-source patch.
+- Known limitations: No actual browser acceptance or deployment verification has been completed.
 
 ## Release workflow status
 
