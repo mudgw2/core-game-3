@@ -109,3 +109,13 @@ Record decisions that have been explicitly approved. Do not turn suggestions or 
 - **Alternatives considered:** Directly editing the live deployment; relying only on manual CLI deployment; automatic promotion after tests. These provide insufficient visibility or approval control for this project.
 - **Evidence or source notes:** Explicit owner approval in the CORE 3.0 development conversation dated 2026-12-21.
 
+
+
+## DEC-011 — CORE 3.0 project isolation
+
+- **Status:** Accepted
+- **Date:** 2026-12-21
+- **Decision:** CORE 3.0 runtime code, assets, configuration, and application-owned resources must be self-contained within the CORE 3.0 project directory. It must never reference, scan, load, or fall back to files in CORE 1, CORE 2, SwarmLord, or another sibling project.
+- **Context:** The owner explicitly requires CORE 3.0 to use its own directory structure and nothing from outside it.
+- **Consequences:** Asset source paths must be rooted at the CORE 3.0 project directory; public asset URLs must remain under the CORE 3.0 application path; automated regression tests must reject cross-project asset paths. Private operational logs may remain outside the public document root only in a dedicated CORE 3.0 private storage directory.
+- **Evidence:** Explicit owner instruction in the CORE 3.0 development conversation dated 2026-12-21.
