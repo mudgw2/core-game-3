@@ -7,6 +7,7 @@ $files=[
  '/app/Http/GameController.php','/config/app.php','/app/Views/game.php'
 ];
 $failed=[];
+$phpOutput=[];
 foreach($files as $file){$out=[];$status=0;exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($root.$file).' 2>&1',$out,$status);
  if($status!==0)$failed[]=$file.': '.implode("\n",$out);}
 foreach (['AssetCatalogControllerTest.php', 'ProjectAssetBoundaryTest.php'] as $test) {
