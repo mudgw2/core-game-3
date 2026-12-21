@@ -60,3 +60,10 @@ CORE 1 and CORE 2 are references, not codebases to overwrite or blindly transpla
 ## 10. Documentation and decisions
 
 Keep proposed, accepted, implemented, tested, and verified states distinct. Record significant technology and architecture decisions with their reasons and consequences. Update this note as the design evolves.
+
+
+## 11. Deliberate exception handling and operational logging
+
+Operational error handling and diagnostics are mandatory, not optional polish. Use narrow, meaningful try/catch/finally boundaries around operations that can fail, especially initialization, network and file I/O, parsing, persistence, asset loading, and cleanup. Validate expected invalid input directly rather than using exceptions for ordinary control flow. Catch only when recovery, contextual reporting, translation, or safe termination is possible; never swallow errors or leave partial initialization looking successful. Preserve stack/cause and clean up resources reliably.
+
+Use shared structured logging throughout operational code. Every browser instance must create a correlation ID and report startup stages, browser/runtime capabilities, Three.js renderer setup, critical subsystem initialization, asset load results, unhandled errors/rejections, network failures, WebGL context events, and cleanup. Send whitelisted, sanitized diagnostics to a protected server endpoint; persist JSON/text logs in a private server directory outside the public web root. Never log credentials or unnecessary personal data. Enforce size/rate limits and rotation/retention, and ensure telemetry failure cannot break gameplay.
