@@ -1,0 +1,34 @@
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #101318;
+  color: #e7e9ed;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+#app, #viewport {
+  width: 100%;
+  height: 100%;
+}
+#viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#status {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  max-width: min(640px, calc(100vw - 64px));
+  padding: 9px 12px;
+  border: 1px solid #454b55;
+  border-radius: 4px;
+  background: rgb(12 15 20 / 88%);
+  color: #d9dde5;
+  white-space: pre-wrap;
+}
+#status[data-state="error"] {
+  border-color: #a94c4c;
+  color: #ffbcbc;
+}
