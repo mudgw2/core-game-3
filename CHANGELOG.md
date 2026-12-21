@@ -9,6 +9,7 @@ Record meaningful, user-visible or architectural changes. Do not use this file a
 - Added visible per-category asset counts, including candidate GLBs, to the workbench filters.
 
 ### Changed
+- Suppressed the browser's native context menu on the game canvas while retaining right-button camera interaction; the listener is removed during camera cleanup.
 - Default and candidate avatar imports now correct +Z-authored models to the runtime's local -Z forward convention.
 
 ### Fixed
