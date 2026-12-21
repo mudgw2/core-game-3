@@ -164,3 +164,27 @@ Stop and ask for clarification instead of guessing when:
 - Required tools, assets, services, or runtime access are unavailable.
 
 Do not substitute a prototype, mock screen, or isolated demo for the requested integrated application behavior.
+
+## 13. Environment lifecycle and release control (DEC-010)
+
+CORE 3.0 must use four distinct deployment stages:
+
+1. **Development:** A dedicated browser-accessible URL for the latest explicitly selected/pushed development commit. It is isolated from staging/live data and secrets.
+2. **Testing:** Automated checks run against the exact commit/artifact proposed for promotion. Required failures block progression. Test execution is performed by a constrained server-side runner, never by arbitrary browser-supplied shell commands.
+3. **Staging:** An isolated release-candidate deployment with production-like configuration but separate data, credentials, and logs. The owner tests the actual browser experience here.
+4. **Live:** Only an explicitly approved release is deployed. Promotion to Live is never automatic.
+
+The protected administration interface is the operational control surface and the beginning of the broader administration area. It must display the current deployed commit/build, environment, deployment status/time, test results, stage, and promotion history. It must provide explicit owner-controlled test and promotion actions with clear prerequisites and failure feedback.
+
+Implementation rules:
+- Keep source code, immutable release artifacts, environment configuration, runtime data, logs, and secrets separate.
+- Do not create environment copies inside the Git repository.
+- Promote the same immutable artifact/commit through stages; do not rebuild separately at each stage.
+- Require authentication, authorization, CSRF protection, explicit confirmation, and audit logging for test/deploy/promotion actions.
+- Use a least-privilege deployment runner and allowlisted operations. Never expose a general-purpose command/shell execution endpoint to the web UI.
+- Staging and development must never write to live data or use live credentials.
+- Preserve the last known-good release for rollback. Treat data/schema migrations separately from code rollback.
+- Do not assume DNS names, Apache virtual hosts, filesystem paths, runner technology, or deployment credentials. Inspect the actual server and obtain owner approval before creating or changing host configuration.
+- Keep the first operational UI narrow and modular. It must support the release workflow without delaying or replacing the Phase 1 integrated Three.js environment proof.
+- Never report an environment as deployed, tested, or approved without recorded evidence for that exact commit/artifact.
+
