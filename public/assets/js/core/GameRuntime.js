@@ -74,7 +74,7 @@ export class GameRuntime {
  }
  dispose(){
   if(this.disposed)return;this.disposed=true;this.running=false;if(this.frameId)cancelAnimationFrame(this.frameId);
-  this.resizeObserver?.disconnect();this.animationController?.dispose();this.controller?.dispose();this.followCamera?.dispose();this.world?.dispose();
+  this.resizeObserver?.disconnect();if(this.animationController)this.animationController.dispose();else this.mixer?.stopAllAction();this.controller?.dispose();this.followCamera?.dispose();this.world?.dispose();
   this.player?.traverse(o=>{o.geometry?.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];
    ms.forEach(m=>{Object.values(m).forEach(v=>{if(v?.isTexture)v.dispose();});m.dispose();});}});
   this.renderer?.dispose();this.renderer?.domElement.remove();this.diagnostics.record('runtime_disposed',{context_lost:this.contextLost});
