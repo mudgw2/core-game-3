@@ -86,7 +86,36 @@ Error handling and diagnostics are required implementation concerns, not optiona
 
 Do not claim that logging or exception handling is complete merely because a `try/catch` exists.
 
-## 8. Testing requirements
+## Exception handling and operational logging
+
+Exception handling and structured operational logging are mandatory. Apply them to failure-prone operational boundaries, especially startup, initialization, external I/O, parsing, persistence, network requests, asset loading, rendering lifecycle, and cleanup.
+
+- Use the language's appropriate error-handling mechanism (try/catch/finally in JavaScript and PHP) around operations that can fail or reject, at meaningful recovery or reporting boundaries.
+- Do not mechanically wrap every line or use exceptions instead of ordinary validation and control flow. Validate expected invalid input explicitly; reserve exceptions for exceptional failures.
+- Keep protected blocks narrow. Catch specific/known failure types where practical.
+- Catch only when code can recover, add useful context, translate the failure, report it, or safely terminate. Otherwise let it propagate to a documented higher-level handler.
+- Never use empty catches, silent fallbacks, or catch-and-continue behavior that leaves partially initialized systems appearing healthy.
+- Preserve the original exception, stack, and causal chain when rethrowing or translating errors. Use finally or equivalent cleanup for resources that must be released.
+- Implement shared structured logging rather than scattered ad hoc output. Log timestamp, severity, subsystem, event, operation/stage, correlation ID, elapsed time where relevant, and non-sensitive context.
+- Cover server request lifecycle, authentication/authorization outcomes (without credentials), API/service operations, persistence, generation, and critical browser runtime operations.
+
+### Browser instance/session diagnostics
+
+Every browser application instance must create a unique runtime/session correlation ID and emit structured startup records. Capture, where available and relevant: application build/version and environment; startup timestamp, route, lifecycle stage, and timings; browser and platform versions; viewport, device pixel ratio, visibility state, and capability checks; WebGL availability and non-sensitive renderer details; Three.js version and renderer initialization; scene, camera, controls/input, world/terrain, player/avatar, and asset pipeline initialization; asset identifiers/paths, outcomes, and durations; window errors, unhandled promise rejections, critical network failures, WebGL context loss/restoration, and cleanup outcomes.
+
+Browser diagnostics must be sent to a dedicated authenticated or appropriately abuse-protected server endpoint. The browser cannot write directly to the server filesystem. The server validates, sanitizes, size-limits, rate-limits, and persists accepted events as text or JSON. Correlate client and server events using a generated correlation ID; do not trust client-supplied identity or severity.
+
+### Storage, privacy, reliability, and verification
+
+- Store logs in a private server-side application log directory such as /log or /logs, outside the publicly served document root, with restrictive ownership and permissions. Never expose logs over HTTP or commit runtime logs to Git.
+- Prefer append-friendly JSON Lines or structured text, with rotation and retention limits.
+- Never record passwords, cookies, session secrets, access tokens, API keys, private keys, authorization headers, or unnecessary personal data. Use pseudonymous internal identifiers where correlation is needed; whitelist diagnostic fields rather than collecting arbitrary request bodies or browser storage.
+- Enforce event-size limits, rate limits, retention/rotation, and graceful behavior when storage is unavailable or full. Logging failure must not recursively crash the application.
+- Telemetry must not block rendering or interaction. Buffer/batch where appropriate and use best-effort delivery during shutdown.
+- Test normal and failed startup, malformed/oversized telemetry, unavailable log storage, cleanup after partial initialization, directory permissions, and public-web-root isolation.
+- Do not claim diagnostics are implemented until an actual browser session and persisted server records have been inspected.
+
+## 9. Testing requirements
 
 For every behavior change:
 
@@ -100,7 +129,7 @@ For every behavior change:
 
 For browser and 3D changes, static checks are not sufficient. Use the project's browser-level acceptance procedure and report what was actually observed. Loading an asset is not proof that it is correctly displayed or usable.
 
-## 9. Three.js and rendering changes
+## 10. Three.js and rendering changes
 
 - Use the repository's selected, recorded Three.js version and module conventions.
 - Inspect scene ownership, coordinate conventions, camera transforms, asset scale/orientation, materials, animation setup, resize handling, and cleanup before changing rendering behavior.
@@ -109,7 +138,7 @@ For browser and 3D changes, static checks are not sufficient. Use the project's 
 - Keep rendering diagnostics specific enough to identify the failing stage.
 - Test the actual integrated player experience, not only an isolated model preview.
 
-## 10. Completion report
+## 11. Completion report
 
 A change is not complete until the response reports:
 
@@ -123,7 +152,7 @@ A change is not complete until the response reports:
 
 Never say "fixed", "working", "tested", or "verified" unless the corresponding evidence exists.
 
-## 11. Stop conditions
+## 12. Stop conditions
 
 Stop and ask for clarification instead of guessing when:
 
