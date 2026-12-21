@@ -20,6 +20,6 @@ $avatar = htmlspecialchars($config['avatar_asset'], ENT_QUOTES, 'UTF-8');
 window.CORE_CONFIG = Object.freeze({
  avatarAsset: <?= json_encode($avatar, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
  build: <?= json_encode($build) ?>, environment: 'development',
- diagnosticsEndpoint: '/core-game-3/diagnostics'
+ diagnosticsEndpoint: '/core-game-3/diagnostics.php'
 });
 </script></body></html>

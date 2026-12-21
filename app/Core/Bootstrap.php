@@ -39,7 +39,7 @@ final class Bootstrap
         try {
             if ($method === 'GET' && $path === '/') {
                 (new GameController($config))->show();
-            } elseif ($method === 'POST' && $path === '/diagnostics') {
+            } elseif ($method === 'POST' && $path === '/diagnostics.php') {
                 (new DiagnosticsController($logger))->receive($correlationId);
             } else {
                 http_response_code(404);
