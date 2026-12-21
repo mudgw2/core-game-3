@@ -1,5 +1,7 @@
 import {GLBInspector} from './GLBInspector.js';
 
+const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
+
 export class AssetBrowser {
  constructor({endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar}){
   Object.assign(this,{endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar});
@@ -20,7 +22,8 @@ export class AssetBrowser {
    const payload=await response.json();
    if(!payload||!Array.isArray(payload.assets))throw new Error('Asset catalog returned an invalid response.');
    this.assets=payload.assets.filter(asset=>asset&&typeof asset.id==='string'&&typeof asset.url==='string'
-    &&typeof asset.name==='string'&&['avatar','object','equipment','candidate'].includes(asset.category));
+    &&typeof asset.name==='string'&&['avatar','object','equipment','candidate'].includes(asset.category)
+    &&(asset.category!=='avatar'||asset.url.startsWith(APPROVED_AVATAR_PREFIX)));
    this.updateFilterCounts();
    const candidateCount=this.assets.filter(asset=>asset.category==='candidate').length;
    this.status.textContent=this.assets.length+' GLB model'+(this.assets.length===1?'':'s')+' available · '+candidateCount+' candidate'+(candidateCount===1?'':'s')+'.';
@@ -53,7 +56,7 @@ export class AssetBrowser {
    const empty=document.createElement('p');empty.className='asset-empty';
    empty.textContent=query?'No models match this search.':this.category==='candidate'
     ?'No candidates yet. Copy .glb files into public/assets/model-candidates/ and refresh.'
-    :'No models in this category yet. Add GLB files to the matching CORE 3 model folder, then refresh.';
+    :'No approved models in this category. Add approved GLB files to the matching CORE 3 model folder, then refresh.';
    this.list.append(empty);return;
   }
   for(const asset of filtered){
