@@ -1,39 +1,57 @@
 # CORE 3.0 — Product and Game Design
 
-**Status:** TODO — must be completed from the owner's approved Obsidian design notes.
+**Status:** Current design direction; detailed gameplay/UI requirements remain under reconciliation  
+**Last reconciled:** 2026-12-21
 
 ## Authority
 
-The owner's approved Obsidian notes are the source of truth for product, UI, and gameplay design. Record the exact note titles/locations and revision dates here. Do not replace missing design material with assumptions.
+The original Obsidian design notes are the starting point, but the owner has confirmed that they are incomplete and require updating. The current 3.0 direction is recorded in:
+
+- `docs/obsidian/CORE - Project Overview/CORE 3.0 Direction and Scope.md`
+- `docs/obsidian/CORE - Design Principles/CORE - Design Principles 3.0.md`
+- `docs/obsidian/CORE - System Architecture/CORE - System Architecture 3.0.md`
+- `docs/obsidian/CORE - Data Architecture/CORE - Seeds and UWP.md`
+- `docs/obsidian/CORE - Persistence and Saves/CORE - Persistence and Saves 3.0.md`
+- `docs/obsidian/CORE - Development Roadmap/CORE 3.0 Development Roadmap.md`
+
+Do not invent missing screens, workflows, mechanics, or data contracts. Preserve proposed versus accepted versus implemented distinctions.
 
 ## Product scope
 
-TODO: Record the intended application and game scope.
+CORE is a personal browser-based science-fiction sandbox, drawing on EVE Online, Astrox Imperium, Starfinder 1st Edition, and Traveller. It is intended to support procedural universes, characters, exploration, persistent world state, and future shared-universe capabilities.
 
-## User roles and workflows
+CORE 1 and CORE 2 are reference-only projects. Do not modify their code or persistent data as part of CORE 3.0.
 
-TODO: Record the defined roles, permissions, and end-to-end workflows.
+## First player-facing proof
 
-## Web UI
+Before broad application/gameplay work, demonstrate a viable, navigable 3D environment in the browser using Three.js. The proof must show a correctly rendered real GLB, visible world/terrain, player/avatar at correct scale and ground relationship, usable camera, movement, ground contact, collision/navigation constraints, and stable runtime behavior. The owner must inspect and accept the actual browser experience.
 
-TODO: Record the approved navigation, screens, layout, visual language, responsive behavior, and interaction rules.
+An avatar-only page or isolated model viewer is not the requested result.
 
-## Player experience
+## Visual/runtime technology
 
-TODO: Record character lifecycle, world entry, gameplay loop, controls, HUD, and player-facing systems.
+- Three.js only; Babylon.js is prohibited.
+- Free/open-source tools and libraries only.
+- Use latest stable compatible JavaScript library releases, verifying official release data and pinning exact versions.
+- Blender is installed on the Ubuntu Apache2 host and may be used for future asset workflows after verification.
+- Use properly licensed assets and record provenance.
 
-## Administration
+## Seeds and UWP
 
-TODO: Record admin workflows, permissions, management functions, and operational tools.
+Seeds drive deterministic generation and identity resolution in combination with generator version/configuration. UWP is provisionally the Traveller-style Universal World Profile and describes world characteristics. UWP is not a seed or entity ID. Its schema and exact influence on world/environment generation must be documented before implementation.
 
-## World and gameplay systems
+## Code organization
 
-TODO: Record universe/world hierarchy, simulation, terrain, resources, inventory, crafting, progression, multiplayer, and other specified mechanics.
+No monolithic PHP pages or giant JavaScript files. Keep page composition, domain logic, persistence, rendering, player controls, camera, networking, and UI responsibilities in cohesive modules. Avoid unnecessary micro-fragmentation.
 
-## Acceptance criteria
+## Multiplayer
 
-TODO: Convert important design requirements into observable acceptance criteria.
+Multiplayer remains a future capability and architecture decision. The library is not selected. Colyseus from CORE 2 may be evaluated but is not pre-approved. Do not make the first local environment proof depend on multiplayer.
 
-## Deferred or explicitly excluded features
+## User interface and gameplay details
 
-TODO: Record only decisions explicitly present in the source notes or approved by the owner.
+The exact navigation, screens, visual language, player lifecycle, controls, HUD, administration, and gameplay loop must be reconciled from the existing Obsidian notes and owner-approved decisions. Do not fill gaps by inventing a new UI or mechanics.
+
+## Acceptance
+
+For each milestone, define observable acceptance criteria. For 3D behavior, include browser visual and interactive verification; static tests alone are insufficient. Record actual test commands, observed results, and remaining limitations.
