@@ -28,7 +28,7 @@ export class PlayerController {
   const inputX=moving?right/inputLength:0,inputY=moving?forward/inputLength:0;
 
   const crawling=this.keys.has('KeyX'),crouching=!crawling&&this.keys.has('KeyC');
-  const running=!crawling&&!crouching&&(this.keys.has('ShiftLeft')||this.keys.has('ShiftRight'));
+  const running=!crawling&&!crouching&&forward>=0&&(this.keys.has('ShiftLeft')||this.keys.has('ShiftRight'));
   let x=this.player.position.x,z=this.player.position.z;
   if(moving){
    const yaw=this.camera.yaw,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
