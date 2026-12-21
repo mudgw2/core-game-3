@@ -6,7 +6,7 @@ import {FollowCamera} from '../camera/FollowCamera.js';
 
 export class GameRuntime {
  constructor(options){Object.assign(this,options);this.renderer=this.scene=this.camera=this.world=this.player=null;
-  this.controller=this.followCamera=this.resizeObserver=null;this.frameId=0;this.running=false;this.disposed=false;this.contextLost=false;}
+  this.controller=this.followCamera=this.resizeObserver=this.mixer=null;this.frameId=0;this.running=false;this.disposed=false;this.contextLost=false;}
  async start(){
   const started=performance.now();
   try{
@@ -19,6 +19,11 @@ export class GameRuntime {
    this.status.textContent='Loading player model…';
    const avatar=await AvatarLoader.load(this.config.avatarAsset,this.diagnostics);
    this.player=new THREE.Group();this.player.add(avatar);this.player.position.set(0,this.world.getHeightAt(0,0),0);this.scene.add(this.player);
+   const clips=avatar.userData.animationClips||[];
+   const idleClip=clips.find(clip=>/idle|stand|neutral/i.test(clip.name));
+   if(idleClip){this.mixer=new THREE.AnimationMixer(avatar);this.mixer.clipAction(idleClip).play();
+    this.diagnostics.record('avatar_idle_animation_started',{clip:idleClip.name,duration_seconds:idleClip.duration});}
+   else{this.diagnostics.record('avatar_idle_animation_unavailable',{available_clips:clips.map(clip=>clip.name)});}
    this.followCamera=new FollowCamera(this.camera,this.renderer.domElement);
    this.controller=new PlayerController(this.player,this.world,this.followCamera);
    this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.viewport);this.resize();
@@ -30,7 +35,7 @@ export class GameRuntime {
  initializeRenderer(){
   this.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
   this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.setSize(this.viewport.clientWidth,this.viewport.clientHeight);
-  this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;
   this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.viewport.prepend(this.renderer.domElement);
   this.diagnostics.record('renderer_initialized',{three_version:THREE.REVISION,webgl2:this.renderer.capabilities.isWebGL2,
    max_texture_size:this.renderer.capabilities.maxTextureSize,max_anisotropy:this.renderer.capabilities.getMaxAnisotropy()});
@@ -48,7 +53,7 @@ export class GameRuntime {
  frame(time){
   if(!this.running||this.disposed||this.contextLost)return;
   const delta=Math.min((time-this.lastFrame)/1000,.05);this.lastFrame=time;
-  this.controller.update(delta);this.followCamera.update(delta,this.player.position);this.renderer.render(this.scene,this.camera);
+  this.controller.update(delta);this.mixer?.update(delta);this.followCamera.update(delta,this.player.position);this.renderer.render(this.scene,this.camera);
   this.frameId=requestAnimationFrame(t=>this.frame(t));
  }
  resize(){
@@ -62,7 +67,7 @@ export class GameRuntime {
  }
  dispose(){
   if(this.disposed)return;this.disposed=true;this.running=false;if(this.frameId)cancelAnimationFrame(this.frameId);
-  this.resizeObserver?.disconnect();this.controller?.dispose();this.followCamera?.dispose();this.world?.dispose();
+  this.resizeObserver?.disconnect();this.mixer?.stopAllAction();this.controller?.dispose();this.followCamera?.dispose();this.world?.dispose();
   this.player?.traverse(o=>{o.geometry?.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];
    ms.forEach(m=>{Object.values(m).forEach(v=>{if(v?.isTexture)v.dispose();});m.dispose();});}});
   this.renderer?.dispose();this.renderer?.domElement.remove();this.diagnostics.record('runtime_disposed',{context_lost:this.contextLost});
