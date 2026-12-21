@@ -1,7 +1,7 @@
 # CORE 3.0 — Project Status
 
 **Last updated:** 2026-12-21  
-**Latest implementation commit:** `3f5a792cf2c5cda63679e704914e79da8cd44b2a`
+**Latest implementation commit:** `f0f26ec201e796975686dfcf2fc31dba147f1c2b`
 **Documentation baseline:** 3.0 direction addenda committed to `main`  
 **Verification environment:** Ubuntu server running Apache2; Blender is installed on the same host (owner-reported; version, executable path, permissions, and runtime invocation remain unverified).
 

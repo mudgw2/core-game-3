@@ -65,7 +65,7 @@ export class AssetBrowser {
     const report=await GLBInspector.inspect(asset.url,window.CORE_DIAGNOSTICS);
     this.renderReport(report,asset.name);
     await this.onSelectCandidate(asset,report);
-    this.selectionStatus.textContent='Candidate preview: '+asset.name+' · not approved';
+    this.selectedObjectId=asset.id;\n    this.selectionStatus.textContent='Candidate preview: '+asset.name+' · not approved';
     this.status.textContent='Inspection complete. Review the report below.';
    }else if(asset.category==='avatar'){
     await this.onSelectAvatar(asset);this.selectedAvatarUrl=asset.url;
