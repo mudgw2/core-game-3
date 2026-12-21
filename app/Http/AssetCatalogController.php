@@ -11,7 +11,12 @@ final class AssetCatalogController
     private const MAX_ASSETS = 300;
     private const APPROVED_AVATAR_URL = '/core-game-3/public/assets/models/avatars';
 
-    public function __construct(private readonly array $sources) {}
+    private readonly string $projectRoot;
+
+    public function __construct(private readonly array $sources, ?string $projectRoot = null)
+    {
+        $this->projectRoot = $projectRoot ?? dirname(__DIR__, 2);
+    }
 
     public function show(): void
     {
@@ -28,7 +33,7 @@ final class AssetCatalogController
     public function catalog(): array
     {
         $assets = [];
-        $approvedAvatarDirectory = realpath(dirname(__DIR__, 2) . '/public/assets/models/avatars');
+        $approvedAvatarDirectory = realpath($this->projectRoot . '/public/assets/models/avatars');
 
         foreach ($this->sources as $source) {
             if (!is_array($source) || !isset(
