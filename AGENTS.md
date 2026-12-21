@@ -18,7 +18,7 @@ Do not claim that documentation was read unless it was actually available and in
 
 - CORE 3.0 uses Three.js for 3D rendering.
 - Do not introduce Babylon.js, Babylon packages, Babylon imports, Babylon scripts, or Babylon-based implementation.
-- Use free/open-source tools and libraries only. This is a personal hobby project with no commercial tooling budget. Do not recommend or add paid subscriptions, commercial SDKs, paid asset pipelines, or services requiring a paid tier as project dependencies.
+- Use tools and libraries that are free to use for the intended personal hobby workflow; prefer open-source options. This is a personal hobby project with no commercial tooling budget. Do not recommend or add paid subscriptions, commercial SDKs, paid asset pipelines, or services requiring a paid tier as project dependencies.
 - Prefer the latest stable release of each JavaScript library that is compatible with the project's runtime and other dependencies. Check official release information before selecting or upgrading. Do not blindly use prereleases, nightly builds, or incompatible major versions. Record exact versions and maintain lockfiles or equivalent reproducible version records.
 - Do not change the renderer or other recorded architectural decisions without the owner's explicit approval.
 - Treat the owner's approved design and architecture documentation as authoritative.
