@@ -1,11 +1,9 @@
 <?php
 declare(strict_types=1);
 
-namespace Core\Http;
+namespace Core\\Http;
 
 use FilesystemIterator;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use SplFileInfo;
 
 final class AssetCatalogController
@@ -34,16 +32,16 @@ final class AssetCatalogController
             $root = realpath((string) $source['directory']);
             if ($root === false || !is_dir($root) || !is_readable($root)) continue;
             try {
-                $iterator = new RecursiveIteratorIterator(
-                    new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)
-                );
+                // Deliberately non-recursive: only GLBs directly inside each
+                // configured directory are eligible for this catalog source.
+                $iterator = new FilesystemIterator($root, FilesystemIterator::SKIP_DOTS);
                 foreach ($iterator as $file) {
                     if (!$file instanceof SplFileInfo || !$file->isFile() || $file->isLink()) continue;
                     if (strtolower($file->getExtension()) !== 'glb') continue;
                     $realFile = realpath($file->getPathname());
-                    if ($realFile === false || !str_starts_with($realFile, $root . DIRECTORY_SEPARATOR)) continue;
-                    $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($realFile, strlen($root) + 1));
-                    $segments = array_map('rawurlencode', explode('/', $relative));
+                    if ($realFile === false || dirname($realFile) !== $root) continue;
+                    $relative = $file->getFilename();
+                    $segments = rawurlencode($relative);
                     $category = isset($source['category'])
                         ? (string) $source['category']
                         : ((string) $source['key'] === 'candidate' ? 'candidate' : $this->categoryFor($relative));
@@ -53,12 +51,12 @@ final class AssetCatalogController
                         'name' => $this->displayName(pathinfo($relative, PATHINFO_FILENAME)),
                         'category' => $category,
                         'source' => (string) $source['label'],
-                        'url' => rtrim((string) $source['url_prefix'], '/') . '/' . implode('/', $segments),
+                        'url' => rtrim((string) $source['url_prefix'], '/') . '/' . $segments,
                         'size_bytes' => $file->getSize(),
                     ];
                     if (count($assets) >= self::MAX_ASSETS) break 2;
                 }
-            } catch (\UnexpectedValueException $exception) {
+            } catch (\\UnexpectedValueException $exception) {
                 error_log('CORE asset catalog scan failed: ' . $exception->getMessage());
             }
         }
@@ -71,7 +69,7 @@ final class AssetCatalogController
 
     private function categoryFor(string $relativePath): string
     {
-        $path = strtolower(str_replace('\\', '/', $relativePath));
+        $path = strtolower(str_replace('\\\\', '/', $relativePath));
         if (preg_match('~(^|/)(avatar|avatars|character|characters)(/|$)~', $path)) return 'avatar';
         if (preg_match('~(^|/)(equipment|gear|weapons|armor|armour)(/|$)~', $path)) return 'equipment';
         return 'object';
