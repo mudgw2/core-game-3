@@ -1,0 +1,4 @@
+# Candidate binaries are intentionally kept out of Git; place local/server GLBs here.
+*.glb
+*.gltf
+*.bin

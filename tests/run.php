@@ -7,33 +7,25 @@ $files=[
  '/app/Http/GameController.php','/config/app.php','/app/Views/game.php'
 ];
 $failed=[];
-foreach($files as $file){
- $out=[];$status=0;
- exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($root.$file).' 2>&1',$out,$status);
- if($status!==0)$failed[]=$file.': '.implode("\n",$out);
-}
+foreach($files as $file){$out=[];$status=0;exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($root.$file).' 2>&1',$out,$status);
+ if($status!==0)$failed[]=$file.': '.implode("\n",$out);}
 $phpTestOutput=[];$phpTestStatus=0;
 exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/tests/php/AssetCatalogControllerTest.php').' 2>&1',$phpTestOutput,$phpTestStatus);
 if($phpTestStatus!==0)$failed[]="PHP asset catalog tests failed: ".implode("\n",$phpTestOutput);
-
 $nodeOutput=[];$nodeStatus=0;
 $nodeCommand='node --test '.escapeshellarg($root.'/tests/js/PlayerAnimationController.test.mjs').' '.escapeshellarg($root.'/tests/js/PlayerController.test.mjs').' 2>&1';
 exec($nodeCommand,$nodeOutput,$nodeStatus);
 if($nodeStatus!==0)$failed[]="JavaScript tests failed: ".implode("\n",$nodeOutput);
-
 $jsFiles=[
  '/public/assets/js/main.js','/public/assets/js/core/GameRuntime.js',
  '/public/assets/js/world/World.js','/public/assets/js/assets/AvatarLoader.js',
- '/public/assets/js/assets/AssetBrowser.js','/public/assets/js/assets/ObjectPreviewLoader.js',
+ '/public/assets/js/assets/AssetBrowser.js','/public/assets/js/assets/GLBInspector.js',
+ '/public/assets/js/assets/ObjectPreviewLoader.js','/public/assets/js/player/PlayerController.js',
  '/public/assets/js/player/PlayerAnimationController.js','/public/assets/js/camera/FollowCamera.js'
 ];
-foreach($jsFiles as $file){
- $out=[];$status=0;
- exec('node --check '.escapeshellarg($root.$file).' 2>&1',$out,$status);
- if($status!==0)$failed[]=$file.': '.implode("\n",$out);
-}
+foreach($jsFiles as $file){$out=[];$status=0;exec('node --check '.escapeshellarg($root.$file).' 2>&1',$out,$status);
+ if($status!==0)$failed[]=$file.': '.implode("\n",$out);}
 if($failed){fwrite(STDERR,implode("\n\n",$failed)."\n");exit(1);}
 echo 'PHP syntax checks passed for '.count($files)." files.\n";
-echo implode("\n",$phpTestOutput)."\n";
-echo implode("\n",$nodeOutput)."\n";
+echo implode("\n",$phpTestOutput)."\n";echo implode("\n",$nodeOutput)."\n";
 echo 'JavaScript syntax checks passed for '.count($jsFiles)." files.\n";

@@ -29,38 +29,22 @@ final class AssetCatalogController
     public function catalog(): array
     {
         $assets = [];
-
         foreach ($this->sources as $source) {
-            if (!is_array($source) || !isset($source['key'], $source['label'], $source['directory'], $source['url_prefix'])) {
-                continue;
-            }
-
+            if (!is_array($source) || !isset($source['key'], $source['label'], $source['directory'], $source['url_prefix'])) continue;
             $root = realpath((string) $source['directory']);
-            if ($root === false || !is_dir($root) || !is_readable($root)) {
-                continue;
-            }
-
+            if ($root === false || !is_dir($root) || !is_readable($root)) continue;
             try {
                 $iterator = new RecursiveIteratorIterator(
                     new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)
                 );
-
                 foreach ($iterator as $file) {
-                    if (!$file instanceof SplFileInfo || !$file->isFile() || $file->isLink()) {
-                        continue;
-                    }
-                    if (strtolower($file->getExtension()) !== 'glb') {
-                        continue;
-                    }
-
+                    if (!$file instanceof SplFileInfo || !$file->isFile() || $file->isLink()) continue;
+                    if (strtolower($file->getExtension()) !== 'glb') continue;
                     $realFile = realpath($file->getPathname());
-                    if ($realFile === false || !str_starts_with($realFile, $root . DIRECTORY_SEPARATOR)) {
-                        continue;
-                    }
-
+                    if ($realFile === false || !str_starts_with($realFile, $root . DIRECTORY_SEPARATOR)) continue;
                     $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($realFile, strlen($root) + 1));
                     $segments = array_map('rawurlencode', explode('/', $relative));
-                    $category = $this->categoryFor($relative);
+                    $category = (string) $source['key'] === 'candidate' ? 'candidate' : $this->categoryFor($relative);
                     $assets[] = [
                         'id' => (string) $source['key'] . ':' . $relative,
                         'name' => $this->displayName(pathinfo($relative, PATHINFO_FILENAME)),
@@ -69,33 +53,24 @@ final class AssetCatalogController
                         'url' => rtrim((string) $source['url_prefix'], '/') . '/' . implode('/', $segments),
                         'size_bytes' => $file->getSize(),
                     ];
-
-                    if (count($assets) >= self::MAX_ASSETS) {
-                        break 2;
-                    }
+                    if (count($assets) >= self::MAX_ASSETS) break 2;
                 }
             } catch (\UnexpectedValueException $exception) {
                 error_log('CORE asset catalog scan failed: ' . $exception->getMessage());
             }
         }
-
         usort($assets, static fn(array $a, array $b): int =>
             [$a['category'], strtolower($a['name']), $a['source']]
             <=> [$b['category'], strtolower($b['name']), $b['source']]
         );
-
         return $assets;
     }
 
     private function categoryFor(string $relativePath): string
     {
         $path = strtolower(str_replace('\\', '/', $relativePath));
-        if (preg_match('~(^|/)(avatar|avatars|character|characters)(/|$)~', $path)) {
-            return 'avatar';
-        }
-        if (preg_match('~(^|/)(equipment|gear|weapons|armor|armour)(/|$)~', $path)) {
-            return 'equipment';
-        }
+        if (preg_match('~(^|/)(avatar|avatars|character|characters)(/|$)~', $path)) return 'avatar';
+        if (preg_match('~(^|/)(equipment|gear|weapons|armor|armour)(/|$)~', $path)) return 'equipment';
         return 'object';
     }
 

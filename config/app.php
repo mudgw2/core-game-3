@@ -4,7 +4,7 @@ declare(strict_types=1);
 $webRoot = dirname(__DIR__, 2);
 
 return [
-    'build' => '0.2.0-dev',
+    'build' => '0.3.0-dev',
     'environment' => 'development',
     'log_directory' => getenv('CORE_LOG_DIRECTORY') ?: '/var/lib/core-game-3/logs',
     'avatar_asset' => '/core-game/assets/models/characters/core-humanoid.glb',
@@ -15,6 +15,12 @@ return [
             'label' => 'CORE 3.0',
             'directory' => $webRoot . '/core-game-3/public/assets/models',
             'url_prefix' => '/core-game-3/public/assets/models',
+        ],
+        [
+            'key' => 'candidate',
+            'label' => 'UNAPPROVED CANDIDATES',
+            'directory' => $webRoot . '/core-game-3/public/assets/model-candidates',
+            'url_prefix' => '/core-game-3/public/assets/model-candidates',
         ],
         [
             'key' => 'core2',

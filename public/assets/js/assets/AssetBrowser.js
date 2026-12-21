@@ -1,6 +1,8 @@
+import {GLBInspector} from './GLBInspector.js';
+
 export class AssetBrowser {
- constructor({endpoint,list,status,search,filters,selectionStatus,onSelectAvatar,onSelectObject,defaultAvatar}){
-  Object.assign(this,{endpoint,list,status,search,filters,selectionStatus,onSelectAvatar,onSelectObject,defaultAvatar});
+ constructor({endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar}){
+  Object.assign(this,{endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar});
   this.assets=[];this.category='avatar';this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;
   this.onSearch=()=>this.render();this.onFilter=event=>{
    const button=event.target.closest('button[data-category]');if(!button)return;
@@ -18,7 +20,7 @@ export class AssetBrowser {
    const payload=await response.json();
    if(!payload||!Array.isArray(payload.assets))throw new Error('Asset catalog returned an invalid response.');
    this.assets=payload.assets.filter(asset=>asset&&typeof asset.id==='string'&&typeof asset.url==='string'
-    &&typeof asset.name==='string'&&['avatar','object','equipment'].includes(asset.category));
+    &&typeof asset.name==='string'&&['avatar','object','equipment','candidate'].includes(asset.category));
    this.status.textContent=this.assets.length+' GLB model'+(this.assets.length===1?'':'s')+' available.';
    this.render();
    const current=this.assets.find(asset=>asset.url===this.defaultAvatar);
@@ -38,14 +40,16 @@ export class AssetBrowser {
   this.list.replaceChildren();
   if(!filtered.length){
    const empty=document.createElement('p');empty.className='asset-empty';
-   empty.textContent=query?'No models match this search.':'No models in this category yet. Add GLB files to the matching CORE 3 model folder, then refresh.';
+   empty.textContent=query?'No models match this search.':this.category==='candidate'
+    ?'No candidates yet. Copy .glb files into public/assets/model-candidates/ and refresh.'
+    :'No models in this category yet. Add GLB files to the matching CORE 3 model folder, then refresh.';
    this.list.append(empty);return;
   }
   for(const asset of filtered){
    const button=document.createElement('button');button.type='button';button.className='asset-item';
    const selected=asset.category==='avatar'?asset.url===this.selectedAvatarUrl:asset.id===this.selectedObjectId;
    button.classList.toggle('selected',selected);button.disabled=this.busyId===asset.id;
-   const icon=document.createElement('span');icon.className='asset-item-icon';icon.textContent=asset.category==='avatar'?'AV':asset.category==='equipment'?'EQ':'OB';
+   const icon=document.createElement('span');icon.className='asset-item-icon';icon.textContent=asset.category==='avatar'?'AV':asset.category==='equipment'?'EQ':asset.category==='candidate'?'TEST':'OB';
    const copy=document.createElement('span');copy.className='asset-item-copy';
    const name=document.createElement('span');name.className='asset-item-name';name.textContent=asset.name;
    const source=document.createElement('span');source.className='asset-item-source';source.textContent=asset.source+' · '+this.formatSize(asset.size_bytes);
@@ -57,25 +61,56 @@ export class AssetBrowser {
  async select(asset){
   this.busyId=asset.id;this.render();this.status.textContent='Loading '+asset.name+'…';
   try{
-   if(asset.category==='avatar'){
+   if(asset.category==='candidate'){
+    const report=await GLBInspector.inspect(asset.url,window.CORE_DIAGNOSTICS);
+    this.renderReport(report,asset.name);
+    await this.onSelectCandidate(asset,report);
+    this.selectionStatus.textContent='Candidate preview: '+asset.name+' · not approved';
+    this.status.textContent='Inspection complete. Review the report below.';
+   }else if(asset.category==='avatar'){
     await this.onSelectAvatar(asset);this.selectedAvatarUrl=asset.url;
     this.selectionStatus.textContent='Current avatar: '+asset.name;
+    this.status.textContent=asset.name+' loaded.';
    }else{
     await this.onSelectObject(asset);this.selectedObjectId=asset.id;
     this.selectionStatus.textContent='Inspecting object: '+asset.name;
+    this.status.textContent=asset.name+' loaded.';
    }
-   this.status.textContent=asset.name+' loaded.';
   }catch(error){
    this.status.textContent='Could not load '+asset.name+': '+error.message;
+   if(asset.category==='candidate')this.renderReport({findings:{errors:[error.message],warnings:[],information:[]}},asset.name);
   }finally{
    this.busyId=null;this.render();
   }
  }
- formatSize(bytes){
-  if(!Number.isFinite(Number(bytes)))return 'GLB';
-  const value=Number(bytes);return value<1048576?Math.max(1,Math.round(value/1024))+' KB':(value/1048576).toFixed(1)+' MB';
+ renderReport(report,name){
+  if(!this.reportElement)return;
+  this.reportElement.replaceChildren();
+  const title=document.createElement('h2');title.textContent='Candidate diagnostics · '+name;this.reportElement.append(title);
+  const summary=document.createElement('p');
+  summary.textContent='Avatar: '+(report.compatibility?.avatar||'unknown')+' · Object: '+(report.compatibility?.object||'unknown')
+   +' · Equipment: '+(report.compatibility?.equipment||'unknown');
+  this.reportElement.append(summary);
+  for(const [key,label] of [['errors','Errors'],['warnings','Warnings'],['information','Information']]){
+   const items=report.findings?.[key]||[];
+   const heading=document.createElement('h3');heading.textContent=label+' ('+items.length+')';this.reportElement.append(heading);
+   const list=document.createElement('ul');
+   for(const item of items){const li=document.createElement('li');li.textContent=item;list.append(li);}
+   if(!items.length){const li=document.createElement('li');li.textContent='None';list.append(li);}
+   this.reportElement.append(list);
+  }
+  if(report.boneNames){
+   const details=document.createElement('details'),summary=document.createElement('summary');
+   summary.textContent='Technical details';details.append(summary);
+   const pre=document.createElement('pre');pre.textContent=JSON.stringify({
+    meshes:report.meshCount,vertices:report.vertexCount,skinnedMeshes:report.skinnedMeshCount,
+    skeletons:report.skeletonCount,bones:report.boneNames,recognizedRegions:report.regions,
+    skinWeights:report.skinWeights,animations:report.animations,materials:report.materialCount,
+    textures:report.textureCount,dimensions:report.dimensions
+   },null,2);details.append(pre);this.reportElement.append(details);
+  }
  }
- dispose(){
-  this.search.removeEventListener('input',this.onSearch);this.filters.removeEventListener('click',this.onFilter);
- }
+ formatSize(bytes){if(!Number.isFinite(Number(bytes)))return 'GLB';const value=Number(bytes);
+  return value<1048576?Math.max(1,Math.round(value/1024))+' KB':(value/1048576).toFixed(1)+' MB';}
+ dispose(){this.search.removeEventListener('input',this.onSearch);this.filters.removeEventListener('click',this.onFilter);}
 }

@@ -1,10 +1,10 @@
-
 export class PlayerController {
  constructor(player,world,camera){
   this.player=player;this.world=world;this.camera=camera;this.keys=new Set();
   this.boundary=world.size/2-2;this.verticalOffset=0;this.verticalVelocity=0;this.grounded=true;
   this.walkSpeed=8;this.runSpeed=14;this.crouchSpeed=3.2;this.crawlSpeed=1.7;
-  this.jumpImpulse=9.2;this.gravity=24;this.jumpRequested=false;
+  this.turnSpeed=2.4;this.jumpImpulse=9.2;this.gravity=24;this.jumpRequested=false;
+  if(!this.player.rotation)this.player.rotation={y:0};
   this.down=e=>{
    const code=e.code;
    if(!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
@@ -22,19 +22,20 @@ export class PlayerController {
  update(delta){
   const forward=Number(this.keys.has('KeyW')||this.keys.has('ArrowUp'))-
    Number(this.keys.has('KeyS')||this.keys.has('ArrowDown'));
-  const right=Number(this.keys.has('KeyD')||this.keys.has('ArrowRight'))-
+  const turn=Number(this.keys.has('KeyD')||this.keys.has('ArrowRight'))-
    Number(this.keys.has('KeyA')||this.keys.has('ArrowLeft'));
-  const inputLength=Math.hypot(right,forward),moving=inputLength>0;
-  const inputX=moving?right/inputLength:0,inputY=moving?forward/inputLength:0;
+  if(turn!==0)this.player.rotation.y-=turn*this.turnSpeed*delta;
 
+  const moving=forward!==0;
   const crawling=this.keys.has('KeyX'),crouching=!crawling&&this.keys.has('KeyC');
-  const running=!crawling&&!crouching&&forward>=0&&(this.keys.has('ShiftLeft')||this.keys.has('ShiftRight'));
+  const running=!crawling&&!crouching&&forward>0&&(this.keys.has('ShiftLeft')||this.keys.has('ShiftRight'));
   let x=this.player.position.x,z=this.player.position.z;
   if(moving){
-   const yaw=this.camera.yaw,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+   const yaw=this.player.rotation.y;
    const speed=crawling?this.crawlSpeed:crouching?this.crouchSpeed:running?this.runSpeed:this.walkSpeed;
-   x=Math.max(-this.boundary,Math.min(this.boundary,x+(rx*inputX+fx*inputY)*speed*delta));
-   z=Math.max(-this.boundary,Math.min(this.boundary,z+(rz*inputX+fz*inputY)*speed*delta));
+   const direction=forward>0?1:-1;
+   x=Math.max(-this.boundary,Math.min(this.boundary,x-Math.sin(yaw)*direction*speed*delta));
+   z=Math.max(-this.boundary,Math.min(this.boundary,z-Math.cos(yaw)*direction*speed*delta));
   }
 
   let jumped=false,landed=false;
@@ -42,7 +43,6 @@ export class PlayerController {
    this.verticalVelocity=this.jumpImpulse;this.grounded=false;jumped=true;
   }
   this.jumpRequested=false;
-
   if(!this.grounded){
    this.verticalOffset+=this.verticalVelocity*delta;
    this.verticalVelocity-=this.gravity*delta;
@@ -60,7 +60,7 @@ export class PlayerController {
   if(crouching)return moving?'crouch_walk':'crouch_idle';
   if(!moving)return 'idle';
   if(running)return 'run';
-  if(forward<0&&right===0)return 'walk_backward';
+  if(forward<0)return 'walk_backward';
   return 'walk';
  }
  dispose(){

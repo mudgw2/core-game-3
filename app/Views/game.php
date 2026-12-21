@@ -17,21 +17,23 @@ $catalogEndpoint = htmlspecialchars($config['asset_catalog_endpoint'], ENT_QUOTE
 <div id="loading-panel" role="status"><span class="eyebrow">CORE 3.0 / MODEL & AVATAR TEST</span><h1>Initializing test environment</h1><p id="runtime-status">Starting browser runtime…</p></div>
 <div id="runtime-error" role="alert" hidden></div><div id="runtime-hud"><div class="brand">CORE <span>3.0</span></div>
 <div class="runtime-meta"><span>MODEL / AVATAR TEST</span><span>BUILD <?= $build ?></span><span>THREE.JS r<?= substr($version, 2) ?></span></div></div>
-<div id="controls-hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span><span><kbd>SHIFT</kbd> RUN</span><span><kbd>SPACE</kbd> JUMP</span><span><kbd>C</kbd> CROUCH</span><span><kbd>X</kbd> CRAWL</span><span>DRAG TO ORBIT</span><span>SCROLL TO ZOOM</span></div>
+<div id="controls-hint"><span><kbd>W</kbd><kbd>S</kbd> MOVE</span><span><kbd>A</kbd><kbd>D</kbd> TURN</span><span><kbd>SHIFT</kbd> RUN</span><span><kbd>SPACE</kbd> JUMP</span><span><kbd>C</kbd> CROUCH</span><span><kbd>X</kbd> CRAWL</span><span>DRAG TO ORBIT</span><span>SCROLL TO ZOOM</span></div>
 </section>
 <aside id="asset-panel" aria-label="Model asset browser">
-<header class="asset-panel-header"><span class="eyebrow">CORE 3.0 / TEST WORKBENCH</span><h1>Asset Library</h1><p>Choose an avatar to control or an object to inspect beside it.</p></header>
+<header class="asset-panel-header"><span class="eyebrow">CORE 3.0 / TEST WORKBENCH</span><h1>Asset Library</h1><p>Control an avatar, inspect objects, or test unapproved GLB candidates.</p></header>
 <div class="asset-search-wrap"><label for="asset-search">SEARCH MODELS</label><input id="asset-search" type="search" placeholder="Search by model name…" autocomplete="off"></div>
 <nav id="asset-filters" aria-label="Asset categories">
 <button type="button" data-category="avatar" class="active">Avatars</button>
 <button type="button" data-category="object">Objects</button>
 <button type="button" data-category="equipment">Equipment</button>
+<button type="button" data-category="candidate">Candidates</button>
 </nav>
 <div id="asset-library-status" role="status">Loading available GLB assets…</div>
 <div id="asset-list" aria-live="polite"></div>
+<section id="candidate-report" aria-live="polite" aria-label="Candidate GLB diagnostic report"></section>
 <footer class="asset-panel-footer">
 <div id="asset-selection-status">Current avatar: loading…</div>
-<p>CORE 3 models: <code>public/assets/models/avatars</code>, <code>objects</code>, <code>equipment</code>. CORE 2 models are listed read-only.</p>
+<p>Approved: <code>public/assets/models/</code>. Unapproved test files: <code>public/assets/model-candidates/</code>. Candidate files are served to this development workbench but are not approved game assets.</p>
 </footer>
 </aside>
 </main>
