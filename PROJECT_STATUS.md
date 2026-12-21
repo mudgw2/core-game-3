@@ -1,6 +1,7 @@
 # CORE 3.0 — Project Status
 
 **Last updated:** 2026-12-21  
+**Latest implementation commit:** `3f5a792cf2c5cda63679e704914e79da8cd44b2a`
 **Documentation baseline:** 3.0 direction addenda committed to `main`  
 **Verification environment:** Ubuntu server running Apache2; Blender is installed on the same host (owner-reported; version, executable path, permissions, and runtime invocation remain unverified).
 
@@ -8,15 +9,15 @@ Only record facts that have been inspected or tested. Separate implemented, part
 
 ## Current application state
 
-The repository contains the engineering framework and source Obsidian notes, with a new CORE 3.0 direction/architecture/roadmap documentation layer. A complete application implementation and runtime have not yet been audited or established.
+A minimal PHP/Three.js development test workbench is present in source. It includes a bounded test environment, GLB asset catalog, player/avatar loading, camera, locomotion controller, animation controller, and browser/server diagnostics. The integrated browser experience has not yet been accepted.
 
 ## Current web UI state
 
-Not yet implemented or audited.
+A minimal model/avatar workbench and asset library are implemented in source. Candidate models have a separate workbench category and diagnostic report. The rendered UI has not been browser-verified against the no-borders design rule.
 
 ## Current rendering state
 
-Not yet demonstrated. A viable, navigable Three.js environment is the first implementation proof-of-concept and a gate before broader application/gameplay development.
+A bounded Three.js model/avatar test environment is implemented in source. A/D now rotate the player and W/S move along the player's facing direction; camera orbit remains independent. These changes have automated regression coverage but have not been verified in the actual browser. The environment is not yet an accepted Phase 1 baseline.
 
 ## Available server tooling
 
@@ -26,13 +27,25 @@ Not yet demonstrated. A viable, navigable Three.js environment is the first impl
 - Still to verify before relying on Blender: installed version, executable path, service-user permissions, headless operation, resource limits, and safe output locations.
 - The owner has full CLI access and can provide exact command output for environment inspection and runtime verification.
 
-## Implemented subsystems
+## Implemented in source (runtime acceptance pending)
 
-No application subsystem is currently claimed as implemented or verified by this status record. Documentation and repository engineering instructions are present.
+- PHP front controller, game page, and structured server/browser diagnostics.
+- Three.js bounded test environment with avatar loading, object preview, follow camera, and resize/cleanup handling.
+- GLB asset catalog for CORE 3 approved models and CORE 2 read-only reference models.
+- Separate unapproved candidate folder at `public/assets/model-candidates/`; candidate binaries are Git-ignored and served to the development workbench.
+- Candidate GLB inspection for meshes/geometry, skeletons/bone regions, sampled skin weights, animation tracks/targets, materials/textures, dimensions, and basic compatibility heuristics.
+- Player control baseline: A/D character turning; W/S movement relative to character facing; independent mouse camera orbit; walk/run/crouch/crawl/jump states.
+- Unit/regression tests for player turning/movement, animation state, and asset catalog classification.
 
-## Known defects
+These are source-code implementation claims, not claims of successful deployment or browser acceptance.
 
-No CORE 3.0 runtime defects have been audited yet. This is not a claim that the runtime is defect-free.
+## Known limitations and defects
+
+- Candidate diagnostics are heuristic and cannot prove correct skin deformation, retargeting, or animation quality.
+- Candidate files are intentionally web-accessible to the development workbench; do not store confidential or restricted assets there.
+- Candidate preview is selected automatically as an avatar when basic skeletal heuristics pass, otherwise as an object. No conversion or retargeting is performed.
+- Character turning and movement have automated tests but still require visual browser verification with the actual avatar. Turn-in-place animation clips are not mapped as a separate state.
+- The workbench's integrated 3D behavior, model orientation, collision/navigation, performance, and cleanup still require browser acceptance.
 
 ## Unverified areas
 
@@ -46,7 +59,7 @@ No CORE 3.0 runtime defects have been audited yet. This is not a claim that the 
 
 ## Current development task
 
-Phase 0 documentation reconciliation has an initial 3.0 direction baseline. The next implementation target is Phase 1: the narrow Three.js environment proof described in `docs/obsidian/CORE - Development Roadmap/CORE 3.0 Development Roadmap.md`.
+Phase 0 documentation reconciliation has an initial 3.0 direction baseline. The immediate target remains Phase 1 acceptance: test the movement baseline and candidate inspection in the actual browser, fix observed issues, and only then consider the integrated environment proof complete.
 
 Before implementation, inspect the current CORE 3.0 repository and confirm the server/runtime environment. Do not expand into unrelated game systems.
 
