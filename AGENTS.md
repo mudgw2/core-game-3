@@ -21,6 +21,7 @@ Do not claim that documentation was read unless it was actually available and in
 - Use tools and libraries that are free to use for the intended personal hobby workflow; prefer open-source options. This is a personal hobby project with no commercial tooling budget. Do not recommend or add paid subscriptions, commercial SDKs, paid asset pipelines, or services requiring a paid tier as project dependencies.
 - Prefer the latest stable release of each JavaScript library that is compatible with the project's runtime and other dependencies. Check official release information before selecting or upgrading. Do not blindly use prereleases, nightly builds, or incompatible major versions. Record exact versions and maintain lockfiles or equivalent reproducible version records.
 - Do not change the renderer or other recorded architectural decisions without the owner's explicit approval.
+- **Strict project boundary:** CORE 3.0 runtime code, assets, configuration, and application-owned resources must resolve from within the `core-game-3` project directory. Never reference, scan, load, copy from, or fall back to CORE 1/2 or any other sibling project. Private operational logs may live outside the public document root only in CORE 3.0's dedicated private storage area.
 - Treat the owner's approved design and architecture documentation as authoritative.
 - Do not invent screens, workflows, game mechanics, data structures, or application layers to fill gaps in the documentation.
 
