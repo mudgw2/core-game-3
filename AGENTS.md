@@ -84,8 +84,6 @@ Error handling and diagnostics are required implementation concerns, not optiona
 - Report failures to the appropriate caller/UI instead of relying exclusively on console output.
 - Ensure cleanup is attempted when initialization or execution fails.
 
-Do not claim that logging or exception handling is complete merely because a `try/catch` exists.
-
 ## Exception handling and operational logging
 
 Exception handling and structured operational logging are mandatory. Apply them to failure-prone operational boundaries, especially startup, initialization, external I/O, parsing, persistence, network requests, asset loading, rendering lifecycle, and cleanup.
@@ -188,3 +186,14 @@ Implementation rules:
 - Keep the first operational UI narrow and modular. It must support the release workflow without delaying or replacing the Phase 1 integrated Three.js environment proof.
 - Never report an environment as deployed, tested, or approved without recorded evidence for that exact commit/artifact.
 
+## 14. Golden UI rule — no borders
+
+**Do not use borders on UI elements unless the owner explicitly requests them.** This is a standing, project-wide design rule and takes precedence over common UI styling defaults, component-library defaults, and an agent's aesthetic preferences.
+
+- Do not add borders to panels, cards, containers, sections, buttons, tabs, menus, list items, inputs, or other UI elements by default.
+- Do not use a subtle, transparent, low-contrast, or one-pixel border as a workaround; it is still a border.
+- Establish visual hierarchy through spacing, alignment, typography, contrast, restrained background/surface changes, and intentional layout instead.
+- Do not introduce component-library themes or CSS utilities that add default borders.
+- Form controls must also be borderless by default. Use other clear visual affordances for their state and focus.
+- A border is permitted only when the owner specifically asks for it or explicitly approves a particular bordered treatment.
+- Before completing any UI change, inspect the CSS and rendered interface for unintended borders and remove them.
