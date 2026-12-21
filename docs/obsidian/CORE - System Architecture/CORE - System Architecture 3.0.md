@@ -134,3 +134,10 @@ Use the latest stable compatible JavaScript library versions at the time of adop
 - API boundary and authentication model.
 
 Resolve each decision with evidence from the proof or an explicit owner approval, not by assumption.
+
+
+## 10. Exception handling, logging, and browser diagnostics
+
+DEC-009 makes exception handling and operational logging mandatory. Use narrow try/catch/finally boundaries around failure-prone operations and lifecycle transitions. Do not wrap every line mechanically, use exceptions for normal validation, swallow errors, or continue with partially initialized state. Preserve error causes/stacks, report actionable context, and guarantee cleanup where possible.
+
+A shared structured logging design must cover server request/service/persistence operations and the browser runtime. Each browser instance creates a correlation ID and records startup stage/timing, app build, browser/platform, viewport/device pixel ratio, WebGL capability, Three.js/renderer initialization, scene/camera/input/world/player subsystem outcomes, critical asset load results, runtime errors, unhandled promise rejections, critical network failures, WebGL context loss/restoration, and cleanup. Browser diagnostics are sent to a protected server endpoint; server-side validation, sanitization, field allowlisting, size/rate limits, and correlation are required before persistence. Persist text or JSON (prefer JSON Lines) in a private /log or /logs directory outside the public document root, with restrictive permissions and rotation/retention. Exclude secrets and unnecessary personal data. Logging must be best-effort and must not stall or crash the browser runtime. Test normal and induced failure paths, including inaccessible log storage.
