@@ -17,14 +17,14 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
 .asset-panel-header p{margin:0;color:#9eaeae;font-size:12px;line-height:1.5}
 .asset-search-wrap{display:grid;gap:7px;padding:17px 20px 12px}
 .asset-search-wrap label{color:#9eaeae;font:9px ui-monospace,monospace;letter-spacing:.14em}
-.asset-search-wrap input{width:100%;height:37px;padding:0 11px;border:0;border-radius:4px;outline:none;background:rgba(4,10,13,.48);color:#e7eeee;font:inherit;font-size:12px;box-shadow:inset 0 -1px rgba(185,205,200,.22)}
+.asset-search-wrap input{width:100%;height:37px;padding:0 11px;appearance:none;border-radius:4px;outline:none;background:rgba(4,10,13,.48);color:#e7eeee;font:inherit;font-size:12px;box-shadow:inset 0 -1px rgba(185,205,200,.22)}
 .asset-search-wrap input:focus{box-shadow:inset 0 -2px #91aaa6}
 #asset-filters{display:flex;gap:5px;padding:0 20px 14px}
-#asset-filters button{flex:1;min-width:0;padding:9px 5px;border:0;border-radius:3px;background:rgba(255,255,255,.025);color:#9eaeae;font:10px ui-monospace,monospace;cursor:pointer}
+#asset-filters button{flex:1;min-width:0;padding:9px 5px;appearance:none;border-radius:3px;background:rgba(255,255,255,.025);color:#9eaeae;font:10px ui-monospace,monospace;cursor:pointer}
 #asset-filters button.active{background:rgba(155,185,172,.18);color:#f0f5f2}
 #asset-library-status{padding:4px 21px 10px;color:#aebdb9;font-size:11px;line-height:1.5}
 #asset-list{flex:1 1 auto;min-height:0;overflow:auto;padding:0 12px 10px}
-.asset-item{display:flex;width:100%;align-items:center;gap:11px;margin:0 0 6px;padding:11px 10px;border:0;border-radius:4px;background:rgba(255,255,255,.025);color:#dce5e2;text-align:left;cursor:pointer}
+.asset-item{display:flex;width:100%;align-items:center;gap:11px;margin:0 0 6px;padding:11px 10px;appearance:none;border-radius:4px;background:rgba(255,255,255,.025);color:#dce5e2;text-align:left;cursor:pointer}
 .asset-item:hover{background:rgba(255,255,255,.065)}
 .asset-item.selected{background:rgba(133,165,150,.18)}
 .asset-item-icon{display:grid;place-items:center;flex:0 0 32px;height:32px;border-radius:3px;background:rgba(181,202,194,.12);color:#b8c8c1;font:12px ui-monospace,monospace}
