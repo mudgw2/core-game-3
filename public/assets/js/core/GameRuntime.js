@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import {World} from '../world/World.js';
 import {AvatarLoader} from '../assets/AvatarLoader.js';
 import {PlayerController} from '../player/PlayerController.js';
+import {PlayerAnimationController} from '../player/PlayerAnimationController.js';
 import {FollowCamera} from '../camera/FollowCamera.js';
 
 export class GameRuntime {
  constructor(options){Object.assign(this,options);this.renderer=this.scene=this.camera=this.world=this.player=null;
-  this.controller=this.followCamera=this.resizeObserver=this.mixer=null;this.frameId=0;this.running=false;this.disposed=false;this.contextLost=false;}
+  this.controller=this.followCamera=this.resizeObserver=this.mixer=this.animationController=null;this.frameId=0;this.running=false;this.disposed=false;this.contextLost=false;}
  async start(){
   const started=performance.now();
   try{
@@ -25,9 +26,10 @@ export class GameRuntime {
    const idleNames=['Idle_A','Idle_Subtle','Idle_Listening','Idle_Talking','Idle_FoldArms'];
    const idleClip=idleNames.map(name=>clips.find(clip=>clip.name===name)).find(Boolean)
     ||clips.find(clip=>/^(idle|stand|neutral)(_|$)/i.test(clip.name)&&!/crouch|sit|sleep|zombie/i.test(clip.name));
-   if(idleClip){this.mixer=new THREE.AnimationMixer(avatar);this.mixer.clipAction(idleClip).reset().play();
-    this.diagnostics.record('avatar_idle_animation_started',{clip:idleClip.name,duration_seconds:idleClip.duration});}
-   else{this.diagnostics.record('avatar_idle_animation_unavailable',{available_clips:clips.map(clip=>clip.name)});}
+   this.mixer=new THREE.AnimationMixer(avatar);
+   this.animationController=new PlayerAnimationController(this.mixer,clips,this.diagnostics,THREE.LoopOnce,THREE.LoopRepeat);
+   if(idleClip)this.diagnostics.record('avatar_idle_animation_started',{clip:idleClip.name,duration_seconds:idleClip.duration});
+   else this.diagnostics.record('avatar_idle_animation_unavailable',{available_clips:clips.map(clip=>clip.name)});
    this.followCamera=new FollowCamera(this.camera,this.renderer.domElement);
    this.controller=new PlayerController(this.player,this.world,this.followCamera);
    this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.viewport);this.resize();
@@ -57,7 +59,8 @@ export class GameRuntime {
  frame(time){
   if(!this.running||this.disposed||this.contextLost)return;
   const delta=Math.min((time-this.lastFrame)/1000,.05);this.lastFrame=time;
-  this.controller.update(delta);this.mixer?.update(delta);this.followCamera.update(delta,this.player.position);this.renderer.render(this.scene,this.camera);
+  const animationState=this.controller.update(delta);this.animationController?.setState(animationState);this.animationController?.update(delta);
+  this.followCamera.update(delta,this.player.position);this.renderer.render(this.scene,this.camera);
   this.frameId=requestAnimationFrame(t=>this.frame(t));
  }
  resize(){
@@ -71,7 +74,7 @@ export class GameRuntime {
  }
  dispose(){
   if(this.disposed)return;this.disposed=true;this.running=false;if(this.frameId)cancelAnimationFrame(this.frameId);
-  this.resizeObserver?.disconnect();this.mixer?.stopAllAction();this.controller?.dispose();this.followCamera?.dispose();this.world?.dispose();
+  this.resizeObserver?.disconnect();this.animationController?.dispose();this.controller?.dispose();this.followCamera?.dispose();this.world?.dispose();
   this.player?.traverse(o=>{o.geometry?.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];
    ms.forEach(m=>{Object.values(m).forEach(v=>{if(v?.isTexture)v.dispose();});m.dispose();});}});
   this.renderer?.dispose();this.renderer?.domElement.remove();this.diagnostics.record('runtime_disposed',{context_lost:this.contextLost});
