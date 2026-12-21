@@ -2,7 +2,7 @@
 declare(strict_types=1);
 $root=dirname(__DIR__);
 $files=[
- '/index.php','/app/Core/Logger.php','/app/Core/Bootstrap.php',
+ '/index.php','/assets.php','/app/Core/Logger.php','/app/Core/Bootstrap.php',
  '/app/Http/DiagnosticsController.php','/app/Http/AssetCatalogController.php',
  '/app/Http/GameController.php','/config/app.php','/app/Views/game.php'
 ];

@@ -15,6 +15,6 @@ export class AvatarLoader {
    diagnostics.record('avatar_asset_loaded',{asset:path,duration_ms:performance.now()-started,mesh_count:meshes,normalized_height:1.8,animation_clips:(gltf.animations||[]).map(clip=>clip.name)});
    return avatar;
   }catch(error){diagnostics.record('avatar_asset_failed',{asset:path,message:String(error.message||error).slice(0,240),
-    duration_ms:performance.now()-started});throw new Error('Unable to load configured player GLB: '+error.message,{cause:error});}
+    duration_ms:performance.now()-started});throw new Error('Unable to load avatar GLB: '+error.message,{cause:error});}
  }
 }
