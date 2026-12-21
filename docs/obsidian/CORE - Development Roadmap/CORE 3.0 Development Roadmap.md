@@ -162,3 +162,35 @@ Build the planned JSON API and integrations only after stable application servic
 **Phase 0 — Requirements and architecture reconciliation.**
 
 The initial documentation baseline is being updated. The next implementation phase is the 3D environment proof, not a broad application or UI rebuild.
+
+## Phase 0.5 — Development and release pipeline foundation
+
+**Objective:** Establish a safe, observable browser-based development workflow before expanding the game implementation.
+
+Stages:
+1. **Development:** a dedicated URL serves the explicitly selected/pushed development commit so the owner can inspect the actual browser application.
+2. **Testing:** required automated checks run against that exact immutable commit/artifact. Results are visible and failures block promotion.
+3. **Staging:** the same tested artifact is deployed to an isolated release-candidate environment with separate data, credentials, and logs.
+4. **Live:** only an explicitly owner-approved artifact is promoted. Automatic live deployment is prohibited.
+
+A protected, modular administration/control interface is the beginning of the administration area. Initially it should show environment URLs and status, deployed commit SHA/message, deployment time, test results, current stage, and promotion history. It should support only the essential controlled actions: deploy/refresh development, run the required test suite, deploy a passing candidate to staging, approve/reject the candidate, and promote an approved candidate to live.
+
+Security and reliability requirements:
+- Server-side deployment/test runner with least privilege and an allowlist of job types; never expose arbitrary shell execution through PHP/browser requests.
+- Authentication, authorization, CSRF protection, explicit confirmation, and audit logging for every state-changing action.
+- Separate environment configuration, secrets, persistent data, logs, and backups. Development/staging must never access or mutate live data.
+- Promote the same immutable artifact/commit between stages.
+- Keep the last known-good release available for code rollback; treat data migrations separately.
+- Do not assume hostnames, Apache vhosts, filesystem paths, or runner details. Inspect the server and confirm the URL before changing configuration.
+
+Exit gate:
+- The owner can open the development URL and identify the exact deployed commit.
+- Required tests can be run and their results inspected.
+- A passing candidate can be deployed to isolated staging and explicitly approved/rejected.
+- Live promotion is gated by explicit owner approval.
+- Failure, authorization, logging, and rollback paths have been tested.
+- Environment separation is demonstrated; no shared mutable live data or secrets.
+
+This infrastructure must remain lightweight and must not replace the Phase 1 integrated Three.js environment proof.
+
+
