@@ -21,7 +21,7 @@ function setup(){
 test('WASD movement uses walking speed and backward locomotion',()=>{
  const {player,controller}=setup();
  key('keydown','KeyW');assert.equal(controller.update(.5),'walk');assert.equal(player.position.z,-4);
- key('keyup','KeyW');key('keydown','KeyS');assert.equal(controller.update(.5),'walk_backward');assert.equal(player.position.z,0);
+ key('keyup','KeyW');key('keydown','KeyS');key('keydown','ShiftLeft');assert.equal(controller.update(.5),'walk_backward');assert.equal(player.position.z,0);
  controller.dispose();
 });
 
