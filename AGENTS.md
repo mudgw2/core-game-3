@@ -18,11 +18,21 @@ Do not claim that documentation was read unless it was actually available and in
 
 - CORE 3.0 uses Three.js for 3D rendering.
 - Do not introduce Babylon.js, Babylon packages, Babylon imports, Babylon scripts, or Babylon-based implementation.
+- Use free/open-source tools and libraries only. This is a personal hobby project with no commercial tooling budget. Do not recommend or add paid subscriptions, commercial SDKs, paid asset pipelines, or services requiring a paid tier as project dependencies.
+- Prefer the latest stable release of each JavaScript library that is compatible with the project's runtime and other dependencies. Check official release information before selecting or upgrading. Do not blindly use prereleases, nightly builds, or incompatible major versions. Record exact versions and maintain lockfiles or equivalent reproducible version records.
 - Do not change the renderer or other recorded architectural decisions without the owner's explicit approval.
 - Treat the owner's approved design and architecture documentation as authoritative.
 - Do not invent screens, workflows, game mechanics, data structures, or application layers to fill gaps in the documentation.
 
-## 3. Understand before editing
+## 3. Development environment and collaboration
+
+- The owner primarily uses Visual Studio Code and Git to maintain and share the repository.
+- The application is hosted on an Ubuntu server running Apache2. The owner has full CLI access and can run commands and provide exact output when server-side inspection or verification is needed.
+- Blender is installed on the hosting server. Its version, executable path, permissions, and suitability for headless/server-side workflows must be verified before relying on it.
+- Prefer repository-visible changes, reproducible CLI commands, and explicit file paths. When a server check is required, provide the exact command and ask for its unedited output rather than guessing about the host.
+- Do not assume local development and server environments have identical versions, paths, permissions, or configuration.
+
+## 4. Understand before editing
 
 Before making a patch:
 
@@ -34,7 +44,29 @@ Before making a patch:
 
 Do not infer that a file is safe to replace based on its name or size. Do not recreate existing functionality because it is unfamiliar.
 
-## 4. Change control
+## 5. Modular code — no monolithic pages
+
+- Do not create monolithic PHP pages, JavaScript files, controllers, or classes that combine unrelated responsibilities.
+- Keep files small and cohesive, organized around clear responsibilities and stable interfaces.
+- Separate page composition/routing from application logic, domain rules, persistence, rendering, input, networking, and UI behavior as appropriate to the established architecture.
+- A page or entry point may coordinate components, but must not become the implementation home for the entire feature.
+- Avoid artificial fragmentation into tiny files with no meaningful responsibility. Split by cohesion and change boundary, not by arbitrary line count.
+- Before adding a subsystem, identify its ownership, public contract, dependencies, and tests.
+- If an existing monolithic file must be changed, avoid expanding it; propose an incremental extraction only when required and keep the requested behavior change bounded.
+
+## 6. Understand before editing
+
+Before making a patch:
+
+1. Identify the exact behavior requested and its acceptance criteria.
+2. Inspect the target code, its callers, dependencies, data contracts, and existing tests.
+3. Trace the relevant execution path far enough to understand initialization, normal operation, and failure handling.
+4. Identify the smallest set of files and code regions that can implement the change.
+5. State any uncertainty that could affect correctness.
+
+Do not infer that a file is safe to replace based on its name or size. Do not recreate existing functionality because it is unfamiliar.
+
+## 7. Change control
 
 - Make the smallest coherent change that satisfies the request.
 - Preserve existing behavior outside the requested scope.
@@ -48,7 +80,7 @@ Do not infer that a file is safe to replace based on its name or size. Do not re
 
 Before editing, report the intended files and why. If the actual scope must expand, explain why before expanding it.
 
-## 5. Error handling and logging
+## 8. Error handling and logging
 
 Error handling and diagnostics are required implementation concerns, not optional polish.
 
@@ -66,7 +98,7 @@ Error handling and diagnostics are required implementation concerns, not optiona
 
 Do not claim that logging or exception handling is complete merely because a `try/catch` exists.
 
-## 6. Testing requirements
+## 9. Testing requirements
 
 For every behavior change:
 
@@ -80,16 +112,16 @@ For every behavior change:
 
 For browser and 3D changes, static checks are not sufficient. Use the project's browser-level acceptance procedure and report what was actually observed. Loading an asset is not proof that it is correctly displayed or usable.
 
-## 7. Three.js and rendering changes
+## 10. Three.js and rendering changes
 
-- Use the existing Three.js version, module conventions, and renderer lifecycle established by the repository.
+- Use the repository's selected, recorded Three.js version and module conventions.
 - Inspect scene ownership, coordinate conventions, camera transforms, asset scale/orientation, materials, animation setup, resize handling, and cleanup before changing rendering behavior.
 - Do not create a second renderer, scene, camera, or animation loop unless the architecture explicitly requires it.
 - Do not change avatar, terrain, camera, world, or input interfaces without tracing their consumers.
 - Keep rendering diagnostics specific enough to identify the failing stage.
 - Test the actual integrated player experience, not only an isolated model preview.
 
-## 8. Completion report
+## 11. Completion report
 
 A change is not complete until the response reports:
 
@@ -103,7 +135,7 @@ A change is not complete until the response reports:
 
 Never say "fixed", "working", "tested", or "verified" unless the corresponding evidence exists.
 
-## 9. Stop conditions
+## 12. Stop conditions
 
 Stop and ask for clarification instead of guessing when:
 
