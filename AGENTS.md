@@ -47,26 +47,14 @@ Do not infer that a file is safe to replace based on its name or size. Do not re
 ## 5. Modular code — no monolithic pages
 
 - Do not create monolithic PHP pages, JavaScript files, controllers, or classes that combine unrelated responsibilities.
-- Keep files small and cohesive, organized around clear responsibilities and stable interfaces.
+- Keep files cohesive, organized around clear responsibilities and stable interfaces.
 - Separate page composition/routing from application logic, domain rules, persistence, rendering, input, networking, and UI behavior as appropriate to the established architecture.
 - A page or entry point may coordinate components, but must not become the implementation home for the entire feature.
 - Avoid artificial fragmentation into tiny files with no meaningful responsibility. Split by cohesion and change boundary, not by arbitrary line count.
 - Before adding a subsystem, identify its ownership, public contract, dependencies, and tests.
 - If an existing monolithic file must be changed, avoid expanding it; propose an incremental extraction only when required and keep the requested behavior change bounded.
 
-## 6. Understand before editing
-
-Before making a patch:
-
-1. Identify the exact behavior requested and its acceptance criteria.
-2. Inspect the target code, its callers, dependencies, data contracts, and existing tests.
-3. Trace the relevant execution path far enough to understand initialization, normal operation, and failure handling.
-4. Identify the smallest set of files and code regions that can implement the change.
-5. State any uncertainty that could affect correctness.
-
-Do not infer that a file is safe to replace based on its name or size. Do not recreate existing functionality because it is unfamiliar.
-
-## 7. Change control
+## 6. Change control
 
 - Make the smallest coherent change that satisfies the request.
 - Preserve existing behavior outside the requested scope.
@@ -80,7 +68,7 @@ Do not infer that a file is safe to replace based on its name or size. Do not re
 
 Before editing, report the intended files and why. If the actual scope must expand, explain why before expanding it.
 
-## 8. Error handling and logging
+## 7. Error handling and logging
 
 Error handling and diagnostics are required implementation concerns, not optional polish.
 
@@ -98,7 +86,7 @@ Error handling and diagnostics are required implementation concerns, not optiona
 
 Do not claim that logging or exception handling is complete merely because a `try/catch` exists.
 
-## 9. Testing requirements
+## 8. Testing requirements
 
 For every behavior change:
 
@@ -112,7 +100,7 @@ For every behavior change:
 
 For browser and 3D changes, static checks are not sufficient. Use the project's browser-level acceptance procedure and report what was actually observed. Loading an asset is not proof that it is correctly displayed or usable.
 
-## 10. Three.js and rendering changes
+## 9. Three.js and rendering changes
 
 - Use the repository's selected, recorded Three.js version and module conventions.
 - Inspect scene ownership, coordinate conventions, camera transforms, asset scale/orientation, materials, animation setup, resize handling, and cleanup before changing rendering behavior.
@@ -121,7 +109,7 @@ For browser and 3D changes, static checks are not sufficient. Use the project's 
 - Keep rendering diagnostics specific enough to identify the failing stage.
 - Test the actual integrated player experience, not only an isolated model preview.
 
-## 11. Completion report
+## 10. Completion report
 
 A change is not complete until the response reports:
 
@@ -135,7 +123,7 @@ A change is not complete until the response reports:
 
 Never say "fixed", "working", "tested", or "verified" unless the corresponding evidence exists.
 
-## 12. Stop conditions
+## 11. Stop conditions
 
 Stop and ask for clarification instead of guessing when:
 
