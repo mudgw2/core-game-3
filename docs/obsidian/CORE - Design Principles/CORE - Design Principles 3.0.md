@@ -61,9 +61,18 @@ CORE 1 and CORE 2 are references, not codebases to overwrite or blindly transpla
 
 Keep proposed, accepted, implemented, tested, and verified states distinct. Record significant technology and architecture decisions with their reasons and consequences. Update this note as the design evolves.
 
-
 ## 11. Deliberate exception handling and operational logging
 
 Operational error handling and diagnostics are mandatory, not optional polish. Use narrow, meaningful try/catch/finally boundaries around operations that can fail, especially initialization, network and file I/O, parsing, persistence, asset loading, and cleanup. Validate expected invalid input directly rather than using exceptions for ordinary control flow. Catch only when recovery, contextual reporting, translation, or safe termination is possible; never swallow errors or leave partial initialization looking successful. Preserve stack/cause and clean up resources reliably.
 
 Use shared structured logging throughout operational code. Every browser instance must create a correlation ID and report startup stages, browser/runtime capabilities, Three.js renderer setup, critical subsystem initialization, asset load results, unhandled errors/rejections, network failures, WebGL context events, and cleanup. Send whitelisted, sanitized diagnostics to a protected server endpoint; persist JSON/text logs in a private server directory outside the public web root. Never log credentials or unnecessary personal data. Enforce size/rate limits and rotation/retention, and ensure telemetry failure cannot break gameplay.
+
+## 12. Golden UI rule — no borders
+
+**Do not use borders on UI elements unless the owner explicitly requests them.** This is a standing, project-wide design rule.
+
+Do not add borders to panels, cards, containers, sections, buttons, tabs, menus, list items, form controls, or other UI elements by default. A subtle, transparent, low-contrast, or one-pixel border is still a border and is not an exception.
+
+Use spacing, alignment, typography, contrast, and restrained background/surface differences to establish visual hierarchy. Form controls must also be borderless by default; make focus and interaction states clear without adding borders. Before completing any UI change, inspect the CSS and rendered interface for unintended borders.
+
+A border is permitted only when the owner specifically requests or explicitly approves that bordered treatment.
