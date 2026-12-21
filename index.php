@@ -1,0 +1,7 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/app/Core/Logger.php';
+require_once __DIR__ . '/app/Core/Bootstrap.php';
+require_once __DIR__ . '/app/Http/DiagnosticsController.php';
+require_once __DIR__ . '/app/Http/GameController.php';
+\Core\Core\Bootstrap::run(__DIR__);
