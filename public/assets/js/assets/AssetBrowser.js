@@ -2,11 +2,12 @@ import {GLBInspector} from './GLBInspector.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
+const ANIMATION_LIBRARY_PREFIX = '/core-game-3/public/assets/animations/libraries/';
 
 export class AssetBrowser {
  constructor({endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar}){
   Object.assign(this,{endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar});
-  this.assets=[];this.category='avatar';this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;this.coreAnimationClips=null;this.processingPreflight=null;
+  this.assets=[];this.category='avatar';this.discoveryReports=new Map();this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;this.coreAnimationClips=null;this.processingPreflight=null;
   this.onSearch=()=>this.render();this.onFilter=event=>{
    const button=event.target.closest('button[data-category]');if(!button)return;
    this.category=button.dataset.category;
@@ -23,7 +24,7 @@ export class AssetBrowser {
    const payload=await response.json();
    if(!payload||!Array.isArray(payload.assets))throw new Error('Asset catalog returned an invalid response.');
    this.assets=payload.assets.filter(asset=>asset&&typeof asset.id==='string'&&typeof asset.url==='string'
-    &&typeof asset.name==='string'&&['avatar','object','equipment','candidate'].includes(asset.category)
+    &&typeof asset.name==='string'&&['avatar','object','equipment','candidate','discovery'].includes(asset.category)
     &&(asset.category!=='avatar'||asset.url.startsWith(APPROVED_AVATAR_PREFIX)));
    this.updateFilterCounts();
    const candidateCount=this.assets.filter(asset=>asset.category==='candidate').length;
@@ -40,7 +41,7 @@ export class AssetBrowser {
   }
  }
  updateFilterCounts(){
-  const labels={avatar:'Avatars',object:'Objects',equipment:'Equipment',candidate:'Candidates'};
+  const labels={avatar:'Avatars',object:'Objects',equipment:'Equipment',candidate:'Candidates',discovery:'Discover'};
   for(const button of this.filters.querySelectorAll('button[data-category]')){
    const category=button.dataset.category;
    const count=this.assets.filter(asset=>asset.category===category).length;
@@ -55,7 +56,7 @@ export class AssetBrowser {
   this.list.replaceChildren();
   if(!filtered.length){
    const empty=document.createElement('p');empty.className='asset-empty';
-   empty.textContent=query?'No models match this search.':this.category==='candidate'
+   empty.textContent=query?'No models match this search.':this.category==='discovery'?'No GLB files found. Place unimported GLBs in public/assets/animation-discovery/ and refresh.':this.category==='candidate'
     ?'No candidates yet. Copy .glb files into public/assets/model-candidates/ and refresh.'
     :'No approved models in this category. Add approved GLB files to the matching CORE 3 model folder, then refresh.';
    this.list.append(empty);return;
@@ -110,6 +111,39 @@ export class AssetBrowser {
   }finally{
    this.busyId=null;this.render();
   }
+ }
+ async classifyDiscoveryAsset(asset){
+  const gltf=await new GLTFLoader().loadAsync(asset.url);
+  const bones=new Set(),skinnedMeshes=[];let meshCount=0,vertexCount=0;
+  gltf.scene.traverse(object=>{if(object.isMesh){meshCount++;vertexCount+=object.geometry?.getAttribute('position')?.count||0;}if(object.isSkinnedMesh){skinnedMeshes.push(object);object.skeleton?.bones.forEach(b=>bones.add(b.name));}});
+  const clips=gltf.animations||[];let matchedTracks=0,totalTracks=0;
+  const nodes=new Set();gltf.scene.traverse(o=>{if(o.name)nodes.add(o.name);});
+  for(const clip of clips)for(const track of clip.tracks){totalTracks++;const target=track.name.split('.')[0].replace(/^.*\\[|\\]$/g,'');if(nodes.has(target)||bones.has(target))matchedTracks++;}
+  const hasRig=skinnedMeshes.length>0&&bones.size>=8;
+  const isLibrary=clips.length>0&&hasRig&&matchedTracks>0;
+  const isAnimatedModel=clips.length>0&&meshCount>0&&!hasRig;
+  const classification=isLibrary?'animation_library':isAnimatedModel?'animated_object':meshCount?'object':'unknown';
+  return {classification,classificationLabel:isLibrary?'Animation library candidate':isAnimatedModel?'Animated object / review':classification==='object'?'Object':'Unknown GLB',importable:isLibrary,
+   clipCount:clips.length,boneCount:bones.size,meshCount,skinnedMeshCount:skinnedMeshes.length,vertexCount,totalTracks,matchedTracks,
+   clips:clips.map(c=>({name:c.name||'Unnamed',duration:Number(c.duration.toFixed(3)),tracks:c.tracks.length})),
+   note:isLibrary?'Contains embedded clips and a skinned rig. This is a strong animation-library signal, not proof of compatibility with every avatar.':
+    'The file does not meet the automatic animation-library classification rules. It will not be imported as a library.'};
+ }
+ renderDiscoveryReport(report,name){
+  if(!this.reportElement)return;this.reportElement.replaceChildren();
+  const h=document.createElement('h2');h.textContent='Discovery inspection · '+name;
+  const p=document.createElement('p');p.textContent=report.classificationLabel+' · '+report.clipCount+' clips · '+report.boneCount+' bones · '+report.matchedTracks+'/'+report.totalTracks+' tracks resolve to scene nodes.';
+  const note=document.createElement('p');note.textContent=report.note;this.reportElement.append(h,p,note);
+  if(report.clips.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Detected animation clips';details.append(summary);const list=document.createElement('ul');for(const clip of report.clips){const li=document.createElement('li');li.textContent=clip.name+' · '+clip.duration+'s · '+clip.tracks+' tracks';list.append(li);}details.append(list);this.reportElement.append(details);}
+ }
+ async importAnimationLibrary(asset,report,button){
+  if(!report.importable)return;button.disabled=true;button.textContent='Importing…';
+  try{
+   const response=await fetch(window.CORE_CONFIG.animationImportEndpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({filename:decodeURIComponent(new URL(asset.url,window.location.origin).pathname.split('/').pop()),metadata:report})});
+   const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||'Import failed.');
+   button.textContent='Imported';button.disabled=true;this.status.textContent='Animation library imported: '+result.name+'. '+result.clip_count+' clips registered.';
+   this.discoveryReports.delete(asset.id);this.render();
+  }catch(error){button.disabled=false;button.textContent='Import Library';this.status.textContent='Import failed: '+error.message;}
  }
  hasValidAnimations(report){
   return Array.isArray(report.animations)&&report.animations.length>0
