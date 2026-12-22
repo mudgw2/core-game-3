@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Core\\Http;
+namespace Core\Http;
 
 final class AvatarBindDiagnosticController
 {
@@ -32,7 +32,7 @@ final class AvatarBindDiagnosticController
         }
         try {
             $payload = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
-        } catch (\\JsonException) {
+        } catch (\JsonException) {
             $this->respond(400, ['success' => false, 'error' => 'Diagnostic log JSON is malformed.']);
             return;
         }
@@ -68,9 +68,9 @@ final class AvatarBindDiagnosticController
             $path = $directory . DIRECTORY_SEPARATOR . $filename;
             if (file_put_contents($path, $json, LOCK_EX) !== strlen($json)) {
                 @unlink($path);
-                throw new \\RuntimeException('Incomplete diagnostic log write.');
+                throw new \RuntimeException('Incomplete diagnostic log write.');
             }
-        } catch (\\Throwable) {
+        } catch (\Throwable) {
             $this->respond(500, ['success' => false, 'error' => 'Diagnostic log could not be written.']);
             return;
         }
