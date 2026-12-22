@@ -398,7 +398,7 @@ export class AssetBrowser {
    isPreparing=true;prepareState();close.disabled=true;
    try{
     const result=await this.animationProcessor.process({candidate:asset,source:selectedSource,coreHumanoidReference:this.assets.find(item=>item.category==='avatar'&&/core[-_ ]?humanoid/i.test(item.name+' '+item.url)),clipIndexes,onProgress:message=>{note.textContent=message;}});
-    note.classList.add('candidate-animation-note-success');note.textContent='Processed candidate saved: '+result.filename+' · '+result.clipCount+' animations · '+result.matchedBones+'/'+result.boneCount+' animation bones mapped · CORE rest rig '+Math.round(result.coreCompatibility.orientationCoverage*100)+'% aligned · '+this.formatSize(result.bytes)+'. Original candidate was not changed.';
+    note.classList.add('candidate-animation-note-success');note.textContent='Processed candidate saved: '+result.filename+' · '+result.clipCount+' animations · '+result.matchedBones+'/'+result.boneCount+' animation bones mapped · CORE rest rig '+Math.round(result.coreCompatibility.orientationCoverage*100)+'% aligned · bind-pose preservation verified across '+result.adaptation.preservation.vertexCount.toLocaleString()+' vertices (max drift '+result.adaptation.preservation.maxDeviation+') · '+this.formatSize(result.bytes)+'. Original candidate was not changed.';
     source.textContent='Processed output: '+result.url;
     await this.load();
    }catch(error){
