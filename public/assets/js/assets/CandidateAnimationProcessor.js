@@ -287,14 +287,16 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
    throw new Error('Animation "'+(clip.name||'unnamed')+'" uses unsupported bone property "'+sourceTrack.name+'". Only full position, quaternion and scale tracks can be safely rest-pose retargeted.');
   }
   const track=sourceTrack.clone(),values=track.values,valueSize=track.getValueSize();
+  if(sourceTrack.createInterpolant)track.createInterpolant=sourceTrack.createInterpolant;
+  const restRotationCorrection=targetBone.quaternion.clone().normalize()
+   .multiply(sourceBone.quaternion.clone().normalize().invert()).normalize();
   if(!Number.isInteger(valueSize)||valueSize!==(property==='quaternion'?4:3))
    throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unexpected '+property+' track width on '+sourceBone.name+'.');
   const cubic=values.length===track.times.length*valueSize*3;
   if(!cubic&&values.length!==track.times.length*valueSize)
    throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unsupported keyframe layout on '+sourceBone.name+'.');
   if(property==='quaternion'){
-   const correction=targetBone.quaternion.clone().normalize()
-    .multiply(sourceBone.quaternion.clone().normalize().invert()).normalize();
+   const correction=restRotationCorrection;
    const value=new Quaternion(),slots=cubic?3:1;
    for(let keyIndex=0;keyIndex<track.times.length;keyIndex++){
     for(let slot=0;slot<slots;slot++){
@@ -308,11 +310,14 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
     }
    }
   }else if(property==='position'){
-   const offset=new Vector3().copy(targetBone.position).sub(sourceBone.position);
-   const slots=cubic?3:1;
+   const slots=cubic?3:1,vector=new Vector3();
    for(let keyIndex=0;keyIndex<track.times.length;keyIndex++){
-    const index=(keyIndex*slots+(cubic?1:0))*3;
-    values[index]+=offset.x;values[index+1]+=offset.y;values[index+2]+=offset.z;
+    for(let slot=0;slot<slots;slot++){
+     const index=(keyIndex*slots+slot)*3;
+     vector.set(values[index],values[index+1],values[index+2]).applyQuaternion(restRotationCorrection);
+     if(!cubic||slot===1)vector.add(targetBone.position);
+     vector.toArray(values,index);
+    }
    }
   }else{
    const sourceScale=sourceBone.scale,targetScale=targetBone.scale;
