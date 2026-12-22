@@ -1,5 +1,7 @@
 import {GLBInspector} from './GLBInspector.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {AnimationMixer,PropertyBinding} from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
 const ANIMATION_LIBRARY_PREFIX = '/core-game-3/public/assets/animations/libraries/';
@@ -76,7 +78,7 @@ export class AssetBrowser {
     const report=this.discoveryReports.get(asset.id);
     if(report){
      const badge=document.createElement('span');badge.className='discovery-type-badge';badge.textContent=report.classificationLabel;row.append(badge);
-     if(report.importable){const action=document.createElement('button');action.type='button';action.className='candidate-animation-action';action.textContent='Import Library';action.addEventListener('click',()=>this.importAnimationLibrary(asset,report,action));row.append(action);}
+     if(report.tested&&report.validation?.status==='passed'){const action=document.createElement('button');action.type='button';action.className='candidate-animation-action';action.textContent='Import Library';action.addEventListener('click',()=>this.importAnimationLibrary(asset,report,action));row.append(action);}else{const action=document.createElement('button');action.type='button';action.className='candidate-animation-action';action.textContent=report.testing?'Testing…':'Test Library';action.disabled=!!report.testing;action.addEventListener('click',()=>this.testAnimationLibrary(asset,report,action));row.append(action);}
     }
    }
    if(asset.category==='candidate'){
@@ -135,10 +137,10 @@ export class AssetBrowser {
   const isLibrary=clips.length>0&&hasRig&&matchedTracks>0;
   const isAnimatedModel=clips.length>0&&meshCount>0&&!hasRig;
   const classification=isLibrary?'animation_library':isAnimatedModel?'animated_object':meshCount?'object':'unknown';
-  return {classification,classificationLabel:isLibrary?'Animation library candidate':isAnimatedModel?'Animated object / review':classification==='object'?'Object':'Unknown GLB',importable:isLibrary,
+  return {classification,classificationLabel:isLibrary?'Animation library candidate':isAnimatedModel?'Animated object / review':classification==='object'?'Object':'Unknown GLB',importable:false,tested:false,
    clipCount:clips.length,boneCount:bones.size,meshCount,skinnedMeshCount:skinnedMeshes.length,vertexCount,totalTracks,matchedTracks,
    clips:clips.map(c=>({name:c.name||'Unnamed',duration:Number(c.duration.toFixed(3)),tracks:c.tracks.length})),
-   note:isLibrary?'Contains embedded clips and a skinned rig. This is a strong animation-library signal, not proof of compatibility with every avatar.':
+   note:isLibrary?'Contains embedded clips and a skinned rig. Run the playback validation before importing.':
     'The file does not meet the automatic animation-library classification rules. It will not be imported as a library.'};
  }
  renderDiscoveryReport(report,name){
@@ -146,15 +148,76 @@ export class AssetBrowser {
   const h=document.createElement('h2');h.textContent='Discovery inspection · '+name;
   const p=document.createElement('p');p.textContent=report.classificationLabel+' · '+report.clipCount+' clips · '+report.boneCount+' bones · '+report.matchedTracks+'/'+report.totalTracks+' tracks resolve to scene nodes.';
   const note=document.createElement('p');note.textContent=report.note;this.reportElement.append(h,p,note);
-  if(report.clips.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Detected animation clips';details.append(summary);const list=document.createElement('ul');for(const clip of report.clips){const li=document.createElement('li');li.textContent=clip.name+' · '+clip.duration+'s · '+clip.tracks+' tracks';list.append(li);}details.append(list);this.reportElement.append(details);}
+  if(report.validation){
+   const result=document.createElement('p');result.textContent='Playback validation: '+report.validation.status.toUpperCase()+' · '+report.validation.passed_clips+'/'+report.validation.total_clips+' clips passed · '+report.validation.failed_clips+' failed.';this.reportElement.append(result);
+   if(report.validation.findings?.length){const list=document.createElement('ul');for(const finding of report.validation.findings){const li=document.createElement('li');li.textContent=finding;list.append(li);}this.reportElement.append(list);}
+  }
+  if(report.clips.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Detected animation clips';details.append(summary);const list=document.createElement('ul');for(const clip of report.clips){const li=document.createElement('li');li.textContent=clip.name+' · '+clip.duration+'s · '+clip.tracks+' tracks'+(report.validation?.clip_results?.[clip.name]?' · '+report.validation.clip_results[clip.name]:'');list.append(li);}details.append(list);this.reportElement.append(details);}
+ }
+ async testAnimationLibrary(asset,report,button){
+  if(report.classification!=='animation_library'||report.testing)return;
+  report.testing=true;button.disabled=true;button.textContent='Testing…';this.discoveryReports.set(asset.id,report);this.render();
+  const findings=[],clipResults={};let passed=0,failed=0;
+  try{
+   const gltf=await new GLTFLoader().loadAsync(asset.url);
+   const clips=gltf.animations||[],nodes=new Set(),bones=[];
+   gltf.scene.traverse(object=>{if(object.name)nodes.add(object.name);if(object.isBone)bones.push(object);});
+   if(!clips.length)findings.push('No animation clips were found in the loaded GLB.');
+   if(!bones.length)findings.push('The loaded scene contains no bones.');
+   for(const clip of clips){
+    const errors=[];
+    if(!Number.isFinite(clip.duration)||clip.duration<=0)errors.push('invalid duration');
+    if(!clip.tracks.length)errors.push('no tracks');
+    for(const track of clip.tracks){
+     let parsed=null,target=null;
+     try{parsed=PropertyBinding.parseTrackName(track.name);target=PropertyBinding.findNode(gltf.scene,parsed.nodeName);}catch(error){}
+     if(!target)errors.push('unresolved target: '+track.name);
+     const times=track.times||[],values=track.values||[];
+     if(!times.length||!values.length||[...times,...values].some(value=>!Number.isFinite(value)))errors.push('non-finite or empty keyframe data: '+track.name);
+     for(let i=1;i<times.length;i++)if(times[i]<times[i-1]){errors.push('non-monotonic keyframe times: '+track.name);break;}
+     if(times.length&&Number.isFinite(clip.duration)&&times[times.length-1]>clip.duration+0.05)errors.push('keyframes exceed clip duration: '+track.name);
+    }
+    if(!errors.length){
+     try{
+      const testScene=SkeletonUtils.clone(gltf.scene),mixer=new AnimationMixer(testScene),action=mixer.clipAction(clip.clone());
+      action.play();
+      const samples=[0,Math.max(0.001,clip.duration*0.25),Math.max(0.001,clip.duration*0.5),Math.max(0.001,clip.duration*0.75),clip.duration];
+      for(const time of samples){
+       mixer.setTime(time);
+       testScene.traverse(object=>{
+        if(object.isBone){
+         for(const value of [...object.position.toArray(),...object.quaternion.toArray(),...object.scale.toArray()])
+          if(!Number.isFinite(value))throw new Error('Animation produced a non-finite bone transform.');
+        }
+       });
+      }
+      mixer.stopAllAction();mixer.uncacheRoot(testScene);
+     }catch(error){errors.push('playback test failed: '+error.message);}
+    }
+    if(errors.length){failed++;clipResults[clip.name||'Unnamed']='FAILED';findings.push((clip.name||'Unnamed')+': '+[...new Set(errors)].join('; '));}
+    else{passed++;clipResults[clip.name||'Unnamed']='passed';}
+   }
+   const structuralPass=report.skinnedMeshCount>0&&report.boneCount>=8&&clips.length>0;
+   const status=structuralPass&&failed===0&&passed===clips.length?'passed':'failed';
+   report.tested=true;report.importable=status==='passed';
+   report.validation={status,method:'Three.js GLTFLoader + PropertyBinding + AnimationMixer playback on cloned scene',total_clips:clips.length,passed_clips:passed,failed_clips:failed,clip_results:clipResults,findings};
+   report.note=status==='passed'?'All embedded clips passed structural and sampled playback validation. CORE Humanoid compatibility has not been tested.':'Validation failed. This file cannot be imported as an animation library.';
+   this.discoveryReports.set(asset.id,report);this.renderDiscoveryReport(report,asset.name);
+   this.status.textContent=status==='passed'?'Validation passed. Import is now available.':'Validation failed. Import is disabled.';
+  }catch(error){
+   report.tested=true;report.importable=false;report.validation={status:'failed',method:'Three.js GLTFLoader validation',total_clips:report.clipCount,passed_clips:0,failed_clips:report.clipCount,clip_results:{},findings:['Could not complete playback validation: '+error.message]};
+   report.note='Validation failed. The original discovery file has not been changed.';
+   this.discoveryReports.set(asset.id,report);this.renderDiscoveryReport(report,asset.name);this.status.textContent='Validation failed: '+error.message;
+  }finally{report.testing=false;this.discoveryReports.set(asset.id,report);this.render();}
  }
  async importAnimationLibrary(asset,report,button){
-  if(!report.importable)return;button.disabled=true;button.textContent='Importing…';
+  if(!report.importable||!report.tested||report.validation?.status!=='passed')return;
+  button.disabled=true;button.textContent='Importing…';
   try{
    const response=await fetch(window.CORE_CONFIG.animationImportEndpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({filename:decodeURIComponent(new URL(asset.url,window.location.origin).pathname.split('/').pop()),metadata:report})});
    const responseText=await response.text();let result;try{result=JSON.parse(responseText);}catch(parseError){const contentType=response.headers.get('content-type')||'unknown';throw new Error('Import endpoint returned non-JSON content ('+response.status+', '+contentType+'). Check that animation-library-import.php is deployed and review the server response.');}if(!response.ok||!result.success)throw new Error(result.error||'Import failed ('+response.status+').');
-   button.textContent='Imported';button.disabled=true;this.status.textContent='Animation library imported: '+result.name+'. '+result.clip_count+' clips registered.';
-   this.discoveryReports.delete(asset.id);this.render();
+   this.assets=this.assets.filter(item=>item.id!==asset.id);this.discoveryReports.delete(asset.id);this.updateFilterCounts();this.render();
+   this.status.textContent='Animation library imported: '+result.name+'. '+result.clip_count+' validated clips registered.'+(result.source_removed?' Discovery source removed.':' Discovery source could not be removed; it remains available.');
   }catch(error){button.disabled=false;button.textContent='Import Library';this.status.textContent='Import failed: '+error.message;}
  }
  hasValidAnimations(report){
