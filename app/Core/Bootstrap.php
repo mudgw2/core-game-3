@@ -1,4 +1,3 @@
-use Core\Http\CandidateDeleteController;
 <?php
 declare(strict_types=1);
 
