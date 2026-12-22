@@ -6,7 +6,7 @@ const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
 export class AssetBrowser {
  constructor({endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar}){
   Object.assign(this,{endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar});
-  this.assets=[];this.category='avatar';this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;this.coreAnimationClips=null;
+  this.assets=[];this.category='avatar';this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;this.coreAnimationClips=null;this.processingPreflight=null;
   this.onSearch=()=>this.render();this.onFilter=event=>{
    const button=event.target.closest('button[data-category]');if(!button)return;
    this.category=button.dataset.category;
@@ -151,18 +151,22 @@ export class AssetBrowser {
   choices.addEventListener('change',updateSelection);
   toolbar.append(selectionCount,selectAll,selectNone);
   const note=document.createElement('p');note.className='candidate-animation-note';
-  note.textContent='The animation selection is ready, but this build does not yet have a Blender worker connected. Preparing now would not modify the candidate. The next processing patch must add secure server-side retargeting and export.';
+  note.textContent='Checking server-side processing prerequisites…';
   const footer=document.createElement('div');footer.className='candidate-animation-footer';
   const prepare=document.createElement('button');prepare.type='button';prepare.className='candidate-animation-prepare';prepare.textContent='Prepare Selected Animations';prepare.disabled=true;
-  prepare.title='Blender retargeting backend is not installed yet.';
+  prepare.title='Processing is not configured.';
   const close=document.createElement('button');close.type='button';close.className='candidate-animation-close';close.textContent='Close';
   close.addEventListener('click',()=>{backdrop.remove();if(this.animationModal===backdrop)this.animationModal=null;});
   backdrop.addEventListener('click',event=>{if(event.target===backdrop)close.click();});
   footer.append(prepare,close);dialog.append(title,intro,source,toolbar,choices,note,footer);backdrop.append(dialog);
   document.body.append(backdrop);this.animationModal=backdrop;close.focus();
   try{
-   const clips=await this.loadCoreAnimationClips();
+   const [clips,preflight]=await Promise.all([this.loadCoreAnimationClips(),this.loadProcessingPreflight()]);
    if(this.animationModal!==backdrop)return;
+   this.processingPreflight=preflight;
+   note.textContent=preflight.blockers.join(' ');
+   prepare.disabled=true;
+   prepare.title='The secure retarget/export worker has not been implemented yet.';
    source.textContent='Source: CORE Humanoid · '+clips.length+' animation clips';
    for(const clip of clips){
     const label=document.createElement('label'),input=document.createElement('input');
