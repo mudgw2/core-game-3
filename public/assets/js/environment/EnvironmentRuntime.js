@@ -120,15 +120,19 @@ export class EnvironmentRuntime {
     const amplitude=Math.max(.5,Math.min(24,Number(terrainParameters.elevation_scale_km??size*2.1)));
     const seedText=terrainDefinition?.world?.terrain_seed??world?.seed??this.value('world-seed');
     const metrics=this.terrain.generate({seedText,profile,amplitude,detail:Number(this.value('detail')),wireframe:document.getElementById('wireframe-enabled').checked});
-    if(environment && !environment.solid_surface && this.terrain.mesh)this.terrain.mesh.visible=false;
+    if(environment && this.terrain.mesh)this.terrain.mesh.visible=Boolean(environment.solid_surface);
     const source=document.getElementById('world-source-readout');
     const summary=document.getElementById('uwp-summary');
     if(world && environment){
       source.textContent=`WORLD DATA: ${this.worldData.universe.seed} → ${this.worldData.system.name} → ${world.name} · SERVER GENERATED`;
       summary.textContent=`UWP ${world.uwp} · ${world.type.replaceAll('_',' ')} · Atmosphere ${world.atmosphere} · Hydrographics ${world.hydrographics}/10 · Surface water ${environment.surface_water_allowed?'allowed':'not allowed'} · Ordinary vegetation ${environment.ordinary_vegetation_allowed?'allowed':'not allowed'}`;
       document.getElementById('world-status').textContent=environment.solid_surface?'CORE WORLD GENERATED':'CORE WORLD RESOLVED · NO SOLID SURFACE';
-      document.getElementById('terrain-readout').textContent=environment.solid_surface?`UWP-derived terrain preview · ${metrics.triangles.toLocaleString()} triangles`:'This body has no solid terrain surface in CORE environmental rules.';
-      document.getElementById('world-stats').textContent=`World ${world.id} · Seed ${world.seed} · System seed ${this.worldData.system.seed} · ${metrics.vertices.toLocaleString()} preview vertices`;
+      const hexCount=Number(geography?.map?.hex_count??0);
+      const climateBaseline=climate?.parameters?.mean_surface_temperature_c;
+      document.getElementById('terrain-readout').textContent=environment.solid_surface
+        ? `CORE terrain inputs loaded · ${hexCount} geography cells · local preview ${metrics.triangles.toLocaleString()} triangles`
+        : 'This body has no solid terrain surface in CORE environmental rules.';
+      document.getElementById('world-stats').textContent=`World ${world.id} · Terrain seed ${seedText.slice(0,16)}… · ${metrics.vertices.toLocaleString()} preview vertices · Climate baseline ${Number.isFinite(climateBaseline)?climateBaseline+' °C':'pending'} · ${Number(world.moons?.length??0)} moons`;
     } else {
       document.getElementById('world-status').textContent='WORLD GENERATED';
       document.getElementById('terrain-readout').textContent=`Terrain: ${metrics.min.toFixed(1)}m to +${metrics.max.toFixed(1)}m · ${metrics.triangles.toLocaleString()} triangles`;
