@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-class WorldGenerator {
+export class WorldGenerator {
   constructor(scene) { this.scene=scene; this.mesh=null; this.geometry=null; this.material=null; this.metrics=null; }
   hash(x,z,seed) {
     let n=Math.imul(x,374761393)+Math.imul(z,668265263)+seed;
@@ -56,7 +56,7 @@ class WorldGenerator {
   dispose() { if(this.mesh)this.scene.remove(this.mesh);this.geometry?.dispose();this.material?.dispose(); }
 }
 
-class WeatherSystem {
+export class WeatherSystem {
   constructor(scene) { this.scene=scene;this.points=null;this.geometry=null;this.material=null;this.positions=null;this.velocities=[];this.type='clear';this.wind=0; }
   set(type,wind) {
     this.type=type;this.wind=wind;
@@ -85,8 +85,9 @@ class WeatherSystem {
   dispose(){if(this.points)this.scene.remove(this.points);this.geometry?.dispose();this.material?.dispose();}
 }
 
-class EnvironmentRuntime {
-  constructor() {
+export class EnvironmentRuntime {
+  constructor({physics=null}={}) {
+    this.physics=physics;
     this.host=document.getElementById('environment-canvas');this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(52,1,.1,900);
     this.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -153,12 +154,4 @@ class EnvironmentRuntime {
     this.camera.lookAt(this.target);this.weather.update(delta);this.renderer.render(this.scene,this.camera);
   }
   dispose(){this.disposed=true;this.resizeObserver?.disconnect();this.terrain.dispose();this.weather.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
-}
-try{
-  const runtime=new EnvironmentRuntime();
-  window.addEventListener('pagehide',()=>runtime.dispose(),{once:true});
-}catch(error){
-  const panel=document.getElementById('environment-error');panel.hidden=false;panel.textContent='Environment initialization failed: '+error.message;
-  document.getElementById('world-status').textContent='INITIALIZATION FAILED';
-  console.error(error);
 }
