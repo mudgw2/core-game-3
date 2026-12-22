@@ -32,6 +32,9 @@ final class AnimationLibraryImportController
         $metadata = $payload['metadata'];
         if (($metadata['classification'] ?? '') !== 'animation_library'
             || ($metadata['importable'] ?? false) !== true
+            || ($metadata['tested'] ?? false) !== true
+            || !is_array($metadata['validation'] ?? null)
+            || ($metadata['validation']['status'] ?? '') !== 'passed'
             || !is_array($metadata['clips'] ?? null)) {
             $this->respond(422, ['success' => false, 'error' => 'The GLB was not classified as an importable animation library.']);
             return;
@@ -92,6 +95,13 @@ final class AnimationLibraryImportController
             return;
         }
 
+        $storedHash = hash_file('sha256', $destination);
+        if (!is_string($storedHash) || !hash_equals($hash, $storedHash)) {
+            @unlink($destination);
+            $this->respond(500, ['success' => false, 'error' => 'Permanent library copy verification failed. Discovery source was retained.']);
+            return;
+        }
+
         $clips = [];
         foreach (array_slice($metadata['clips'], 0, 500) as $clip) {
             if (!is_array($clip) || !is_string($clip['name'] ?? null)) continue;
@@ -118,6 +128,15 @@ final class AnimationLibraryImportController
             'track_count' => max(0, min(100000, (int) ($metadata['totalTracks'] ?? 0))),
             'resolved_track_count' => max(0, min(100000, (int) ($metadata['matchedTracks'] ?? 0))),
             'clips' => $clips,
+            'validation' => [
+                'status' => 'passed',
+                'method' => substr((string) ($metadata['validation']['method'] ?? 'browser playback validation'), 0, 200),
+                'total_clips' => max(0, min(500, (int) ($metadata['validation']['total_clips'] ?? 0))),
+                'passed_clips' => max(0, min(500, (int) ($metadata['validation']['passed_clips'] ?? 0))),
+                'failed_clips' => 0,
+                'validated_at' => gmdate('c'),
+                'compatibility' => 'not_tested',
+            ],
         ];
         $manifestPath = rtrim($manifestDirectory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $manifest['id'] . '.json';
         $json = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -128,8 +147,10 @@ final class AnimationLibraryImportController
             $this->respond(500, ['success' => false, 'error' => 'Could not write the animation library manifest.']);
             return;
         }
+        $sourceRemoved = @unlink($source);
         $this->respond(201, ['success' => true, 'id' => $manifest['id'], 'name' => $stem,
-            'filename' => $storedName, 'clip_count' => count($clips), 'sha256' => $hash]);
+            'filename' => $storedName, 'clip_count' => count($clips), 'sha256' => $hash,
+            'source_removed' => $sourceRemoved]);
     }
 
     private function respond(int $status, array $payload): void
