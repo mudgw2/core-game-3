@@ -1,0 +1,90 @@
+{
+  "title": "CORE 3.0 Development Roadmap",
+  "updated": "2026-12-21",
+  "items": [
+    {
+      "id": "avatar-core-humanoid",
+      "title": "CORE Humanoid avatar compatibility",
+      "area": "Avatar Processing",
+      "status": "in_progress",
+      "priority": "critical",
+      "description": "Make processed candidates behave like the approved CORE Humanoid reference avatar and meet the game's runtime requirements.",
+      "acceptance": [
+        "Preserve the candidate's appearance and geometry.",
+        "Match the CORE Humanoid neutral/rest-pose expectations.",
+        "Validate skeleton hierarchy, bone orientation, skin weights, and mesh binding.",
+        "Pass the game's animation-state controller and movement tests."
+      ],
+      "notes": "Current retargeting can produce animated GLBs, but that alone does not establish full CORE Humanoid compatibility."
+    },
+    {
+      "id": "avatar-neutral-pose",
+      "title": "Preserve neutral T-pose / rest pose",
+      "area": "Avatar Processing",
+      "status": "needs_work",
+      "priority": "critical",
+      "description": "Ensure processing does not replace or corrupt the candidate's neutral pose while adding animation clips.",
+      "acceptance": [
+        "Neutral pose matches the reference rest pose.",
+        "No unintended pose offset when no animation is playing.",
+        "Verify after exporting and reloading the processed GLB."
+      ]
+    },
+    {
+      "id": "avatar-skeleton",
+      "title": "Skeleton and skin-binding validation",
+      "area": "Avatar Processing",
+      "status": "planned",
+      "priority": "high",
+      "description": "Validate one coherent compatible skeleton mapping and correct mesh skinning before saving a processed candidate.",
+      "acceptance": [
+        "Validate bone names, hierarchy, parent relationships, and rest transforms.",
+        "Validate skin indices and weights.",
+        "Reject unsupported independent skeletons with actionable diagnostics."
+      ]
+    },
+    {
+      "id": "avatar-animation-states",
+      "title": "CORE movement animation coverage",
+      "area": "Animation Runtime",
+      "status": "needs_testing",
+      "priority": "high",
+      "description": "Confirm processed avatars support the animation states used by the game.",
+      "acceptance": [
+        "Idle and locomotion transitions work.",
+        "Walk and run work in their expected directions.",
+        "Jump start, airborne, and landing work.",
+        "Crouch idle, crouch movement, and crawl work.",
+        "No missing clips or broken transitions."
+      ]
+    },
+    {
+      "id": "avatar-end-to-end",
+      "title": "End-to-end processed avatar verification",
+      "area": "Testing",
+      "status": "planned",
+      "priority": "high",
+      "description": "Test a newly processed candidate in the actual CORE workbench/game runtime before treating it as usable.",
+      "acceptance": [
+        "Reload exported GLB successfully.",
+        "Run neutral-pose and animation playback checks.",
+        "Exercise movement controls in-game.",
+        "Keep original candidate unchanged on failure.",
+        "Only mark compatible after all checks pass."
+      ]
+    },
+    {
+      "id": "roadmap-maintenance",
+      "title": "Keep roadmap current with development",
+      "area": "Project Management",
+      "status": "in_progress",
+      "priority": "medium",
+      "description": "Use this page as the shared checklist for remaining patches, planned additions, and verification.",
+      "acceptance": [
+        "Update status when work starts or finishes.",
+        "Record relevant commits and test notes when available.",
+        "Do not mark a task complete until verified."
+      ]
+    }
+  ]
+}
