@@ -2,7 +2,7 @@ import {GLBInspector} from './GLBInspector.js?v=20261222-1';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {AnimationMixer,PropertyBinding} from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261222-6';
+import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261222-7';
 
 const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
 const ANIMATION_LIBRARY_PREFIX = '/core-game-3/public/assets/animations/libraries/';
@@ -363,6 +363,10 @@ export class AssetBrowser {
   const selectAll=document.createElement('button');selectAll.type='button';selectAll.textContent='Select All';
   const selectNone=document.createElement('button');selectNone.type='button';selectNone.textContent='Deselect All';
   const choices=document.createElement('div');choices.className='candidate-animation-choices';
+  const clipDetails=document.createElement('details');clipDetails.className='candidate-animation-list';
+  const clipSummary=document.createElement('summary');clipSummary.textContent='Animation list · loading…';
+  clipDetails.append(clipSummary,toolbar,choices);
+  clipDetails.addEventListener('toggle',()=>{clipSummary.textContent='Animation list · '+choices.querySelectorAll('input[type="checkbox"]:checked').length+'/'+choices.querySelectorAll('input[type="checkbox"]').length+' selected · '+(clipDetails.open?'click to collapse':'click to expand');});
   const rigPanel=document.createElement('div');rigPanel.className='candidate-animation-rig-report';
   rigPanel.textContent='Evaluating animation-library skeletons against this candidate…';
   let prepareState=()=>{};
@@ -370,6 +374,7 @@ export class AssetBrowser {
    const inputs=[...choices.querySelectorAll('input[type="checkbox"]')];
    const selected=inputs.filter(input=>input.checked).length;
    selectionCount.textContent=selected+' of '+inputs.length+' animations selected';
+   clipSummary.textContent='Animation list · '+selected+'/'+inputs.length+' selected · '+(clipDetails.open?'click to collapse':'click to expand');
    prepareState();
   };
   selectAll.addEventListener('click',()=>{choices.querySelectorAll('input[type="checkbox"]').forEach(input=>input.checked=true);updateSelection();});
@@ -404,7 +409,7 @@ export class AssetBrowser {
     const pre=document.createElement('pre');pre.textContent=JSON.stringify(error.coreDiagnostic,null,2);
     const copy=document.createElement('button');copy.type='button';copy.textContent='Copy diagnostic JSON';
     copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pre.textContent);copy.textContent='Copied';}catch(copyError){copy.textContent='Copy unavailable';}});
-    details.append(summary,copy,pre);rigPanel.append(details);
+    details.append(summary,copy,pre);details.open=true;rigPanel.replaceChildren(details);
    }
    }finally{
     isPreparing=false;close.disabled=false;prepareState();
@@ -413,7 +418,7 @@ export class AssetBrowser {
   const close=document.createElement('button');close.type='button';close.className='candidate-animation-close';close.textContent='Close';
   close.addEventListener('click',()=>{backdrop.remove();if(this.animationModal===backdrop)this.animationModal=null;});
   backdrop.addEventListener('click',event=>{if(event.target===backdrop)close.click();});
-  footer.append(prepare,close);dialog.append(title,intro,source,toolbar,choices,rigPanel,note,footer);backdrop.append(dialog);
+  footer.append(prepare,close);dialog.append(title,intro,source,clipDetails,rigPanel,note,footer);backdrop.append(dialog);
   document.body.append(backdrop);this.animationModal=backdrop;close.focus();
   const clipTask=(async()=>{
    let chosen=null;
