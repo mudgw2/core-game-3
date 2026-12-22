@@ -107,18 +107,37 @@ export class EnvironmentRuntime {
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
   }
   focusBeacon(){
-    // Use a deliberately axis-aligned, known-good camera pose. The world
-    // generator places the planet at the origin with a 100-unit radius.
-    // A camera at (0, 0, 300), looking at (0, 0, 0), must see the globe;
-    // no beacon-derived yaw, pitch, tangent, or spherical offset is involved.
     this.setSurfaceMode(false);
-    this.target.set(0,0,0);
-    this.yaw=0;
-    this.pitch=0;
-    this.camera.up.set(0,1,0);
-    this.camera.position.set(0,0,300);
-    this.camera.lookAt(0,0,0);
-    this.setZoom(300);
+    const beacon=this.terrain.referenceGroup;
+    if(!beacon){
+      // A beacon is generated only when a land location exists. Do not
+      // silently fall back to an unrelated planet-centred camera pose.
+      document.getElementById('world-status').textContent='NO BEACON AVAILABLE · NO LAND LOCATION';
+      return;
+    }
+
+    // Aim at the beacon's actual world-space light position, not the
+    // planet origin or a guessed beacon coordinate.
+    beacon.updateMatrixWorld(true);
+    const beaconAim=beacon.localToWorld(new THREE.Vector3(0,4.55,0));
+    const radial=beaconAim.clone().normalize();
+    const reference=Math.abs(radial.y)>.96
+      ? new THREE.Vector3(0,0,1)
+      : new THREE.Vector3(0,1,0);
+    const tangent=new THREE.Vector3().crossVectors(reference,radial).normalize();
+
+    // Start a short distance away, tangent to the surface, at the beacon's
+    // radial height. The beacon is therefore directly in front of the camera.
+    const cameraPosition=beaconAim.clone().addScaledVector(tangent,12);
+    const direction=cameraPosition.clone().sub(beaconAim).normalize();
+    this.target.copy(beaconAim);
+    this.distance=cameraPosition.distanceTo(beaconAim);
+    this.yaw=Math.atan2(direction.x,direction.z);
+    this.pitch=Math.asin(THREE.MathUtils.clamp(direction.y,-1,1));
+    this.camera.up.copy(radial);
+    this.camera.position.copy(cameraPosition);
+    this.camera.lookAt(beaconAim);
+    this.setZoom(this.distance);
     this.camera.updateMatrixWorld(true);
   }
   setZoom(distance){
