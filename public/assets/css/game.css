@@ -77,3 +77,11 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
 .candidate-animation-note{margin:14px 0!important;padding:10px;border-left:2px solid #c49c62;background:rgba(196,156,98,.08);color:#d7c29f!important}
 .candidate-animation-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .candidate-animation-footer button{padding:9px 12px;border-radius:3px;background:rgba(255,255,255,.08);color:#dce6e0;font:10px ui-monospace,monospace;cursor:pointer}
+
+/* Candidate rows keep selection and preparation controls as siblings. */
+.asset-item-row{display:flex;align-items:stretch;gap:5px;margin:0 0 6px}
+.asset-item-row>.asset-item{flex:1 1 auto;min-width:0;margin:0}
+.asset-item-row .candidate-animation-action{align-self:center;margin:0 5px 0 0;padding:8px 9px;border:0;cursor:pointer}
+.candidate-animation-choices label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+.candidate-animation-choices label small{grid-column:2;color:#879995;font:9px ui-monospace,monospace}
+.candidate-animation-count{margin:10px 0 4px;color:#c8d8ce;font:10px ui-monospace,monospace}
