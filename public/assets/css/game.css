@@ -66,13 +66,14 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
 /* Candidate animation preparation */
 .candidate-animation-action{flex:0 0 auto;margin-left:auto;padding:6px 8px;border-radius:3px;background:rgba(190,160,105,.16);color:#e5c995;font:9px ui-monospace,monospace;white-space:nowrap;cursor:pointer}
 .candidate-animation-action:hover{background:rgba(190,160,105,.28)}
-.candidate-animation-backdrop{position:fixed;z-index:20;inset:0;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.72);backdrop-filter:blur(7px)}
-.candidate-animation-modal{width:min(440px,100%);padding:24px;background:linear-gradient(155deg,#202e32,#111b20);box-shadow:0 24px 90px rgba(0,0,0,.55)}
-.candidate-animation-modal h2{margin:0 0 10px;color:#edf3ef;font-size:17px;font-weight:600}
-.candidate-animation-modal p{color:#aebdb8;font-size:11px;line-height:1.6}
-.candidate-animation-source{margin:14px 0;padding:10px;background:rgba(151,183,163,.1);color:#c9d8cf;font:10px ui-monospace,monospace}
-.candidate-animation-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.candidate-animation-choices label{display:flex;gap:8px;align-items:center;padding:8px;background:rgba(255,255,255,.035);color:#dce6e0;font-size:11px}
+.candidate-animation-backdrop{position:fixed;z-index:20;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:clamp(10px,2.5vh,24px);background:rgba(0,0,0,.76);backdrop-filter:blur(7px)}
+.candidate-animation-modal{display:flex;flex-direction:column;width:min(1040px,calc(100vw - 32px));max-width:100%;max-height:calc(100dvh - 32px);min-height:0;overflow:hidden;padding:clamp(16px,2.2vw,28px);background:linear-gradient(155deg,#202e32,#111b20);box-shadow:0 24px 90px rgba(0,0,0,.55)}
+.candidate-animation-modal h2{flex:0 0 auto;margin:0 0 10px;color:#edf3ef;font-size:17px;font-weight:600}
+.candidate-animation-modal>p{flex:0 0 auto;color:#aebdb8;font-size:11px;line-height:1.6}
+.candidate-animation-source{flex:0 0 auto;margin:14px 0;padding:10px;background:rgba(151,183,163,.1);color:#c9d8cf;font:10px ui-monospace,monospace}
+.candidate-animation-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 5px 8px 0}
+.candidate-animation-choices label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;min-width:0;padding:9px;background:rgba(255,255,255,.045);color:#dce6e0;font-size:11px}
+.candidate-animation-choices label span{min-width:0;overflow-wrap:anywhere}
 .candidate-animation-choices input{accent-color:#a9c0ae}
 .candidate-animation-note{margin:14px 0!important;padding:10px;border-left:2px solid #c49c62;background:rgba(196,156,98,.08);color:#d7c29f!important}
 .candidate-animation-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
@@ -85,3 +86,16 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
 .candidate-animation-choices label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
 .candidate-animation-choices label small{grid-column:2;color:#879995;font:9px ui-monospace,monospace}
 .candidate-animation-count{margin:10px 0 4px;color:#c8d8ce;font:10px ui-monospace,monospace}
+
+
+/* Responsive animation picker: wide layout with an independently scrollable clip list. */
+@media(max-width:640px){
+ .candidate-animation-backdrop{align-items:flex-start;padding:8px}
+ .candidate-animation-modal{width:100%;max-height:calc(100dvh - 16px);padding:16px}
+ .candidate-animation-choices{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+ .candidate-animation-footer{position:sticky;bottom:0;padding-top:10px;background:linear-gradient(180deg,rgba(17,27,32,0),#111b20 35%)}
+}
+@media(max-height:560px){
+ .candidate-animation-backdrop{align-items:flex-start}
+ .candidate-animation-modal{max-height:calc(100dvh - 16px)}
+}
