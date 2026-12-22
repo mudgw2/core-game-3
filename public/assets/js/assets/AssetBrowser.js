@@ -2,7 +2,7 @@ import {GLBInspector} from './GLBInspector.js?v=20261222-1';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {AnimationMixer,PropertyBinding} from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261222-2';
+import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261222-3';
 
 const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
 const ANIMATION_LIBRARY_PREFIX = '/core-game-3/public/assets/animations/libraries/';
@@ -83,6 +83,10 @@ export class AssetBrowser {
     }
    }
    if(asset.category==='candidate'){
+    const remove=document.createElement('button');remove.type='button';remove.className='candidate-delete-action';
+    remove.textContent='Delete';remove.setAttribute('aria-label','Delete candidate '+asset.name);
+    remove.disabled=this.busyId===asset.id;remove.addEventListener('click',event=>{event.stopPropagation();this.deleteCandidate(asset,remove);});
+    row.append(remove);
     const report=this.candidateReports.get(asset.id);
     if(report&&!this.hasValidAnimations(report)){
      const action=document.createElement('button');action.type='button';
@@ -94,6 +98,31 @@ export class AssetBrowser {
    }
    this.list.append(row);
   }
+ }
+ async deleteCandidate(asset,button){
+  if(asset?.category!=='candidate'||this.busyId===asset.id)return;
+  if(!window.confirm('Permanently delete candidate "'+asset.name+'" from model-candidates? This cannot be undone.'))return;
+  button.disabled=true;button.textContent='Deleting…';this.busyId=asset.id;
+  try{
+   const filename=decodeURIComponent(new URL(asset.url,window.location.origin).pathname.split('/').pop());
+   const response=await fetch('/core-game-3/candidate-delete.php',{
+    method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
+    body:JSON.stringify({filename})
+   });
+   const responseText=await response.text();let payload;
+   try{payload=JSON.parse(responseText);}catch(error){throw new Error('Delete endpoint returned non-JSON content ('+response.status+').');}
+   if(!response.ok||payload?.success!==true)throw new Error(payload?.error||'Delete failed ('+response.status+').');
+   this.assets=this.assets.filter(item=>item.id!==asset.id);
+   this.candidateReports.delete(asset.id);
+   if(this.selectedObjectId===asset.id)this.selectedObjectId=null;
+   this.updateFilterCounts();this.render();
+   if(this.reportElement)this.reportElement.replaceChildren();
+   this.status.textContent='Deleted candidate '+asset.name+'.';
+   this.selectionStatus.textContent='Candidate deleted.';
+  }catch(error){
+   this.status.textContent='Could not delete '+asset.name+': '+error.message;
+   button.disabled=false;button.textContent='Delete';
+  }finally{this.busyId=null;this.render();}
  }
  async select(asset){
   this.busyId=asset.id;this.render();this.status.textContent='Loading '+asset.name+'…';
