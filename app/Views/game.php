@@ -16,7 +16,7 @@ $catalogEndpoint = htmlspecialchars($config['asset_catalog_endpoint'], ENT_QUOTE
 <section id="game-viewport" aria-label="CORE model and avatar test environment">
 <div id="loading-panel" role="status"><span class="eyebrow">CORE 3.0 / MODEL & AVATAR TEST</span><h1>Initializing test environment</h1><p id="runtime-status">Starting browser runtime…</p></div>
 <div id="runtime-error" role="alert" hidden></div><div id="runtime-hud"><div class="brand">CORE <span>3.0</span></div>
-<div class="runtime-meta"><span>MODEL / AVATAR TEST</span><span>BUILD <?= $build ?></span><span>THREE.JS r<?= substr($version, 2) ?></span></div></div>
+<div class="runtime-meta"><span>MODEL / AVATAR TEST</span><span>BUILD <?= $build ?></span><span>THREE.JS r<?= substr($version, 2) ?></span><a class="roadmap-nav-link" href="/core-game-3/roadmap">DEVELOPMENT ROADMAP ↗</a></div></div>
 <div id="controls-hint"><span><kbd>W</kbd><kbd>S</kbd> MOVE</span><span><kbd>A</kbd><kbd>D</kbd> TURN</span><span><kbd>SHIFT</kbd> RUN</span><span><kbd>SPACE</kbd> JUMP</span><span><kbd>C</kbd> CROUCH</span><span><kbd>X</kbd> CRAWL</span><span>DRAG TO ORBIT</span><span>SCROLL TO ZOOM</span></div>
 </section>
 <aside id="asset-panel" aria-label="Model asset browser">
