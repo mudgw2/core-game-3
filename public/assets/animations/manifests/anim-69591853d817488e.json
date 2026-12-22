@@ -1,0 +1,234 @@
+{
+    "schema_version": 1,
+    "id": "anim-69591853d817488e",
+    "name": "UAL1_Standard",
+    "original_filename": "UAL1_Standard.glb",
+    "filename": "UAL1_Standard-69591853d8.glb",
+    "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+    "size_bytes": 7618436,
+    "imported_at": "2026-12-22T03:38:23+00:00",
+    "classification": "animation_library",
+    "classification_method": "browser GLTF structural heuristic; GLB header and hash revalidated server-side",
+    "skeleton_bones": 65,
+    "skinned_meshes": 2,
+    "mesh_count": 2,
+    "track_count": 8385,
+    "resolved_track_count": 8385,
+    "clips": [
+        {
+            "name": "A_TPose",
+            "duration": 2.5,
+            "tracks": 195
+        },
+        {
+            "name": "Crouch_Fwd_Loop",
+            "duration": 2,
+            "tracks": 195
+        },
+        {
+            "name": "Crouch_Idle_Loop",
+            "duration": 2.933,
+            "tracks": 195
+        },
+        {
+            "name": "Dance_Loop",
+            "duration": 1,
+            "tracks": 195
+        },
+        {
+            "name": "Death01",
+            "duration": 2.4,
+            "tracks": 195
+        },
+        {
+            "name": "Driving_Loop",
+            "duration": 1.667,
+            "tracks": 195
+        },
+        {
+            "name": "Fixing_Kneeling",
+            "duration": 5.2,
+            "tracks": 195
+        },
+        {
+            "name": "Hit_Chest",
+            "duration": 0.333,
+            "tracks": 195
+        },
+        {
+            "name": "Hit_Head",
+            "duration": 0.433,
+            "tracks": 195
+        },
+        {
+            "name": "Idle_Loop",
+            "duration": 2.5,
+            "tracks": 195
+        },
+        {
+            "name": "Idle_Talking_Loop",
+            "duration": 2.933,
+            "tracks": 195
+        },
+        {
+            "name": "Idle_Torch_Loop",
+            "duration": 1.267,
+            "tracks": 195
+        },
+        {
+            "name": "Interact",
+            "duration": 2,
+            "tracks": 195
+        },
+        {
+            "name": "Jog_Fwd_Loop",
+            "duration": 0.933,
+            "tracks": 195
+        },
+        {
+            "name": "Jump_Land",
+            "duration": 1.267,
+            "tracks": 195
+        },
+        {
+            "name": "Jump_Loop",
+            "duration": 2.5,
+            "tracks": 195
+        },
+        {
+            "name": "Jump_Start",
+            "duration": 1.333,
+            "tracks": 195
+        },
+        {
+            "name": "PickUp_Table",
+            "duration": 0.833,
+            "tracks": 195
+        },
+        {
+            "name": "Pistol_Aim_Down",
+            "duration": 0.167,
+            "tracks": 195
+        },
+        {
+            "name": "Pistol_Aim_Neutral",
+            "duration": 0.167,
+            "tracks": 195
+        },
+        {
+            "name": "Pistol_Aim_Up",
+            "duration": 0.167,
+            "tracks": 195
+        },
+        {
+            "name": "Pistol_Idle_Loop",
+            "duration": 1.667,
+            "tracks": 195
+        },
+        {
+            "name": "Pistol_Reload",
+            "duration": 1.667,
+            "tracks": 195
+        },
+        {
+            "name": "Pistol_Shoot",
+            "duration": 0.633,
+            "tracks": 195
+        },
+        {
+            "name": "Punch_Cross",
+            "duration": 1,
+            "tracks": 195
+        },
+        {
+            "name": "Punch_Jab",
+            "duration": 0.867,
+            "tracks": 195
+        },
+        {
+            "name": "Push_Loop",
+            "duration": 2.667,
+            "tracks": 195
+        },
+        {
+            "name": "Roll",
+            "duration": 1.467,
+            "tracks": 195
+        },
+        {
+            "name": "Sitting_Enter",
+            "duration": 1.3,
+            "tracks": 195
+        },
+        {
+            "name": "Sitting_Exit",
+            "duration": 1.033,
+            "tracks": 195
+        },
+        {
+            "name": "Sitting_Idle_Loop",
+            "duration": 1.667,
+            "tracks": 195
+        },
+        {
+            "name": "Sitting_Talking_Loop",
+            "duration": 2.933,
+            "tracks": 195
+        },
+        {
+            "name": "Spell_Simple_Enter",
+            "duration": 0.533,
+            "tracks": 195
+        },
+        {
+            "name": "Spell_Simple_Exit",
+            "duration": 0.433,
+            "tracks": 195
+        },
+        {
+            "name": "Spell_Simple_Idle_Loop",
+            "duration": 2.1,
+            "tracks": 195
+        },
+        {
+            "name": "Spell_Simple_Shoot",
+            "duration": 0.5,
+            "tracks": 195
+        },
+        {
+            "name": "Sprint_Loop",
+            "duration": 0.667,
+            "tracks": 195
+        },
+        {
+            "name": "Swim_Fwd_Loop",
+            "duration": 1.333,
+            "tracks": 195
+        },
+        {
+            "name": "Swim_Idle_Loop",
+            "duration": 3.333,
+            "tracks": 195
+        },
+        {
+            "name": "Sword_Attack",
+            "duration": 1.533,
+            "tracks": 195
+        },
+        {
+            "name": "Sword_Idle",
+            "duration": 1.667,
+            "tracks": 195
+        },
+        {
+            "name": "Walk_Formal_Loop",
+            "duration": 1.333,
+            "tracks": 195
+        },
+        {
+            "name": "Walk_Loop",
+            "duration": 1.333,
+            "tracks": 195
+        }
+    ]
+}
