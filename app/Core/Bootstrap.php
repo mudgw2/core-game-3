@@ -5,6 +5,7 @@ namespace Core\Core;
 
 use Core\Http\AssetCatalogController;
 use Core\Http\AvatarProcessingController;
+use Core\Http\AvatarBindDiagnosticController;
 use Core\Http\CandidateAnimationSaveController;
 use Core\Http\CandidateDeleteController;
 use Core\Http\AnimationLibraryImportController;
