@@ -4,7 +4,8 @@ $root=dirname(__DIR__);
 $files=[
  '/index.php','/assets.php','/app/Core/Logger.php','/app/Core/Bootstrap.php',
  '/app/Http/DiagnosticsController.php','/app/Http/AssetCatalogController.php',
- '/app/Http/GameController.php','/app/Http/AvatarProcessingController.php',\n '/app/Http/CandidateAnimationSaveController.php','/config/app.php','/app/Views/game.php'
+ '/app/Http/GameController.php','/app/Http/AvatarProcessingController.php',
+ '/app/Http/CandidateAnimationSaveController.php','/config/app.php','/app/Views/game.php'
 ];
 $failed=[];
 $phpOutput=[];
