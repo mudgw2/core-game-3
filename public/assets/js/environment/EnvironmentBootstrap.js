@@ -76,6 +76,7 @@ async function initializeEnvironment() {
           runtime.worldData = nextWorld;
           runtime.generate();
           if (!runtime.terrain?.mesh) throw new Error('CORE returned no visible terrain mesh.');
+          runtime.focusBeacon();
           window.CORE_ENVIRONMENT.worldData = nextWorld;
           errorPanel.hidden = true;
           status.textContent = 'SPHERICAL CORE WORLD GENERATED';
