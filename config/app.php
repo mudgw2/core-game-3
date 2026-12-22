@@ -10,9 +10,8 @@ if ($approvedAvatars !== []) {
     $defaultAvatar = '/core-game-3/public/assets/models/avatars/' . rawurlencode(basename($approvedAvatars[0]));
 }
 
-// Candidate GLBs are stored in the nested application directory on this deployment.
-// Keep the catalog endpoint on the outer app, but scan and serve the actual nested folder.
-$candidateDirectory = $projectRoot . '/core-game-3/public/assets/model-candidates';
+// Candidate GLBs live alongside the public application assets.
+$candidateDirectory = $projectRoot . '/public/assets/model-candidates';
 
 return [
     'build' => '0.3.0-dev',
@@ -36,7 +35,7 @@ return [
             'label' => 'UNAPPROVED CANDIDATES',
             'category' => 'candidate',
             'directory' => $candidateDirectory,
-            'url_prefix' => '/core-game-3/core-game-3/public/assets/model-candidates',
+            'url_prefix' => '/core-game-3/public/assets/model-candidates',
         ],
     ],
     'three_version' => '0.188.0',
