@@ -73,11 +73,11 @@ The response includes schema version, universe identity, constellation identity/
 
 ## Verification target
 
-Use the established fixture:
+Use the established legacy fixture only when the matching generator version and saved generation settings are available:
 
 - Universe seed: `1337`
 - Constellation: `01`
 - System: `01`
 - World: `01-5`
 
-Compare the CORE 3.0 endpoint output with the legacy CORE generator before claiming deterministic parity. Browser visual acceptance is separate from data parity.
+The current endpoint uses the current legacy generator's default settings; a fixture created by an earlier generator version or a saved universe with non-default settings may have different system IDs/ordinals or world counts. Compare against the exact legacy generator version and settings that produced the fixture. The automated endpoint test currently verifies repeatability, seed/UWP shape, environmental eligibility, and invalid-input handling; it does not yet prove full legacy fixture parity. Browser visual acceptance is separate from data parity.
