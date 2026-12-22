@@ -9,7 +9,7 @@ function environmentWorldRequest(array $query): array
 {
     $_GET = $query;
     ob_start();
-    (new EnvironmentWorldDataController())->show();
+    (new \\Core\\Http\\EnvironmentWorldDataController())->show();
     $body = (string)ob_get_clean();
     return [http_response_code(), json_decode($body, true, 512, JSON_THROW_ON_ERROR)];
 }
@@ -21,7 +21,7 @@ if ($first !== $second) throw new RuntimeException('Identical CORE generation in
 if (!preg_match('/^WLD-[A-F0-9]{24}$/', $first['world']['seed'] ?? '')) throw new RuntimeException('World seed does not match the established CORE seed format.');
 if (!preg_match('/^[ABCDEX][0-9A-F]{7}$/', $first['world']['uwp'] ?? '')) throw new RuntimeException('Generated UWP is not an eight-character hexadecimal profile.');
 $environment = $first['environment'];
-if (!$environment['surface_water_allowed'] && $environment['surface_hydrographics_fraction'] !== 0.0) throw new RuntimeException('Disallowed surface water has a non-zero hydrographics fraction.');
+if (!$environment['surface_water_allowed'] && (float)$environment['surface_hydrographics_fraction'] !== 0.0) throw new RuntimeException('Disallowed surface water has a non-zero hydrographics fraction.');
 if ($environment['ordinary_vegetation_allowed'] && ($environment['atmosphere_code'] < 4 || $environment['atmosphere_code'] > 9 || $environment['hydrographics_code'] < 1)) throw new RuntimeException('Ordinary vegetation eligibility violates CORE UWP rules.');
 
 [$invalidStatus, $invalid] = environmentWorldRequest(['seed' => ' ', 'system' => '1', 'world' => '1']);
