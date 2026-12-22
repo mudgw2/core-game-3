@@ -311,18 +311,35 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
    }
   }else if(property==='position'){
    const slots=cubic?3:1,vector=new Vector3();
-   for(let keyIndex=0;keyIndex<track.times.length;keyIndex++){
-    for(let slot=0;slot<slots;slot++){
-     const index=(keyIndex*slots+slot)*3;
-     vector.set(values[index],values[index+1],values[index+2]);
-     // Position keys are absolute local transforms, not displacement vectors.
-     // Convert the source key to a delta from its own rest position first;
-     // rotate that delta into target bone space, then add target rest position.
-     // Cubic-spline in/out tangents are already deltas, so never offset them.
-     if(!cubic||slot===1)vector.sub(sourceBone.position);
-     vector.applyQuaternion(restRotationCorrection);
-     if(!cubic||slot===1)vector.add(targetBone.position);
-     vector.toArray(values,index);
+   if(sourceBone.parent?.isBone&&targetBone.parent?.isBone){
+    // A child bone's local position defines its joint offset and therefore
+    // its segment length. Retargeting those translations from another rig
+    // was stretching limbs/fingers (even in the static A_TPose clip).
+    // Keep every non-root joint at the CORE target rest offset. Standard
+    // skeletal motion is carried by rotations; root translation remains
+    // animated below for locomotion/root-motion clips.
+    for(let keyIndex=0;keyIndex<track.times.length;keyIndex++){
+     for(let slot=0;slot<slots;slot++){
+      const index=(keyIndex*slots+slot)*3;
+      if(cubic&&slot!==1){
+       values[index]=0;values[index+1]=0;values[index+2]=0;
+      }else{
+       targetBone.position.toArray(values,index);
+      }
+     }
+    }
+   }else{
+    // Root translation has no parent-joint length to preserve. Convert its
+    // animated displacement relative to source rest into target root space.
+    for(let keyIndex=0;keyIndex<track.times.length;keyIndex++){
+     for(let slot=0;slot<slots;slot++){
+      const index=(keyIndex*slots+slot)*3;
+      vector.set(values[index],values[index+1],values[index+2]);
+      if(!cubic||slot===1)vector.sub(sourceBone.position);
+      vector.applyQuaternion(restRotationCorrection);
+      if(!cubic||slot===1)vector.add(targetBone.position);
+      vector.toArray(values,index);
+     }
     }
    }
   }else{
