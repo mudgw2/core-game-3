@@ -110,10 +110,15 @@ export class EnvironmentRuntime {
     const environment=this.worldData?.environment;
     const atmosphere=Number(world?.atmosphere??6);
     const hydro=Number(world?.hydrographics??0);
-    const profile=atmosphere>=10?'mountains':(hydro>=7?'islands':(hydro<=1?'plains':'rolling'));
+    const terrainDefinition=this.worldData?.terrain;
+    const terrainParameters=terrainDefinition?.generator?.parameters??{};
+    const geography=this.worldData?.geography;
+    const climate=this.worldData?.climate;
+    const waterFraction=Number(geography?.global_surface?.hydrographics_fraction??environment?.surface_hydrographics_fraction??0);
+    const profile=terrainParameters.spawn_land?'islands':(atmosphere>=10?'mountains':(waterFraction>=.7?'islands':(waterFraction<=.1?'plains':'rolling')));
     const size=Number(world?.size??5);
-    const amplitude=Math.max(.5,Math.min(24,size*2.1));
-    const seedText=world?.seed??this.value('world-seed');
+    const amplitude=Math.max(.5,Math.min(24,Number(terrainParameters.elevation_scale_km??size*2.1)));
+    const seedText=terrainDefinition?.world?.terrain_seed??world?.seed??this.value('world-seed');
     const metrics=this.terrain.generate({seedText,profile,amplitude,detail:Number(this.value('detail')),wireframe:document.getElementById('wireframe-enabled').checked});
     if(environment && !environment.solid_surface && this.terrain.mesh)this.terrain.mesh.visible=false;
     const source=document.getElementById('world-source-readout');
