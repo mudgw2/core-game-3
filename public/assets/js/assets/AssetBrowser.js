@@ -1,11 +1,12 @@
 import {GLBInspector} from './GLBInspector.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
 
 export class AssetBrowser {
  constructor({endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar}){
   Object.assign(this,{endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar});
-  this.assets=[];this.category='avatar';this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;
+  this.assets=[];this.category='avatar';this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;this.coreAnimationClips=null;
   this.onSearch=()=>this.render();this.onFilter=event=>{
    const button=event.target.closest('button[data-category]');if(!button)return;
    this.category=button.dataset.category;
@@ -60,6 +61,7 @@ export class AssetBrowser {
    this.list.append(empty);return;
   }
   for(const asset of filtered){
+   const row=document.createElement('div');row.className='asset-item-row';
    const button=document.createElement('button');button.type='button';button.className='asset-item';
    const selected=asset.category==='avatar'?asset.url===this.selectedAvatarUrl:asset.id===this.selectedObjectId;
    button.classList.toggle('selected',selected);button.disabled=this.busyId===asset.id;
@@ -68,20 +70,18 @@ export class AssetBrowser {
    const name=document.createElement('span');name.className='asset-item-name';name.textContent=asset.name;
    const source=document.createElement('span');source.className='asset-item-source';source.textContent=asset.source+' · '+this.formatSize(asset.size_bytes);
    copy.append(name,source);button.append(icon,copy);
-   button.addEventListener('click',()=>this.select(asset));
+   button.addEventListener('click',()=>this.select(asset));row.append(button);
    if(asset.category==='candidate'){
     const report=this.candidateReports.get(asset.id);
     if(report&&!this.hasValidAnimations(report)){
-     const action=document.createElement('span');action.setAttribute('role','button');action.setAttribute('tabindex','0');
+     const action=document.createElement('button');action.type='button';
      action.className='candidate-animation-action';action.textContent='+ Animations';
      action.setAttribute('aria-label','Prepare animations for '+asset.name);
-     const open=event=>{event.stopPropagation();this.openAnimationModal(asset,report);};
-     action.addEventListener('click',open);
-     action.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();open(event);}});
-     button.append(action);
+     action.addEventListener('click',()=>this.openAnimationModal(asset,report));
+     row.append(action);
     }
    }
-   this.list.append(button);
+   this.list.append(row);
   }
  }
  async select(asset){
@@ -115,32 +115,54 @@ export class AssetBrowser {
   return Array.isArray(report.animations)&&report.animations.length>0
    &&report.animations.every(clip=>Number(clip.tracks)>0&&Number(clip.unresolved)===0);
  }
- openAnimationModal(asset,report){
+ async loadCoreAnimationClips(){
+  if(this.coreAnimationClips)return this.coreAnimationClips;
+  const source=this.assets.find(asset=>asset.category==='avatar'&&/core[-_ ]?humanoid/i.test(asset.name+' '+asset.url));
+  if(!source)throw new Error('The approved CORE Humanoid GLB was not found in the avatar catalog.');
+  const gltf=await new GLTFLoader().loadAsync(source.url);
+  this.coreAnimationClips=(gltf.animations||[]).map((clip,index)=>({
+   name:clip.name||'Animation '+(index+1),duration:Number(clip.duration.toFixed(3)),tracks:clip.tracks.length
+  }));
+  if(!this.coreAnimationClips.length)throw new Error('CORE Humanoid contains no embedded animation clips.');
+  return this.coreAnimationClips;
+ }
+ async openAnimationModal(asset,report){
   this.animationModal?.remove();
   const backdrop=document.createElement('div');backdrop.className='candidate-animation-backdrop';
   const dialog=document.createElement('section');dialog.className='candidate-animation-modal';
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
   dialog.setAttribute('aria-labelledby','candidate-animation-title');
-  const title=document.createElement('h2');title.id='candidate-animation-title';
-  title.textContent='Prepare animations · '+asset.name;
+  const title=document.createElement('h2');title.id='candidate-animation-title';title.textContent='Prepare animations · '+asset.name;
   const intro=document.createElement('p');
-  intro.textContent='This candidate has no valid embedded animation clips. CORE Humanoid is the required animation and rig standard.';
-  const source=document.createElement('div');source.className='candidate-animation-source';
-  source.textContent='Source: approved CORE Humanoid avatar';
+  intro.textContent='Choose animation clips embedded in the approved CORE Humanoid GLB. All discovered clips will be selected by default.';
+  const source=document.createElement('div');source.className='candidate-animation-source';source.textContent='Source: loading approved CORE Humanoid…';
   const choices=document.createElement('div');choices.className='candidate-animation-choices';
-  for(const name of ['Idle','Walk','Run','Jump','Attack','Damage','Death']){
-   const label=document.createElement('label'),input=document.createElement('input');
-   input.type='checkbox';input.value=name.toLowerCase();input.checked=['Idle','Walk','Run'].includes(name);
-   const text=document.createElement('span');text.textContent=name;label.append(input,text);choices.append(label);
-  }
   const note=document.createElement('p');note.className='candidate-animation-note';
-  note.textContent='Blender retargeting and export are not connected yet. This step does not modify either GLB. The next patch will add the processing backend.';
+  note.textContent='Selection is not applied to the candidate yet. Blender retargeting/export is the next processing step; neither GLB is changed by this dialog.';
   const footer=document.createElement('div');footer.className='candidate-animation-footer';
   const close=document.createElement('button');close.type='button';close.className='candidate-animation-close';close.textContent='Close';
-  close.addEventListener('click',()=>{backdrop.remove();this.animationModal=null;});
+  close.addEventListener('click',()=>{backdrop.remove();if(this.animationModal===backdrop)this.animationModal=null;});
   backdrop.addEventListener('click',event=>{if(event.target===backdrop)close.click();});
   footer.append(close);dialog.append(title,intro,source,choices,note,footer);backdrop.append(dialog);
   document.body.append(backdrop);this.animationModal=backdrop;close.focus();
+  try{
+   const clips=await this.loadCoreAnimationClips();
+   if(this.animationModal!==backdrop)return;
+   source.textContent='Source: CORE Humanoid · '+clips.length+' animation clips';
+   for(const clip of clips){
+    const label=document.createElement('label'),input=document.createElement('input');
+    input.type='checkbox';input.value=clip.name;input.checked=true;
+    const text=document.createElement('span');text.textContent=clip.name;
+    const meta=document.createElement('small');meta.textContent=clip.duration+'s · '+clip.tracks+' tracks';
+    label.append(input,text,meta);choices.append(label);
+   }
+   const count=document.createElement('p');count.className='candidate-animation-count';
+   count.textContent='All '+clips.length+' CORE Humanoid animations are selected.';
+   choices.before(count);
+  }catch(error){
+   source.textContent='Unable to read CORE Humanoid animation source.';
+   note.textContent=error.message+' No files have been modified.';
+  }
  }
  renderReport(report,name){
   if(!this.reportElement)return;
