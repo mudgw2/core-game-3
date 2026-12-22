@@ -132,7 +132,7 @@ export class SphericalTerrainGenerator {
 
       if(water){
         elevation=-oceanDepth*(.55+Math.max(0,continental)*.45);
-        type='water';waterVertices++;
+        type='water';waterVertices++;elevationByType.water++;
         color.setHex(0x536f83);
       }else{
         landVertices++;
