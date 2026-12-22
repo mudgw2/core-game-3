@@ -96,7 +96,7 @@ final class AnimationLibraryImportController
         foreach (array_slice($metadata['clips'], 0, 500) as $clip) {
             if (!is_array($clip) || !is_string($clip['name'] ?? null)) continue;
             $clips[] = [
-                'name' => mb_substr($clip['name'], 0, 160),
+                'name' => substr($clip['name'], 0, 160),
                 'duration' => is_numeric($clip['duration'] ?? null) ? max(0, min(86400, (float) $clip['duration'])) : 0,
                 'tracks' => is_numeric($clip['tracks'] ?? null) ? max(0, min(100000, (int) $clip['tracks'])) : 0,
             ];
