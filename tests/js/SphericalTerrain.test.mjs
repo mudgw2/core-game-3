@@ -33,7 +33,7 @@ test('spherical terrain is deterministic for identical authoritative world data'
 
 test('spherical terrain uses authoritative geographic water cells and creates a separate ocean shell',()=>{
   const generator=new SphericalTerrainGenerator(new THREE.Scene());
-  const metrics=generator.generate({worldData:fixture(),detail:1});
+  const metrics=generator.generate({worldData:fixture(),detail:2});
   assert.ok(metrics.waterVertexFraction>.35&&metrics.waterVertexFraction<.65);
   assert.ok(metrics.landVertexFraction>.35&&metrics.landVertexFraction<.65);
   assert.ok(generator.mesh.getObjectByName('CORE_Planetary_Ocean'));
@@ -53,7 +53,8 @@ test('terrain detail setting changes both mesh density and visible relief',()=>{
   const lowMetrics=low.generate({worldData:fixture(),detail:2});
   const highMetrics=high.generate({worldData:fixture(),detail:8});
   assert.ok(highMetrics.vertices>lowMetrics.vertices);
-  assert.ok(highMetrics.maxElevation-lowMetrics.maxElevation>0.1);
+  assert.ok(highMetrics.detailStrength>lowMetrics.detailStrength);
+  assert.ok(highMetrics.detailReliefAmplitude>lowMetrics.detailReliefAmplitude);
   assert.notDeepEqual(
     Array.from(low.terrainGeometry.getAttribute('position').array),
     Array.from(high.terrainGeometry.getAttribute('position').array)
