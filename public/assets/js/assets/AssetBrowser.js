@@ -159,7 +159,7 @@ export class AssetBrowser {
     originalRestLocalScale:sourceMap.get(bone.name)?.scale.toArray().map(v=>Number(v.toFixed(6)))||null,
     coreRestLocalScale:coreMap.get(bone.name)?.scale.toArray().map(v=>Number(v.toFixed(6)))||null
    }));
-   const captureTransforms=cloneSkeleton=>{
+   const captureTransforms=(cloneSkeleton,rest)=>{
     const result=[];
     for(const bone of cloneSkeleton.bones){
      const base=rest.get(bone.name),current=bone.quaternion.clone().normalize();
@@ -188,7 +188,7 @@ export class AssetBrowser {
     const samples=[];
     for(const fraction of sampleFractions){
      mixer.setTime(Math.max(0,clip.duration*fraction));clone.updateMatrixWorld(true);
-     const transforms=captureTransforms(cloneSkeleton);
+     const transforms=captureTransforms(cloneSkeleton,rest);
      const rotations=transforms.map(item=>({bone:item.bone,q:item.quaternion,deltaDegrees:item.rotationDeltaDegrees}));
      const distances=transforms.filter(item=>item.parentDistance!==null).map(item=>item.parentDistance);
      samples.push({fraction,animatedBoneCount:rotations.filter(item=>item.deltaDegrees>0.5).length,
