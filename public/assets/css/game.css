@@ -106,3 +106,4 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
 .candidate-animation-toolbar button:hover{background:rgba(255,255,255,.12)}
 .candidate-animation-footer .candidate-animation-prepare{margin-right:auto;background:rgba(151,183,163,.16);color:#cbded0}
 .candidate-animation-footer .candidate-animation-prepare:disabled{opacity:.45;cursor:not-allowed}
+\n.discovery-type-badge{align-self:center;margin-left:auto;color:#cbded0;font:9px ui-monospace,monospace;white-space:nowrap}.asset-item-row .discovery-type-badge{padding:0 5px}\n
