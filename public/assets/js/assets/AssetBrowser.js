@@ -169,13 +169,8 @@ export class AssetBrowser {
   backdrop.addEventListener('click',event=>{if(event.target===backdrop)close.click();});
   footer.append(prepare,close);dialog.append(title,intro,source,toolbar,choices,note,footer);backdrop.append(dialog);
   document.body.append(backdrop);this.animationModal=backdrop;close.focus();
-  try{
-   const [clips,preflight]=await Promise.all([this.loadCoreAnimationClips(),this.loadProcessingPreflight()]);
+  const clipTask=this.loadCoreAnimationClips().then(clips=>{
    if(this.animationModal!==backdrop)return;
-   this.processingPreflight=preflight;
-   note.textContent=preflight.blockers.join(' ');
-   prepare.disabled=true;
-   prepare.title='The secure retarget/export worker has not been implemented yet.';
    source.textContent='Source: CORE Humanoid · '+clips.length+' animation clips';
    for(const clip of clips){
     const label=document.createElement('label'),input=document.createElement('input');
@@ -185,10 +180,23 @@ export class AssetBrowser {
     label.append(input,text,meta);choices.append(label);
    }
    updateSelection();
-  }catch(error){
-   source.textContent='Animation setup could not be completed.';
+  }).catch(error=>{
+   if(this.animationModal!==backdrop)return;
+   source.textContent='CORE Humanoid source could not be loaded.';
    note.textContent=error.message+' No files have been modified.';
-  }
+  });
+  const preflightTask=this.loadProcessingPreflight().then(preflight=>{
+   if(this.animationModal!==backdrop)return;
+   this.processingPreflight=preflight;
+   note.textContent=preflight.blockers.join(' ')||'Server checks passed, but the retarget/export worker is not implemented.';
+   prepare.disabled=true;
+   prepare.title='The secure retarget/export worker has not been implemented yet.';
+  }).catch(error=>{
+   if(this.animationModal!==backdrop)return;
+   note.textContent='Server processing checks could not be read: '+error.message+' Animation clips can still be reviewed; no files have been modified.';
+   prepare.disabled=true;
+  });
+  await Promise.allSettled([clipTask,preflightTask]);
  }
  renderReport(report,name){
   if(!this.reportElement)return;
