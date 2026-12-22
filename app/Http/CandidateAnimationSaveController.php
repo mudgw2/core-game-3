@@ -76,9 +76,9 @@ final class CandidateAnimationSaveController
         try {
             $written = stream_copy_to_stream($input, $output, self::MAX_BYTES + 1);
             if (!is_int($written) || !fflush($output)) {
-                throw new \\RuntimeException('Processed GLB stream write failed.');
+                throw new \RuntimeException('Processed GLB stream write failed.');
             }
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             @unlink($temporary);
             $this->respond(500, ['success' => false, 'error' => 'Could not finish writing the processed GLB.']);
             return;
