@@ -9,7 +9,7 @@ const ANIMATION_LIBRARY_PREFIX = '/core-game-3/public/assets/animations/librarie
 export class AssetBrowser {
  constructor({endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar}){
   Object.assign(this,{endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar});
-  this.assets=[];this.category='avatar';this.discoveryReports=new Map();this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;this.coreAnimationClips=null;this.processingPreflight=null;
+  this.assets=[];this.category='avatar';this.discoveryReports=new Map();this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;this.coreAnimationClips=null;this.processingPreflight=null;this.animationLibraryCompatibility=new Map();
   this.onSearch=()=>this.render();this.onFilter=event=>{
    const button=event.target.closest('button[data-category]');if(!button)return;
    this.category=button.dataset.category;
@@ -26,7 +26,7 @@ export class AssetBrowser {
    const payload=await response.json();
    if(!payload||!Array.isArray(payload.assets))throw new Error('Asset catalog returned an invalid response.');
    this.assets=payload.assets.filter(asset=>asset&&typeof asset.id==='string'&&typeof asset.url==='string'
-    &&typeof asset.name==='string'&&['avatar','object','equipment','candidate','discovery'].includes(asset.category)
+    &&typeof asset.name==='string'&&['avatar','object','equipment','candidate','discovery','animation_library'].includes(asset.category)
     &&(asset.category!=='avatar'||asset.url.startsWith(APPROVED_AVATAR_PREFIX)));
    this.updateFilterCounts();
    const candidateCount=this.assets.filter(asset=>asset.category==='candidate').length;
@@ -238,9 +238,9 @@ export class AssetBrowser {
   if(!this.coreAnimationClips.length)throw new Error('CORE Humanoid contains no embedded animation clips.');
   return this.coreAnimationClips;
  }
- async inspectRigCompatibility(candidate){
-  const source=this.assets.find(asset=>asset.category==='avatar'&&/core[-_ ]?humanoid/i.test(asset.name+' '+asset.url));
-  if(!source)throw new Error('Approved CORE Humanoid source is missing from the avatar catalog.');
+ async inspectRigCompatibility(candidate,sourceOverride=null){
+  const source=sourceOverride||this.assets.find(asset=>asset.category==='avatar'&&/core[-_ ]?humanoid/i.test(asset.name+' '+asset.url));
+  if(!source)throw new Error('Animation source is missing from the asset catalog.');
   const [sourceGltf,targetGltf]=await Promise.all([
    new GLTFLoader().loadAsync(source.url),
    new GLTFLoader().loadAsync(candidate.url)
@@ -254,36 +254,60 @@ export class AssetBrowser {
    return bones;
   };
   const sourceBones=collect(sourceGltf.scene),targetBones=collect(targetGltf.scene);
-  const normalize=name=>name.toLowerCase().replace(/^mixamorig[:_ -]?/,'').replace(/[^a-z0-9]/g,'');
-  const indexBones=bones=>{
-   const index=new Map(),duplicates=[];
-   for(const bone of bones){
-    const key=normalize(bone.name);
-    if(!key)continue;
-    if(index.has(key)){duplicates.push({key,names:[index.get(key).name,bone.name]});continue;}
-    index.set(key,bone);
-   }
-   return {index,duplicates};
-  };
-  const sourceIndex=indexBones(sourceBones),targetIndex=indexBones(targetBones);
-  const matched=[],unmatchedTarget=[],unmatchedSource=[],parentMismatches=[];
+  const normalize=name=>String(name||'').toLowerCase().replace(/^mixamorig[:_ -]?/,'').replace(/[^a-z0-9]/g,'');
+  const sourceIndex=new Map(),targetIndex=new Map();
+  for(const bone of sourceBones)if(normalize(bone.name)&&!sourceIndex.has(normalize(bone.name)))sourceIndex.set(normalize(bone.name),bone);
+  for(const bone of targetBones)if(normalize(bone.name)&&!targetIndex.has(normalize(bone.name)))targetIndex.set(normalize(bone.name),bone);
+  const matched=[],unmatchedTarget=[],parentMismatches=[];
   for(const bone of targetBones){
-   const key=normalize(bone.name),sourceBone=sourceIndex.index.get(key);
+   const key=normalize(bone.name),sourceBone=sourceIndex.get(key);
    if(!sourceBone){unmatchedTarget.push(bone.name);continue;}
    matched.push({source:sourceBone.name,target:bone.name});
    const sourceParent=sourceBone.parent?normalize(sourceBone.parent):'';
    const targetParent=bone.parent?normalize(bone.parent):'';
-   if(sourceParent!==targetParent){
-    parentMismatches.push({source:sourceBone.name,sourceParent:sourceBone.parent||'(root)',target:bone.name,targetParent:bone.parent||'(root)'});
+   if(sourceParent!==targetParent)parentMismatches.push({source:sourceBone.name,sourceParent:sourceBone.parent||'(root)',target:bone.name,targetParent:bone.parent||'(root)'});
+  }
+  const mappedTrackCount={total:0,mapped:0};
+  for(const clip of sourceGltf.animations||[])for(const track of clip.tracks){
+   mappedTrackCount.total++;
+   try{
+    const parsed=PropertyBinding.parseTrackName(track.name);
+    if(targetIndex.has(normalize(parsed.nodeName)))mappedTrackCount.mapped++;
+   }catch(error){}
+  }
+  const targetCoverage=targetBones.length?matched.length/targetBones.length:0;
+  const trackCoverage=mappedTrackCount.total?mappedTrackCount.mapped/mappedTrackCount.total:0;
+  const compatible=targetBones.length>=8&&matched.length>=8&&targetCoverage>=0.65
+   &&mappedTrackCount.total>0&&trackCoverage>=0.8
+   &&parentMismatches.length/Math.max(1,matched.length)<=0.35;
+  return {
+   sourceCount:sourceBones.length,targetCount:targetBones.length,matched,unmatchedTarget,parentMismatches,
+   targetCoverage,trackCoverage,totalTracks:mappedTrackCount.total,mappedTracks:mappedTrackCount.mapped,
+   compatible,sourceGltf
+  };
+ }
+ async findCompatibleAnimationLibrary(candidate){
+  const libraries=this.assets.filter(asset=>asset.category==='animation_library');
+  const results=[];
+  for(const library of libraries){
+   try{
+    const result=await this.inspectRigCompatibility(candidate,library);
+    const summary={asset:library,compatible:result.compatible,matched:result.matched.length,targetCount:result.targetCount,
+     targetCoverage:result.targetCoverage,trackCoverage:result.trackCoverage,totalTracks:result.totalTracks,
+     mappedTracks:result.mappedTracks,parentMismatches:result.parentMismatches.length};
+    results.push(summary);
+    this.animationLibraryCompatibility.set(library.id,summary);
+    if(result.compatible){
+     const clips=(result.sourceGltf.animations||[]).map((clip,index)=>({
+      name:clip.name||'Animation '+(index+1),duration:Number(clip.duration.toFixed(3)),tracks:clip.tracks.length
+     }));
+     if(clips.length)return {selected:{...summary,clips},results};
+    }
+   }catch(error){
+    results.push({asset:library,compatible:false,error:error.message});
    }
   }
-  for(const bone of sourceBones){
-   if(!targetIndex.index.has(normalize(bone.name)))unmatchedSource.push(bone.name);
-  }
-  return {
-   sourceCount:sourceBones.length,targetCount:targetBones.length,matched,unmatchedTarget,unmatchedSource,
-   parentMismatches,sourceDuplicates:sourceIndex.duplicates,targetDuplicates:targetIndex.duplicates
-  };
+  return {selected:null,results};
  }
  async loadProcessingPreflight(){
   const endpoint=new URL('/core-game-3/avatar-processing.php',window.location.origin);
@@ -302,15 +326,15 @@ export class AssetBrowser {
   dialog.setAttribute('aria-labelledby','candidate-animation-title');
   const title=document.createElement('h2');title.id='candidate-animation-title';title.textContent='Prepare animations · '+asset.name;
   const intro=document.createElement('p');
-  intro.textContent='Choose animation clips embedded in the approved CORE Humanoid GLB. All discovered clips will be selected by default.';
-  const source=document.createElement('div');source.className='candidate-animation-source';source.textContent='Source: loading approved CORE Humanoid…';
+  intro.textContent='CORE checks imported animation libraries first and uses CORE Humanoid only when no library passes the candidate-rig compatibility checks.';
+  const source=document.createElement('div');source.className='candidate-animation-source';source.textContent='Source: checking imported animation libraries…';
   const toolbar=document.createElement('div');toolbar.className='candidate-animation-toolbar';
   const selectionCount=document.createElement('span');selectionCount.className='candidate-animation-selection-count';selectionCount.textContent='Loading animation list…';
   const selectAll=document.createElement('button');selectAll.type='button';selectAll.textContent='Select All';
   const selectNone=document.createElement('button');selectNone.type='button';selectNone.textContent='Deselect All';
   const choices=document.createElement('div');choices.className='candidate-animation-choices';
   const rigPanel=document.createElement('div');rigPanel.className='candidate-animation-rig-report';
-  rigPanel.textContent='Comparing CORE Humanoid and candidate skeletons…';
+  rigPanel.textContent='Evaluating animation-library skeletons against this candidate…';
   const updateSelection=()=>{
    const inputs=[...choices.querySelectorAll('input[type="checkbox"]')];
    const selected=inputs.filter(input=>input.checked).length;
@@ -330,20 +354,54 @@ export class AssetBrowser {
   backdrop.addEventListener('click',event=>{if(event.target===backdrop)close.click();});
   footer.append(prepare,close);dialog.append(title,intro,source,toolbar,choices,rigPanel,note,footer);backdrop.append(dialog);
   document.body.append(backdrop);this.animationModal=backdrop;close.focus();
-  const clipTask=this.loadCoreAnimationClips().then(clips=>{
+  const clipTask=(async()=>{
+   let chosen=null;
+   const libraryCheck=await this.findCompatibleAnimationLibrary(asset);
    if(this.animationModal!==backdrop)return;
-   source.textContent='Source: CORE Humanoid · '+clips.length+' animation clips';
-   for(const clip of clips){
+   if(libraryCheck.selected){
+    chosen=libraryCheck.selected;
+    source.textContent='Source: animation library · '+chosen.asset.name+' · '+chosen.clips.length+' clips · '+chosen.matched+'/'+chosen.targetCount+' candidate bones mapped';
+    note.textContent='A compatible imported animation library was found. CORE Humanoid fallback was not needed.';
+   }else{
+    const clips=await this.loadCoreAnimationClips();
+    if(this.animationModal!==backdrop)return;
+    chosen={asset:this.assets.find(item=>item.category==='avatar'&&/core[-_ ]?humanoid/i.test(item.name+' '+item.url)),clips,fallback:true};
+    source.textContent='Source: CORE Humanoid fallback · '+clips.length+' clips · no imported library passed compatibility checks';
+    note.textContent='No imported animation library was compatible with this candidate. Showing CORE Humanoid animations as the fallback.';
+   }
+   choices.replaceChildren();
+   for(const clip of chosen.clips){
     const label=document.createElement('label'),input=document.createElement('input');
     input.type='checkbox';input.value=clip.name;input.checked=true;
+    input.dataset.sourceId=chosen.asset?.id||'core-humanoid';
     const text=document.createElement('span');text.textContent=clip.name;
     const meta=document.createElement('small');meta.textContent=clip.duration+'s · '+clip.tracks+' tracks';
     label.append(input,text,meta);choices.append(label);
    }
    updateSelection();
-  }).catch(error=>{
+   rigPanel.replaceChildren();
+   const heading=document.createElement('strong');
+   heading.textContent=chosen.fallback?'Library compatibility · no match':'Library compatibility · '+chosen.asset.name+' PASSED';
+   const detail=document.createElement('p');
+   detail.textContent=chosen.fallback
+    ?libraryCheck.results.length+' imported libraries checked; none met the rig-name, mapped-track and hierarchy thresholds.'
+    :'Mapped '+chosen.mapped+'/'+chosen.totalTracks+' animation tracks ('+Math.round(chosen.trackCoverage*100)+'%); '+chosen.matched+'/'+chosen.targetCount+' candidate bones matched ('+Math.round(chosen.targetCoverage*100)+'%).';
+   rigPanel.append(heading,detail);
+   if(libraryCheck.results.length){
+    const details=document.createElement('details'),summary=document.createElement('summary');
+    summary.textContent='Imported libraries checked ('+libraryCheck.results.length+')';
+    const list=document.createElement('ul');
+    for(const item of libraryCheck.results){
+     const li=document.createElement('li');
+     li.textContent=item.asset.name+': '+(item.compatible?'compatible':'not compatible')+
+      (item.error?' · '+item.error:' · '+item.mappedTracks+'/'+item.totalTracks+' tracks mapped · '+item.matched+'/'+item.targetCount+' bones matched');
+     list.append(li);
+    }
+    details.append(summary,list);rigPanel.append(details);
+   }
+  })().catch(error=>{
    if(this.animationModal!==backdrop)return;
-   source.textContent='CORE Humanoid source could not be loaded.';
+   source.textContent='Animation source selection failed.';
    note.textContent=error.message+' No files have been modified.';
   });
   const preflightTask=this.loadProcessingPreflight().then(preflight=>{
@@ -357,39 +415,7 @@ export class AssetBrowser {
    note.textContent='Server processing checks could not be read: '+error.message+' Animation clips can still be reviewed; no files have been modified.';
    prepare.disabled=true;
   });
-  const rigTask=this.inspectRigCompatibility(asset).then(result=>{
-   if(this.animationModal!==backdrop)return;
-   rigPanel.replaceChildren();
-   const heading=document.createElement('strong');
-   heading.textContent='Skeleton name comparison · '+result.matched.length+' exact matches of '+result.targetCount+' candidate bones';
-   const detail=document.createElement('p');
-   detail.textContent='CORE Humanoid: '+result.sourceCount+' bones · Candidate: '+result.targetCount+' bones. Name matches are preliminary only; hierarchy, rest pose, bone roll and proportions still require validation.';
-   const matched=document.createElement('details'),matchedSummary=document.createElement('summary');
-   matchedSummary.textContent='Matched bones ('+result.matched.length+')';
-   const matchedList=document.createElement('ul');
-   for(const pair of result.matched){const item=document.createElement('li');item.textContent=pair.source+' → '+pair.target;matchedList.append(item);}
-   matched.append(matchedSummary,matchedList);
-   const makeList=(label,items,format=value=>value)=>{
-    const details=document.createElement('details'),summary=document.createElement('summary');
-    summary.textContent=label+' ('+items.length+')';
-    const list=document.createElement('ul');
-    for(const value of items){const item=document.createElement('li');item.textContent=format(value);list.append(item);}
-    if(!items.length){const item=document.createElement('li');item.textContent='None';list.append(item);}
-    details.append(summary,list);return details;
-   };
-   const unmatchedTarget=makeList('Unmatched candidate bones',result.unmatchedTarget);
-   const unmatchedSource=makeList('Unmatched CORE Humanoid bones',result.unmatchedSource);
-   const parentMismatches=makeList('Parent hierarchy mismatches',result.parentMismatches,
-    item=>item.source+' (parent: '+item.sourceParent+') → '+item.target+' (parent: '+item.targetParent+')');
-   const duplicateBones=makeList('Duplicate normalized bone names',
-    [...result.sourceDuplicates.map(item=>({...item,rig:'CORE Humanoid'})),...result.targetDuplicates.map(item=>({...item,rig:'Candidate'}))],
-    item=>item.rig+': '+item.names.join(' / '));
-   rigPanel.append(heading,detail,matched,unmatchedTarget,unmatchedSource,parentMismatches,duplicateBones);
-  }).catch(error=>{
-   if(this.animationModal!==backdrop)return;
-   rigPanel.textContent='Skeleton comparison unavailable: '+error.message;
-  });
-  await Promise.allSettled([clipTask,preflightTask,rigTask]);
+  await Promise.allSettled([clipTask,preflightTask]);
  }
  renderReport(report,name){
   if(!this.reportElement)return;
