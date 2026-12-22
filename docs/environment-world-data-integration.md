@@ -48,6 +48,8 @@ Implemented in this slice:
 - Terrain elevation, ocean depth, domain warping, mountain/hill thresholds, and detail frequency are read from the server terrain definition.
 - Fully hydrographic worlds receive the server-defined deterministic starter island.
 - The workbench reports spherical mesh metrics and geographic pointer coordinates.
+- A small surface beacon provides a visible scale reference; camera reset and zoom support inspection.
+- Terrain detail controls both mesh density and multi-frequency relief amplitude, rather than changing tessellation alone.
 
 Remaining work:
 1. Add fixed-fixture parity tests against the exact legacy generator version and settings (including Universe seed `1337` → System 01 → World 01-5).
@@ -98,4 +100,4 @@ CORE 3.0 now includes the legacy CORE generator implementations under `app/Modul
 - `PlanetaryTerrainGenerator.php` — persistent terrain-generation definition, including deterministic terrain seed and fully-hydrographic starter-island rule.
 - `PlanetaryClimateGenerator.php` — independent climate baseline and moisture seed.
 
-The universe and world generators are direct ports from `mudgw2/Core-Game`; the geography, terrain, and climate modules are also ported from that source. The endpoint now calls these modules and returns their generated records. The endpoint regression test verifies deterministic payload shape, world physical/moon data, geography dimensions, and seed continuity. Node tests verify deterministic spherical geometry, geography-driven water coverage, and starter-island placement. The spherical renderer is implemented, while fixed-fixture parity and browser visual acceptance remain outstanding.
+The universe and world generators are direct ports from `mudgw2/Core-Game`; the geography, terrain, and climate modules are also ported from that source. The endpoint now calls these modules and returns their generated records. The endpoint regression test verifies deterministic payload shape, world physical/moon data, geography dimensions, and seed continuity. Node tests verify deterministic spherical geometry, geography-driven water coverage, starter-island placement, and meaningful low/high detail differences in both mesh density and relief. The spherical renderer is implemented, while fixed-fixture parity and further browser visual acceptance remain outstanding.
