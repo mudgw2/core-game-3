@@ -66,12 +66,19 @@ export class AssetBrowser {
    const button=document.createElement('button');button.type='button';button.className='asset-item';
    const selected=asset.category==='avatar'?asset.url===this.selectedAvatarUrl:asset.id===this.selectedObjectId;
    button.classList.toggle('selected',selected);button.disabled=this.busyId===asset.id;
-   const icon=document.createElement('span');icon.className='asset-item-icon';icon.textContent=asset.category==='avatar'?'AV':asset.category==='equipment'?'EQ':asset.category==='candidate'?'TEST':'OB';
+   const icon=document.createElement('span');icon.className='asset-item-icon';icon.textContent=asset.category==='avatar'?'AV':asset.category==='equipment'?'EQ':asset.category==='candidate'?'TEST':asset.category==='discovery'?'AN':'OB';
    const copy=document.createElement('span');copy.className='asset-item-copy';
    const name=document.createElement('span');name.className='asset-item-name';name.textContent=asset.name;
    const source=document.createElement('span');source.className='asset-item-source';source.textContent=asset.source+' · '+this.formatSize(asset.size_bytes);
    copy.append(name,source);button.append(icon,copy);
    button.addEventListener('click',()=>this.select(asset));row.append(button);
+   if(asset.category==='discovery'){
+    const report=this.discoveryReports.get(asset.id);
+    if(report){
+     const badge=document.createElement('span');badge.className='discovery-type-badge';badge.textContent=report.classificationLabel;row.append(badge);
+     if(report.importable){const action=document.createElement('button');action.type='button';action.className='candidate-animation-action';action.textContent='Import Library';action.addEventListener('click',()=>this.importAnimationLibrary(asset,report,action));row.append(action);}
+    }
+   }
    if(asset.category==='candidate'){
     const report=this.candidateReports.get(asset.id);
     if(report&&!this.hasValidAnimations(report)){
@@ -88,7 +95,12 @@ export class AssetBrowser {
  async select(asset){
   this.busyId=asset.id;this.render();this.status.textContent='Loading '+asset.name+'…';
   try{
-   if(asset.category==='candidate'){
+   if(asset.category==='discovery'){
+    const report=await this.classifyDiscoveryAsset(asset);
+    this.discoveryReports.set(asset.id,report);
+    this.renderDiscoveryReport(report,asset.name);
+    this.status.textContent=report.classificationLabel+' · '+report.clipCount+' clips · '+report.boneCount+' bones. '+(report.importable?'Import is available.':'Review required; automatic import is disabled.');
+   }else if(asset.category==='candidate'){
     const report=await GLBInspector.inspect(asset.url,window.CORE_DIAGNOSTICS);
     this.candidateReports.set(asset.id,report);
     this.renderReport(report,asset.name);
