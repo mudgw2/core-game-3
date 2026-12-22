@@ -1,7 +1,6 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  configFile: false,
   base: '/core-game-3/public/assets/build/environment/',
   publicDir: false,
   build: {
