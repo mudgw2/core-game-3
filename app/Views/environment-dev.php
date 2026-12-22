@@ -30,6 +30,8 @@ $bundleReady = is_file($bundlePath);
 <label>World orbital slot<input id="world-slot" type="number" min="1" max="32" value="1"></label>
 <label>Terrain detail <output id="detail-value">5 / 8</output><input id="detail" type="range" min="2" max="8" value="5"></label>
 <button id="reset-view" class="secondary-action" type="button">Reset camera</button>
+<button id="surface-mode" class="primary-action" type="button">Enter surface mode</button>
+<p class="control-hint">Orbit: left-drag rotate, right-drag pan, wheel zoom. Surface: WASD move, drag to look. Terrain collision keeps the camera above the ground.</p>
 <button id="generate-world" class="primary-action" type="button">Resolve CORE world</button>
 <div id="uwp-summary" class="world-data-summary">Awaiting authoritative UWP profile.</div></section>
 <section class="control-section"><div class="section-title"><h2>Atmosphere & lighting</h2><span>02</span></div>
