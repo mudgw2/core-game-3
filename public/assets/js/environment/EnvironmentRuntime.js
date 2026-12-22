@@ -45,7 +45,7 @@ export class EnvironmentRuntime {
     this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.camera.left=-140;this.sun.shadow.camera.right=140;this.sun.shadow.camera.top=140;this.sun.shadow.camera.bottom=-140;this.scene.add(this.sun);
     this.camera.position.set(105,105,145);this.camera.lookAt(0,0,0);
     this.target=new THREE.Vector3(0,0,0);this.distance=185;this.yaw=.63;this.pitch=.48;
-    this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.clock=new THREE.Clock();this.drag=null;this.disposed=false;this.surfaceMode=false;this.surfacePosition=new THREE.Vector3();this.surfaceUp=new THREE.Vector3(0,1,0);this.keys=new Set();this.surfaceYaw=0;this.surfacePitch=0;
+    this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.timer=new THREE.Timer();this.drag=null;this.disposed=false;this.surfaceMode=false;this.surfacePosition=new THREE.Vector3();this.surfaceUp=new THREE.Vector3(0,1,0);this.keys=new Set();this.surfaceYaw=0;this.surfacePitch=0;
     this.bindControls();this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.host);
     this.generate();this.applyTimeOfDay();this.applyFog();this.weather.set('clear',0);this.resize();this.animate();
   }
@@ -163,7 +163,7 @@ export class EnvironmentRuntime {
   applyFog(){if(!document.getElementById('fog-enabled').checked){this.scene.fog=null;return;}const distance=Number(this.value('fog-distance'));this.scene.fog=new THREE.Fog(this.scene.background,distance*.35,distance);}
   resize(){if(this.disposed)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);}
   animate(){
-    if(this.disposed)return;requestAnimationFrame(()=>this.animate());const delta=Math.min(this.clock.getDelta(),.05);
+    if(this.disposed)return;requestAnimationFrame(()=>this.animate());this.timer.update();const delta=Math.min(this.timer.getDelta(),.05);
     if(this.surfaceMode){this.updateSurface(delta);}else{
       const direction=new THREE.Vector3(Math.sin(this.yaw)*Math.cos(this.pitch),Math.sin(this.pitch),Math.cos(this.yaw)*Math.cos(this.pitch)).normalize();
       const desired=this.target.clone().addScaledVector(direction,this.distance);
