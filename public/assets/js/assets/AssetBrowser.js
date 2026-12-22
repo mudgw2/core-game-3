@@ -130,7 +130,7 @@ export class AssetBrowser {
   gltf.scene.traverse(object=>{if(object.isMesh){meshCount++;vertexCount+=object.geometry?.getAttribute('position')?.count||0;}if(object.isSkinnedMesh){skinnedMeshes.push(object);object.skeleton?.bones.forEach(b=>bones.add(b.name));}});
   const clips=gltf.animations||[];let matchedTracks=0,totalTracks=0;
   const nodes=new Set();gltf.scene.traverse(o=>{if(o.name)nodes.add(o.name);});
-  for(const clip of clips)for(const track of clip.tracks){totalTracks++;const target=track.name.split('.')[0].replace(/^.*\\[|\\]$/g,'');if(nodes.has(target)||bones.has(target))matchedTracks++;}
+  for(const clip of clips)for(const track of clip.tracks){totalTracks++;const start=track.name.lastIndexOf('['),end=track.name.indexOf(']',start);const target=start>=0&&end>start?track.name.slice(start+1,end):track.name.split('.')[0];if(nodes.has(target)||bones.has(target))matchedTracks++;}
   const hasRig=skinnedMeshes.length>0&&bones.size>=8;
   const isLibrary=clips.length>0&&hasRig&&matchedTracks>0;
   const isAnimatedModel=clips.length>0&&meshCount>0&&!hasRig;
