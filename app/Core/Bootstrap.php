@@ -5,6 +5,7 @@ namespace Core\Core;
 
 use Core\Http\AssetCatalogController;
 use Core\Http\AvatarProcessingController;
+use Core\Http\AnimationLibraryImportController;
 use Core\Http\DiagnosticsController;
 use Core\Http\GameController;
 
