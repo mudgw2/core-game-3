@@ -143,7 +143,7 @@ export class EnvironmentRuntime {
     this.sun.position.set(Math.cos(angle)*100,Math.max(5,daylight*125),Math.sin(angle)*70);
     this.sun.intensity=.12+daylight*2.5;this.ambient.intensity=.35+daylight*1.15;
     const sky=new THREE.Color().setHSL(.57,.28,.055+daylight*.42+twilight*.035);
-    this.scene.background=sky;this.scene.fog.color.copy(sky);
+    this.scene.background=sky;if(this.scene.fog)this.scene.fog.color.copy(sky);
     this.sun.color.setHSL(.1,.48,.68+daylight*.28);
   }
   applyFog(){if(!document.getElementById('fog-enabled').checked){this.scene.fog=null;return;}const distance=Number(this.value('fog-distance'));this.scene.fog=new THREE.Fog(this.scene.background,distance*.35,distance);}
