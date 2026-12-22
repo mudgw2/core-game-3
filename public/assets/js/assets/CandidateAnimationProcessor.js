@@ -175,14 +175,18 @@ export class CandidateAnimationProcessor{
   if(!coreHumanoidReference?.url||coreHumanoidReference.category!=='avatar')throw new Error('The approved CORE Humanoid reference avatar is required for compatibility validation.');
   if(!Array.isArray(clipIndexes)||!clipIndexes.length)throw new Error('Select at least one animation.');
   onProgress('Loading candidate and animation source GLBs…');
-  const [candidateData,sourceData]=await Promise.all([
+  const [candidateData,sourceData,referenceData]=await Promise.all([
    loadGlb(candidate.url,'Candidate'),
-   loadGlb(source.url,'Animation source')
+   loadGlb(source.url,'Animation source'),
+   loadGlb(coreHumanoidReference.url,'CORE Humanoid reference')
   ]);
   const targetRoot=SkeletonUtils.clone(candidateData.gltf.scene);
   targetRoot.name=targetRoot.name||'ProcessedCandidate';
   targetRoot.updateMatrixWorld(true);
-  sourceData.gltf.scene.updateMatrixWorld(true);\n  referenceData.gltf.scene.updateMatrixWorld(true);\n  onProgress('Checking candidate skeleton and neutral rest pose against CORE Humanoid…');\n  const coreCompatibility=validateCoreHumanoidRestPose(targetRoot,referenceData.gltf.scene);
+  sourceData.gltf.scene.updateMatrixWorld(true);
+  referenceData.gltf.scene.updateMatrixWorld(true);
+  onProgress('Checking candidate skeleton and neutral rest pose against CORE Humanoid…');
+  const coreCompatibility=validateCoreHumanoidRestPose(targetRoot,referenceData.gltf.scene);
   const targetMeshes=skinnedMeshes(targetRoot),sourceMeshes=skinnedMeshes(sourceData.gltf.scene);
   if(!targetMeshes.length)throw new Error('Candidate GLB has no usable skinned mesh.');
   if(!sourceMeshes.length)throw new Error('Animation source GLB has no usable skinned mesh.');
