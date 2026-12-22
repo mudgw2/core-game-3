@@ -78,7 +78,7 @@ export class AssetBrowser {
     const report=this.discoveryReports.get(asset.id);
     if(report){
      const badge=document.createElement('span');badge.className='discovery-type-badge';badge.textContent=report.classificationLabel;row.append(badge);
-     if(report.tested&&report.validation?.status==='passed'){const action=document.createElement('button');action.type='button';action.className='candidate-animation-action';action.textContent='Import Library';action.addEventListener('click',()=>this.importAnimationLibrary(asset,report,action));row.append(action);}else{const action=document.createElement('button');action.type='button';action.className='candidate-animation-action';action.textContent=report.testing?'Testing…':'Test Library';action.disabled=!!report.testing;action.addEventListener('click',()=>this.testAnimationLibrary(asset,report,action));row.append(action);}
+     if(report.tested&&report.importable===true&&report.validation?.status==='passed'){const action=document.createElement('button');action.type='button';action.className='candidate-animation-action';action.textContent='Import Library';action.addEventListener('click',()=>this.importAnimationLibrary(asset,report,action));row.append(action);}else{const action=document.createElement('button');action.type='button';action.className='candidate-animation-action';action.textContent=report.testing?'Testing…':'Test Library';action.disabled=!!report.testing;action.addEventListener('click',()=>this.testAnimationLibrary(asset,report,action));row.append(action);}
     }
    }
    if(asset.category==='candidate'){
@@ -145,6 +145,9 @@ export class AssetBrowser {
  }
  renderDiscoveryReport(report,name){
   if(!this.reportElement)return;this.reportElement.replaceChildren();
+  this.reportElement.classList.remove('animation-validation-passed','animation-validation-failed');
+  if(report.validation?.status==='passed')this.reportElement.classList.add('animation-validation-passed');
+  else if(report.validation?.status==='failed')this.reportElement.classList.add('animation-validation-failed');
   const h=document.createElement('h2');h.textContent='Discovery inspection · '+name;
   const p=document.createElement('p');p.textContent=report.classificationLabel+' · '+report.clipCount+' clips · '+report.boneCount+' bones · '+report.matchedTracks+'/'+report.totalTracks+' tracks resolve to scene nodes.';
   const note=document.createElement('p');note.textContent=report.note;this.reportElement.append(h,p,note);
@@ -211,7 +214,7 @@ export class AssetBrowser {
   }finally{report.testing=false;this.discoveryReports.set(asset.id,report);this.render();}
  }
  async importAnimationLibrary(asset,report,button){
-  if(!report.importable||!report.tested||report.validation?.status!=='passed')return;
+  if(report.importable!==true||!report.tested||report.validation?.status!=='passed')return;
   button.disabled=true;button.textContent='Importing…';
   try{
    const response=await fetch(window.CORE_CONFIG.animationImportEndpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({filename:decodeURIComponent(new URL(asset.url,window.location.origin).pathname.split('/').pop()),metadata:report})});
