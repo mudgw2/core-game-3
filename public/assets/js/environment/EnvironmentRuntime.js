@@ -86,8 +86,9 @@ export class WeatherSystem {
 }
 
 export class EnvironmentRuntime {
-  constructor({physics=null}={}) {
+  constructor({physics=null,worldData=null}={}) {
     this.physics=physics;
+    this.worldData=worldData;
     this.host=document.getElementById('environment-canvas');this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(52,1,.1,900);
     this.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -105,18 +106,37 @@ export class EnvironmentRuntime {
   }
   value(id){return document.getElementById(id).value;}
   generate(){
-    const metrics=this.terrain.generate({seedText:this.value('world-seed'),profile:this.value('terrain-profile'),amplitude:Number(this.value('elevation')),detail:Number(this.value('detail')),wireframe:document.getElementById('wireframe-enabled').checked});
-    document.getElementById('world-status').textContent='WORLD GENERATED';
-    document.getElementById('terrain-readout').textContent=`Terrain: ${metrics.min.toFixed(1)}m to +${metrics.max.toFixed(1)}m · ${metrics.triangles.toLocaleString()} triangles`;
-    document.getElementById('world-stats').textContent=`Seed ${metrics.seed} · ${metrics.vertices.toLocaleString()} vertices · ${metrics.triangles.toLocaleString()} triangles · avg ${metrics.average.toFixed(2)}m`;
+    const world=this.worldData?.world;
+    const environment=this.worldData?.environment;
+    const atmosphere=Number(world?.atmosphere??6);
+    const hydro=Number(world?.hydrographics??0);
+    const profile=atmosphere>=10?'mountains':(hydro>=7?'islands':(hydro<=1?'plains':'rolling'));
+    const size=Number(world?.size??5);
+    const amplitude=Math.max(.5,Math.min(24,size*2.1));
+    const seedText=world?.seed??this.value('world-seed');
+    const metrics=this.terrain.generate({seedText,profile,amplitude,detail:Number(this.value('detail')),wireframe:document.getElementById('wireframe-enabled').checked});
+    if(environment && !environment.solid_surface && this.terrain.mesh)this.terrain.mesh.visible=false;
+    const source=document.getElementById('world-source-readout');
+    const summary=document.getElementById('uwp-summary');
+    if(world && environment){
+      source.textContent=`WORLD DATA: ${this.worldData.universe.seed} → ${this.worldData.system.name} → ${world.name} · SERVER GENERATED`;
+      summary.textContent=`UWP ${world.uwp} · ${world.type.replaceAll('_',' ')} · Atmosphere ${world.atmosphere} · Hydrographics ${world.hydrographics}/10 · Surface water ${environment.surface_water_allowed?'allowed':'not allowed'} · Ordinary vegetation ${environment.ordinary_vegetation_allowed?'allowed':'not allowed'}`;
+      document.getElementById('world-status').textContent=environment.solid_surface?'CORE WORLD GENERATED':'CORE WORLD RESOLVED · NO SOLID SURFACE';
+      document.getElementById('terrain-readout').textContent=environment.solid_surface?`UWP-derived terrain preview · ${metrics.triangles.toLocaleString()} triangles`:'This body has no solid terrain surface in CORE environmental rules.';
+      document.getElementById('world-stats').textContent=`World ${world.id} · Seed ${world.seed} · System seed ${this.worldData.system.seed} · ${metrics.vertices.toLocaleString()} preview vertices`;
+    } else {
+      document.getElementById('world-status').textContent='WORLD GENERATED';
+      document.getElementById('terrain-readout').textContent=`Terrain: ${metrics.min.toFixed(1)}m to +${metrics.max.toFixed(1)}m · ${metrics.triangles.toLocaleString()} triangles`;
+      document.getElementById('world-stats').textContent=`Seed ${metrics.seed} · ${metrics.vertices.toLocaleString()} vertices · ${metrics.triangles.toLocaleString()} triangles`;
+    }
   }
   bindControls(){
     const bind=(id,event,fn)=>document.getElementById(id).addEventListener(event,fn);
-    bind('generate-world','click',()=>this.generate());
+    bind('generate-world','click',()=>window.CORE_ENVIRONMENT?.resolveWorld?.());
     for(const [id,out,format] of [['elevation','elevation-value',v=>v],['detail','detail-value',v=>v],['time-of-day','time-value',v=>String(v).padStart(2,'0')+':00'],['fog-distance','fog-value',v=>v],['wind-strength','wind-value',v=>v+'%']]){
       bind(id,'input',e=>{document.getElementById(out).textContent=format(e.target.value);if(id==='time-of-day')this.applyTimeOfDay();if(id==='fog-distance')this.applyFog();if(id==='wind-strength')this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24);});
     }
-    bind('terrain-profile','change',()=>this.generate());bind('wireframe-enabled','change',e=>this.terrain.setWireframe(e.target.checked));
+    bind('detail','change',()=>this.generate());bind('wireframe-enabled','change',e=>this.terrain.setWireframe(e.target.checked));
     bind('fog-enabled','change',()=>this.applyFog());bind('weather-type','change',()=>this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24));
     const canvas=this.renderer.domElement;
     canvas.addEventListener('pointerdown',e=>{this.drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
