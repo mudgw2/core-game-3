@@ -186,7 +186,7 @@ export class AssetBrowser {
    }
    updateSelection();
   }catch(error){
-   source.textContent='Unable to read CORE Humanoid animation source.';
+   source.textContent='Animation setup could not be completed.';
    note.textContent=error.message+' No files have been modified.';
   }
  }
