@@ -2,7 +2,7 @@ import {GLBInspector} from './GLBInspector.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {AnimationMixer,PropertyBinding} from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261221-2';
+import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261221-3';
 
 const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
 const ANIMATION_LIBRARY_PREFIX = '/core-game-3/public/assets/animations/libraries/';
