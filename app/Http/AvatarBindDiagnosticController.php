@@ -5,7 +5,7 @@ namespace Core\Http;
 
 final class AvatarBindDiagnosticController
 {
-    private const MAX_BODY = 8388608;
+    private const MAX_BODY = 33554432;
 
     public function __construct(private readonly array $config) {}
 
@@ -22,7 +22,7 @@ final class AvatarBindDiagnosticController
         $type = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
         $length = filter_var($_SERVER['CONTENT_LENGTH'] ?? null, FILTER_VALIDATE_INT);
         if ($type !== 'application/json' || $length === false || $length < 2 || $length > self::MAX_BODY) {
-            $this->respond(413, ['success' => false, 'error' => 'Diagnostic log payload must be JSON and no larger than 2 MB.']);
+            $this->respond(413, ['success' => false, 'error' => 'Diagnostic log payload must be JSON and no larger than 32 MB.']);
             return;
         }
         $raw = file_get_contents('php://input');
