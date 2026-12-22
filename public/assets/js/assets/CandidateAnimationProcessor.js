@@ -207,7 +207,7 @@ export class CandidateAnimationProcessor{
    if(exporterBindings===0&&clip.tracks.some(track=>track.name.startsWith('.bones['))){
     throw new Error('Animation "'+(original.name||index)+'" still contains non-exportable skeleton.bones track bindings.');
    }
-   clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/]/g,' ').replace(/[\\x00-\\x1f]/g,' ').trim()||'Animation '+(index+1);
+   clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/]/g,' ').replace(/[\x00-\x1f]/g,' ').trim()||'Animation '+(index+1);
    validateClipTargets(targetRoot,clip);
    testPlayback(targetRoot,clip);
    retargeted.push(clip);
