@@ -44,7 +44,7 @@ export class EnvironmentRuntime {
     this.sun=new THREE.DirectionalLight(0xffe2b8,2.4);this.sun.position.set(-75,110,65);this.sun.castShadow=true;
     this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.camera.left=-140;this.sun.shadow.camera.right=140;this.sun.shadow.camera.top=140;this.sun.shadow.camera.bottom=-140;this.scene.add(this.sun);
     this.camera.position.set(105,105,145);this.camera.lookAt(0,0,0);
-    this.target=new THREE.Vector3(0,0,0);this.distance=210;this.yaw=.63;this.pitch=.48;
+    this.target=new THREE.Vector3(0,0,0);this.distance=185;this.yaw=.63;this.pitch=.48;
     this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.clock=new THREE.Clock();this.drag=null;this.disposed=false;
     this.bindControls();this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.host);
     this.generate();this.applyTimeOfDay();this.applyFog();this.weather.set('clear',0);this.resize();this.animate();
@@ -74,17 +74,21 @@ export class EnvironmentRuntime {
     const climateBaseline=climate?.parameters?.mean_surface_temperature_c;
     const waterPercent=(metrics.waterVertexFraction*100).toFixed(1);
     document.getElementById('terrain-readout').textContent=environment.solid_surface
-      ? `Spherical terrain · ${metrics.triangles.toLocaleString()} triangles · ${waterPercent}% sampled ocean · ${metrics.landVertices.toLocaleString()} land vertices`
+      ? `Spherical terrain · detail ${metrics.detailLevel}/8 · ${metrics.segments} segments · ${metrics.triangles.toLocaleString()} triangles · ${waterPercent}% sampled ocean · ${metrics.landVertices.toLocaleString()} land vertices`
       : 'This body has no solid terrain surface in CORE environmental rules.';
+    document.getElementById('scale-readout').textContent=
+      `REFERENCE BEACON · ${metrics.referenceMarkerHeight.toFixed(1)} RENDER UNITS TALL · PLANET RADIUS ${metrics.renderRadius} UNITS`;
     document.getElementById('world-stats').textContent=`World ${world.id} · Radius ${metrics.planetRadiusKm.toLocaleString()} km · Terrain seed ${seedText.slice(0,16)}… · ${metrics.vertices.toLocaleString()} vertices · Climate baseline ${Number.isFinite(climateBaseline)?climateBaseline+' °C':'pending'} · ${Number(world.moons?.length??0)} moons`;
   }
   bindControls(){
     const bind=(id,event,fn)=>document.getElementById(id).addEventListener(event,fn);
     bind('generate-world','click',()=>window.CORE_ENVIRONMENT?.resolveWorld?.());
-    for(const [id,out,format] of [['detail','detail-value',v=>v],['time-of-day','time-value',v=>String(v).padStart(2,'0')+':00'],['fog-distance','fog-value',v=>v],['wind-strength','wind-value',v=>v+'%']]){
+    for(const [id,out,format] of [['detail','detail-value',v=>v+' / 8'],['time-of-day','time-value',v=>String(v).padStart(2,'0')+':00'],['fog-distance','fog-value',v=>v],['wind-strength','wind-value',v=>v+'%']]){
       bind(id,'input',e=>{document.getElementById(out).textContent=format(e.target.value);if(id==='time-of-day')this.applyTimeOfDay();if(id==='fog-distance')this.applyFog();if(id==='wind-strength')this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24);});
     }
-    bind('detail','change',()=>this.generate());bind('wireframe-enabled','change',e=>this.terrain.setWireframe(e.target.checked));
+    bind('detail','change',()=>this.generate());
+    bind('reset-view','click',()=>{this.yaw=.63;this.pitch=.48;this.distance=185;});
+    bind('wireframe-enabled','change',e=>this.terrain.setWireframe(e.target.checked));
     bind('fog-enabled','change',()=>this.applyFog());bind('weather-type','change',()=>this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24));
     const canvas=this.renderer.domElement;
     canvas.addEventListener('pointerdown',e=>{this.drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
