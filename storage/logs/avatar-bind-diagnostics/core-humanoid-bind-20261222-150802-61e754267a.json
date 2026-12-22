@@ -1,0 +1,2845 @@
+{
+    "schema": "core-humanoid-bind-log-v1",
+    "created_at": "2026-12-22T15:08:02+00:00",
+    "source_candidate": "Orc Male",
+    "processing_error": "Candidate is not yet CORE Humanoid-compatible: rest orientation agreement 23% (requires 95%; tolerance 20\u00b0). 65/65 candidate bones matched. Examples: upperarm_l: rest orientation differs by 37.7\u00b0; lowerarm_l: rest orientation differs by 73.8\u00b0; hand_l: rest orientation differs by 53.5\u00b0; index_01_l: rest orientation differs by 79.2\u00b0; index_02_l: rest orientation differs by 77.8\u00b0. The original candidate was not modified.",
+    "diagnostic": {
+        "schema": "core-humanoid-bind-diagnostic-v1",
+        "createdAt": "2026-12-22T15:08:04.827Z",
+        "candidate": {
+            "boneCount": 65,
+            "meshes": [
+                {
+                    "mesh": "Orc_Male_Body",
+                    "vertices": 5871,
+                    "skinIndex": 5871,
+                    "skinWeight": 5871,
+                    "bindMode": "attached",
+                    "bindMatrix": [
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1
+                    ],
+                    "bindMatrixInverse": [
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1
+                    ],
+                    "geometryBounds": {
+                        "min": [
+                            -0.94776,
+                            -0.02059,
+                            -0.18126
+                        ],
+                        "max": [
+                            0.94776,
+                            1.80622,
+                            0.18662
+                        ]
+                    },
+                    "skeletonBoneCount": 65,
+                    "inverseBindMatrices": [
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            1,
+                            0,
+                            0,
+                            -1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.994362,
+                            -0.106042,
+                            0,
+                            0,
+                            0.106041,
+                            0.994362,
+                            0,
+                            0,
+                            -0.951284,
+                            0.115897,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.999315,
+                            0.037006,
+                            0,
+                            0,
+                            -0.037006,
+                            0.999315,
+                            0,
+                            0,
+                            -1.071348,
+                            -0.037439,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.999967,
+                            0.008176,
+                            0,
+                            0,
+                            -0.008176,
+                            0.999967,
+                            0,
+                            0,
+                            -1.177811,
+                            -0.00348,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.986977,
+                            0.16086,
+                            0,
+                            0,
+                            -0.16086,
+                            0.986977,
+                            0,
+                            0,
+                            -1.294993,
+                            -0.203727,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.957126,
+                            -0.289672,
+                            0,
+                            0,
+                            0.289672,
+                            0.957126,
+                            0,
+                            0,
+                            -1.443317,
+                            0.480072,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.99958,
+                            -0.028966,
+                            0,
+                            0,
+                            0.028966,
+                            0.99958,
+                            0,
+                            0,
+                            -1.598625,
+                            0.063733,
+                            1
+                        ],
+                        [
+                            0.447954,
+                            0.894057,
+                            0.000555,
+                            0,
+                            2.7e-5,
+                            -0.000635,
+                            1,
+                            0,
+                            0.894057,
+                            -0.447953,
+                            -0.000309,
+                            0,
+                            -0.038678,
+                            -0.001396,
+                            -1.4722,
+                            1
+                        ]
+                    ]
+                },
+                {
+                    "mesh": "Orc_Male_Eyes",
+                    "vertices": 590,
+                    "skinIndex": 590,
+                    "skinWeight": 590,
+                    "bindMode": "attached",
+                    "bindMatrix": [
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1
+                    ],
+                    "bindMatrixInverse": [
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1
+                    ],
+                    "geometryBounds": {
+                        "min": [
+                            -0.06035,
+                            1.69413,
+                            0.04803
+                        ],
+                        "max": [
+                            0.06035,
+                            1.7276,
+                            0.08089
+                        ]
+                    },
+                    "skeletonBoneCount": 65,
+                    "inverseBindMatrices": [
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            1,
+                            0,
+                            0,
+                            -1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.994362,
+                            -0.106042,
+                            0,
+                            0,
+                            0.106041,
+                            0.994362,
+                            0,
+                            0,
+                            -0.951284,
+                            0.115897,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.999315,
+                            0.037006,
+                            0,
+                            0,
+                            -0.037006,
+                            0.999315,
+                            0,
+                            0,
+                            -1.071348,
+                            -0.037439,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.999967,
+                            0.008176,
+                            0,
+                            0,
+                            -0.008176,
+                            0.999967,
+                            0,
+                            0,
+                            -1.177811,
+                            -0.00348,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.986977,
+                            0.16086,
+                            0,
+                            0,
+                            -0.16086,
+                            0.986977,
+                            0,
+                            0,
+                            -1.294993,
+                            -0.203727,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.957126,
+                            -0.289672,
+                            0,
+                            0,
+                            0.289672,
+                            0.957126,
+                            0,
+                            0,
+                            -1.443317,
+                            0.480072,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.99958,
+                            -0.028966,
+                            0,
+                            0,
+                            0.028966,
+                            0.99958,
+                            0,
+                            0,
+                            -1.598625,
+                            0.063733,
+                            1
+                        ],
+                        [
+                            0.447954,
+                            0.894057,
+                            0.000555,
+                            0,
+                            2.7e-5,
+                            -0.000635,
+                            1,
+                            0,
+                            0.894057,
+                            -0.447953,
+                            -0.000309,
+                            0,
+                            -0.038678,
+                            -0.001396,
+                            -1.4722,
+                            1
+                        ]
+                    ]
+                },
+                {
+                    "mesh": "Orc_Male_Hair",
+                    "vertices": 1277,
+                    "skinIndex": 1277,
+                    "skinWeight": 1277,
+                    "bindMode": "attached",
+                    "bindMatrix": [
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1
+                    ],
+                    "bindMatrixInverse": [
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1
+                    ],
+                    "geometryBounds": {
+                        "min": [
+                            -0.09898,
+                            1.55459,
+                            -0.25494
+                        ],
+                        "max": [
+                            0.09898,
+                            1.84523,
+                            0.13403
+                        ]
+                    },
+                    "skeletonBoneCount": 65,
+                    "inverseBindMatrices": [
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            1,
+                            0,
+                            0,
+                            -1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.994362,
+                            -0.106042,
+                            0,
+                            0,
+                            0.106041,
+                            0.994362,
+                            0,
+                            0,
+                            -0.951284,
+                            0.115897,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.999315,
+                            0.037006,
+                            0,
+                            0,
+                            -0.037006,
+                            0.999315,
+                            0,
+                            0,
+                            -1.071348,
+                            -0.037439,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.999967,
+                            0.008176,
+                            0,
+                            0,
+                            -0.008176,
+                            0.999967,
+                            0,
+                            0,
+                            -1.177811,
+                            -0.00348,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.986977,
+                            0.16086,
+                            0,
+                            0,
+                            -0.16086,
+                            0.986977,
+                            0,
+                            0,
+                            -1.294993,
+                            -0.203727,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.957126,
+                            -0.289672,
+                            0,
+                            0,
+                            0.289672,
+                            0.957126,
+                            0,
+                            0,
+                            -1.443317,
+                            0.480072,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.99958,
+                            -0.028966,
+                            0,
+                            0,
+                            0.028966,
+                            0.99958,
+                            0,
+                            0,
+                            -1.598625,
+                            0.063733,
+                            1
+                        ],
+                        [
+                            0.447954,
+                            0.894057,
+                            0.000555,
+                            0,
+                            2.7e-5,
+                            -0.000635,
+                            1,
+                            0,
+                            0.894057,
+                            -0.447953,
+                            -0.000309,
+                            0,
+                            -0.038678,
+                            -0.001396,
+                            -1.4722,
+                            1
+                        ]
+                    ]
+                }
+            ]
+        },
+        "reference": {
+            "boneCount": 66,
+            "meshes": [
+                {
+                    "mesh": "Skinned_Mesh_0",
+                    "vertices": 7399,
+                    "skinIndex": 7399,
+                    "skinWeight": 7399,
+                    "bindMode": "attached",
+                    "bindMatrix": [
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1
+                    ],
+                    "bindMatrixInverse": [
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1
+                    ],
+                    "geometryBounds": {
+                        "min": [
+                            -0.96668,
+                            -0.00039,
+                            -0.16415
+                        ],
+                        "max": [
+                            0.96668,
+                            1.82918,
+                            0.20544
+                        ]
+                    },
+                    "skeletonBoneCount": 66,
+                    "inverseBindMatrices": [
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            1,
+                            0,
+                            0,
+                            -1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.968328,
+                            -0.249681,
+                            0,
+                            0,
+                            0.249681,
+                            0.968328,
+                            0,
+                            0,
+                            -0.875158,
+                            0.277396,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.992463,
+                            -0.122546,
+                            0,
+                            0,
+                            0.122546,
+                            0.992463,
+                            0,
+                            0,
+                            -1.006754,
+                            0.148634,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.999493,
+                            0.031854,
+                            0,
+                            0,
+                            -0.031854,
+                            0.999493,
+                            0,
+                            0,
+                            -1.140187,
+                            -0.027393,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.976163,
+                            0.217038,
+                            0,
+                            0,
+                            -0.217038,
+                            0.976163,
+                            0,
+                            0,
+                            -1.254047,
+                            -0.265053,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.87969,
+                            -0.475549,
+                            0,
+                            0,
+                            0.475549,
+                            0.87969,
+                            0,
+                            0,
+                            -1.253153,
+                            0.735843,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.996246,
+                            -0.086575,
+                            0,
+                            0,
+                            0.086575,
+                            0.996246,
+                            0,
+                            0,
+                            -1.563591,
+                            0.12441,
+                            1
+                        ],
+                        [
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.999972,
+                            0.007491,
+                            0,
+                            0,
+                            -0.007491,
+                            0.999972,
+                            0,
+                            0,
+                            -1.637862,
+                            -0.029739,
+                            1
+                        ]
+                    ]
+                }
+            ]
+        },
+        "bones": [
+            {
+                "name": "root",
+                "parent": null,
+                "referenceParent": null,
+                "localAngleDegrees": 0,
+                "worldAngleDegrees": 0,
+                "candidateChildLength": 0.95832,
+                "referenceChildLength": 0.83781,
+                "candidatePosition": [
+                    0,
+                    0,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0,
+                    0
+                ],
+                "candidateQuaternion": [
+                    -0.707107,
+                    0,
+                    0,
+                    0.707107
+                ],
+                "referenceQuaternion": [
+                    -0.707107,
+                    0,
+                    0,
+                    0.707107
+                ]
+            },
+            {
+                "name": "pelvis",
+                "parent": "root",
+                "referenceParent": "root",
+                "localAngleDegrees": 14.31,
+                "worldAngleDegrees": 14.31,
+                "candidateChildLength": 0.11443,
+                "referenceChildLength": 0.10397,
+                "candidatePosition": [
+                    0,
+                    0.01437,
+                    0.95821
+                ],
+                "referencePosition": [
+                    0.0121,
+                    0.04633,
+                    0.83644
+                ],
+                "candidateQuaternion": [
+                    0.743654,
+                    0,
+                    0,
+                    0.668565
+                ],
+                "referenceQuaternion": [
+                    0.805692,
+                    0.049769,
+                    0.052322,
+                    0.587916
+                ]
+            },
+            {
+                "name": "spine_01",
+                "parent": "pelvis",
+                "referenceParent": "pelvis",
+                "localAngleDegrees": 8.78,
+                "worldAngleDegrees": 17.66,
+                "candidateChildLength": 0.10587,
+                "referenceChildLength": 0.12403,
+                "candidatePosition": [
+                    0,
+                    0.11443,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.10397,
+                    0
+                ],
+                "candidateQuaternion": [
+                    -0.071566,
+                    0,
+                    0,
+                    0.997436
+                ],
+                "referenceQuaternion": [
+                    -0.020983,
+                    -0.054179,
+                    -0.019272,
+                    0.998125
+                ]
+            },
+            {
+                "name": "spine_02",
+                "parent": "spine_01",
+                "referenceParent": "spine_01",
+                "localAngleDegrees": 14.95,
+                "worldAngleDegrees": 19.95,
+                "candidateChildLength": 0.1331,
+                "referenceChildLength": 0.14127,
+                "candidatePosition": [
+                    0,
+                    0.10587,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.12403,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.014418,
+                    0,
+                    0,
+                    0.999896
+                ],
+                "referenceQuaternion": [
+                    -0.044349,
+                    0.093481,
+                    -0.068852,
+                    0.992247
+                ]
+            },
+            {
+                "name": "spine_03",
+                "parent": "spine_02",
+                "referenceParent": "spine_02",
+                "localAngleDegrees": 11.2,
+                "worldAngleDegrees": 26.34,
+                "candidateChildLength": 0.21237,
+                "referenceChildLength": 0.1748,
+                "candidatePosition": [
+                    0,
+                    0.1331,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.14127,
+                    0
+                ],
+                "candidateQuaternion": [
+                    -0.076618,
+                    0,
+                    0,
+                    0.997061
+                ],
+                "referenceQuaternion": [
+                    -0.101104,
+                    0.086791,
+                    0.037054,
+                    0.99039
+                ]
+            },
+            {
+                "name": "neck_01",
+                "parent": "spine_03",
+                "referenceParent": "spine_03",
+                "localAngleDegrees": 19.47,
+                "worldAngleDegrees": 37.88,
+                "candidateChildLength": 0.08285,
+                "referenceChildLength": 0.13206,
+                "candidatePosition": [
+                    0,
+                    0.21237,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.1748,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.22576,
+                    0,
+                    0,
+                    0.974183
+                ],
+                "referenceQuaternion": [
+                    0.384205,
+                    0.012243,
+                    0.029933,
+                    0.922681
+                ]
+            },
+            {
+                "name": "Head",
+                "parent": "neck_01",
+                "referenceParent": "neck_01",
+                "localAngleDegrees": 16.6,
+                "worldAngleDegrees": 38.3,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0.06981,
+                "candidatePosition": [
+                    0,
+                    0.08285,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.13206,
+                    0
+                ],
+                "candidateQuaternion": [
+                    -0.13207,
+                    0,
+                    0,
+                    0.99124
+                ],
+                "referenceQuaternion": [
+                    -0.234893,
+                    0.095297,
+                    0.026544,
+                    0.966974
+                ]
+            },
+            {
+                "name": "clavicle_l",
+                "parent": "spine_03",
+                "referenceParent": "spine_03",
+                "localAngleDegrees": 15.2,
+                "worldAngleDegrees": 39.99,
+                "candidateChildLength": 0.19235,
+                "referenceChildLength": 0.20208,
+                "candidatePosition": [
+                    0.01939,
+                    0.15265,
+                    0.06615
+                ],
+                "referencePosition": [
+                    0.0188,
+                    0.12313,
+                    0.10554
+                ],
+                "candidateQuaternion": [
+                    -0.551354,
+                    -0.340192,
+                    -0.400366,
+                    0.648063
+                ],
+                "referenceQuaternion": [
+                    -0.530811,
+                    -0.288154,
+                    -0.314649,
+                    0.732259
+                ]
+            },
+            {
+                "name": "upperarm_l",
+                "parent": "clavicle_l",
+                "referenceParent": "clavicle_l",
+                "localAngleDegrees": 37.7,
+                "worldAngleDegrees": 39.81,
+                "candidateChildLength": 0.28291,
+                "referenceChildLength": 0.29659,
+                "candidatePosition": [
+                    -0.00502,
+                    0.18647,
+                    -0.04689
+                ],
+                "referencePosition": [
+                    0,
+                    0.20208,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.146923,
+                    0.691768,
+                    -0.146492,
+                    0.691672
+                ],
+                "referenceQuaternion": [
+                    -0.012122,
+                    0.591673,
+                    -0.414765,
+                    0.691192
+                ]
+            },
+            {
+                "name": "lowerarm_l",
+                "parent": "upperarm_l",
+                "referenceParent": "upperarm_l",
+                "localAngleDegrees": 73.82,
+                "worldAngleDegrees": 63.56,
+                "candidateChildLength": 0.27058,
+                "referenceChildLength": 0.27979,
+                "candidatePosition": [
+                    0,
+                    0.28291,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.29659,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.079363,
+                    1.2e-5,
+                    -1.0e-6,
+                    0.996846
+                ],
+                "referenceQuaternion": [
+                    0.629385,
+                    0.000216,
+                    -0.195963,
+                    0.751979
+                ]
+            },
+            {
+                "name": "hand_l",
+                "parent": "lowerarm_l",
+                "referenceParent": "lowerarm_l",
+                "localAngleDegrees": 53.45,
+                "worldAngleDegrees": 57.36,
+                "candidateChildLength": 0.1062,
+                "referenceChildLength": 0.11302,
+                "candidatePosition": [
+                    0,
+                    0.27058,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.27979,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.006125,
+                    0,
+                    0,
+                    0.999981
+                ],
+                "referenceQuaternion": [
+                    0.094285,
+                    0.422222,
+                    0.126828,
+                    0.89261
+                ]
+            },
+            {
+                "name": "index_01_l",
+                "parent": "hand_l",
+                "referenceParent": "hand_l",
+                "localAngleDegrees": 79.19,
+                "worldAngleDegrees": 99.95,
+                "candidateChildLength": 0.04453,
+                "referenceChildLength": 0.03884,
+                "candidatePosition": [
+                    -0.0007,
+                    0.10002,
+                    0.03568
+                ],
+                "referencePosition": [
+                    0.00378,
+                    0.10153,
+                    0.04949
+                ],
+                "candidateQuaternion": [
+                    -0.037725,
+                    0.706094,
+                    -0.037724,
+                    0.706106
+                ],
+                "referenceQuaternion": [
+                    0.489831,
+                    0.582366,
+                    -0.395992,
+                    0.513912
+                ]
+            },
+            {
+                "name": "index_02_l",
+                "parent": "index_01_l",
+                "referenceParent": "index_01_l",
+                "localAngleDegrees": 77.85,
+                "worldAngleDegrees": 157.85,
+                "candidateChildLength": 0.02133,
+                "referenceChildLength": 0.02988,
+                "candidatePosition": [
+                    0,
+                    0.04453,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03884,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    -0.00073,
+                    1
+                ],
+                "referenceQuaternion": [
+                    0.628238,
+                    0.000729,
+                    0.007339,
+                    0.777986
+                ]
+            },
+            {
+                "name": "index_03_l",
+                "parent": "index_02_l",
+                "referenceParent": "index_02_l",
+                "localAngleDegrees": 77.85,
+                "worldAngleDegrees": 139.76,
+                "candidateChildLength": 0.0249,
+                "referenceChildLength": 0.02409,
+                "candidatePosition": [
+                    0,
+                    0.02133,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.02988,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    -0.000192,
+                    1
+                ],
+                "referenceQuaternion": [
+                    0.628238,
+                    0.000796,
+                    0.007422,
+                    0.777985
+                ]
+            },
+            {
+                "name": "index_04_leaf_l",
+                "parent": "index_03_l",
+                "referenceParent": "index_03_l",
+                "localAngleDegrees": 171.52,
+                "worldAngleDegrees": 146.28,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.0249,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.02409,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    -1,
+                    0,
+                    8.0e-6
+                ],
+                "referenceQuaternion": [
+                    0.623871,
+                    -0.073959,
+                    -0.085197,
+                    0.773341
+                ]
+            },
+            {
+                "name": "middle_01_l",
+                "parent": "hand_l",
+                "referenceParent": "hand_l",
+                "localAngleDegrees": 78.34,
+                "worldAngleDegrees": 96.19,
+                "candidateChildLength": 0.04563,
+                "referenceChildLength": 0.04297,
+                "candidatePosition": [
+                    -0.00019,
+                    0.09926,
+                    0.00708
+                ],
+                "referencePosition": [
+                    0.00138,
+                    0.10659,
+                    0.02318
+                ],
+                "candidateQuaternion": [
+                    -0.041848,
+                    0.705862,
+                    -0.041847,
+                    0.705873
+                ],
+                "referenceQuaternion": [
+                    0.457097,
+                    0.578393,
+                    -0.429546,
+                    0.521549
+                ]
+            },
+            {
+                "name": "middle_02_l",
+                "parent": "middle_01_l",
+                "referenceParent": "middle_01_l",
+                "localAngleDegrees": 77.84,
+                "worldAngleDegrees": 156.27,
+                "candidateChildLength": 0.02736,
+                "referenceChildLength": 0.03243,
+                "candidatePosition": [
+                    0,
+                    0.04563,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.04297,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    0.002631,
+                    0.999997
+                ],
+                "referenceQuaternion": [
+                    0.627814,
+                    0.023111,
+                    0.00066,
+                    0.77802
+                ]
+            },
+            {
+                "name": "middle_03_l",
+                "parent": "middle_02_l",
+                "referenceParent": "middle_02_l",
+                "localAngleDegrees": 77.89,
+                "worldAngleDegrees": 138.08,
+                "candidateChildLength": 0.0246,
+                "referenceChildLength": 0.03133,
+                "candidatePosition": [
+                    0,
+                    0.02736,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03243,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    -0.002301,
+                    0.999997
+                ],
+                "referenceQuaternion": [
+                    0.627068,
+                    0.038329,
+                    0.017771,
+                    0.777818
+                ]
+            },
+            {
+                "name": "middle_04_leaf_l",
+                "parent": "middle_03_l",
+                "referenceParent": "middle_03_l",
+                "localAngleDegrees": 175.51,
+                "worldAngleDegrees": 151.05,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.0246,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03133,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    -1,
+                    0,
+                    7.0e-6
+                ],
+                "referenceQuaternion": [
+                    0.627018,
+                    -0.039157,
+                    -0.042068,
+                    0.776882
+                ]
+            },
+            {
+                "name": "pinky_01_l",
+                "parent": "hand_l",
+                "referenceParent": "hand_l",
+                "localAngleDegrees": 77.96,
+                "worldAngleDegrees": 93.09,
+                "candidateChildLength": 0.04017,
+                "referenceChildLength": 0.03446,
+                "candidatePosition": [
+                    0.01203,
+                    0.09209,
+                    -0.04033
+                ],
+                "referencePosition": [
+                    0.00338,
+                    0.09954,
+                    -0.03166
+                ],
+                "candidateQuaternion": [
+                    -0.057605,
+                    0.704751,
+                    -0.057604,
+                    0.704762
+                ],
+                "referenceQuaternion": [
+                    0.421854,
+                    0.557796,
+                    -0.466462,
+                    0.541587
+                ]
+            },
+            {
+                "name": "pinky_02_l",
+                "parent": "pinky_01_l",
+                "referenceParent": "pinky_01_l",
+                "localAngleDegrees": 77.85,
+                "worldAngleDegrees": 154.53,
+                "candidateChildLength": 0.01764,
+                "referenceChildLength": 0.0275,
+                "candidatePosition": [
+                    0,
+                    0.04017,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03446,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    -0.002626,
+                    0.999997
+                ],
+                "referenceQuaternion": [
+                    0.627597,
+                    0.028397,
+                    -0.011859,
+                    0.77793
+                ]
+            },
+            {
+                "name": "pinky_03_l",
+                "parent": "pinky_02_l",
+                "referenceParent": "pinky_02_l",
+                "localAngleDegrees": 77.85,
+                "worldAngleDegrees": 138.6,
+                "candidateChildLength": 0.0178,
+                "referenceChildLength": 0.02642,
+                "candidatePosition": [
+                    0,
+                    0.01764,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.0275,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    0.001211,
+                    0.999999
+                ],
+                "referenceQuaternion": [
+                    0.626663,
+                    0.044467,
+                    0.009024,
+                    0.777968
+                ]
+            },
+            {
+                "name": "pinky_04_leaf_l",
+                "parent": "pinky_03_l",
+                "referenceParent": "pinky_03_l",
+                "localAngleDegrees": 177.8,
+                "worldAngleDegrees": 161.2,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.0178,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.02642,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    -1,
+                    0,
+                    6.0e-6
+                ],
+                "referenceQuaternion": [
+                    0.627945,
+                    0.019197,
+                    0.030206,
+                    0.777434
+                ]
+            },
+            {
+                "name": "ring_01_l",
+                "parent": "hand_l",
+                "referenceParent": "hand_l",
+                "localAngleDegrees": 77.98,
+                "worldAngleDegrees": 93.34,
+                "candidateChildLength": 0.04585,
+                "referenceChildLength": 0.03933,
+                "candidatePosition": [
+                    0.00115,
+                    0.09747,
+                    -0.01861
+                ],
+                "referencePosition": [
+                    0.00168,
+                    0.10439,
+                    -0.00643
+                ],
+                "candidateQuaternion": [
+                    -0.044917,
+                    0.705674,
+                    -0.044917,
+                    0.705684
+                ],
+                "referenceQuaternion": [
+                    0.433684,
+                    0.553684,
+                    -0.45475,
+                    0.546402
+                ]
+            },
+            {
+                "name": "ring_02_l",
+                "parent": "ring_01_l",
+                "referenceParent": "ring_01_l",
+                "localAngleDegrees": 77.86,
+                "worldAngleDegrees": 156.55,
+                "candidateChildLength": 0.02392,
+                "referenceChildLength": 0.0306,
+                "candidatePosition": [
+                    0,
+                    0.04585,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03933,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    0.003531,
+                    0.999994
+                ],
+                "referenceQuaternion": [
+                    0.627582,
+                    0.028713,
+                    0.014321,
+                    0.777889
+                ]
+            },
+            {
+                "name": "ring_03_l",
+                "parent": "ring_02_l",
+                "referenceParent": "ring_02_l",
+                "localAngleDegrees": 77.85,
+                "worldAngleDegrees": 137.24,
+                "candidateChildLength": 0.01941,
+                "referenceChildLength": 0.02999,
+                "candidatePosition": [
+                    0,
+                    0.02392,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.0306,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    -0.005864,
+                    0.999983
+                ],
+                "referenceQuaternion": [
+                    0.627914,
+                    0.02018,
+                    0.002086,
+                    0.778018
+                ]
+            },
+            {
+                "name": "ring_04_leaf_l",
+                "parent": "ring_03_l",
+                "referenceParent": "ring_03_l",
+                "localAngleDegrees": 178.88,
+                "worldAngleDegrees": 155.6,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.01941,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.02999,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    -1,
+                    0,
+                    6.0e-6
+                ],
+                "referenceQuaternion": [
+                    0.628163,
+                    -0.009787,
+                    -0.005685,
+                    0.778
+                ]
+            },
+            {
+                "name": "thumb_01_l",
+                "parent": "hand_l",
+                "referenceParent": "hand_l",
+                "localAngleDegrees": 20.03,
+                "worldAngleDegrees": 75.83,
+                "candidateChildLength": 0.05697,
+                "referenceChildLength": 0.04659,
+                "candidatePosition": [
+                    0.01728,
+                    0.00724,
+                    0.02809
+                ],
+                "referencePosition": [
+                    0.0228,
+                    0.02029,
+                    0.0397
+                ],
+                "candidateQuaternion": [
+                    0.250366,
+                    0.95724,
+                    0.131002,
+                    0.062022
+                ],
+                "referenceQuaternion": [
+                    0.249777,
+                    0.917359,
+                    0.300277,
+                    0.076796
+                ]
+            },
+            {
+                "name": "thumb_02_l",
+                "parent": "thumb_01_l",
+                "referenceParent": "thumb_01_l",
+                "localAngleDegrees": 84.89,
+                "worldAngleDegrees": 35.67,
+                "candidateChildLength": 0.04224,
+                "referenceChildLength": 0.04714,
+                "candidatePosition": [
+                    0,
+                    0.05697,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.04659,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.00129,
+                    5.0e-6,
+                    -0.000733,
+                    0.999999
+                ],
+                "referenceQuaternion": [
+                    0.622156,
+                    -0.207357,
+                    0.162361,
+                    0.737268
+                ]
+            },
+            {
+                "name": "thumb_03_l",
+                "parent": "thumb_02_l",
+                "referenceParent": "thumb_02_l",
+                "localAngleDegrees": 120.4,
+                "worldAngleDegrees": 130.11,
+                "candidateChildLength": 0.02327,
+                "referenceChildLength": 0.03485,
+                "candidatePosition": [
+                    0,
+                    0.04224,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.04714,
+                    0
+                ],
+                "candidateQuaternion": [
+                    -0.001295,
+                    2.5e-5,
+                    0.000586,
+                    0.999999
+                ],
+                "referenceQuaternion": [
+                    0.801345,
+                    -0.231792,
+                    -0.236579,
+                    0.498146
+                ]
+            },
+            {
+                "name": "thumb_04_leaf_l",
+                "parent": "thumb_03_l",
+                "referenceParent": "thumb_03_l",
+                "localAngleDegrees": 60.66,
+                "worldAngleDegrees": 137.78,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.02327,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03485,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0.495209,
+                    0,
+                    0.868774
+                ],
+                "referenceQuaternion": [
+                    0.032898,
+                    -0.009022,
+                    -0.039629,
+                    0.998632
+                ]
+            },
+            {
+                "name": "clavicle_r",
+                "parent": "spine_03",
+                "referenceParent": "spine_03",
+                "localAngleDegrees": 15.2,
+                "worldAngleDegrees": 21.39,
+                "candidateChildLength": 0.19235,
+                "referenceChildLength": 0.20208,
+                "candidatePosition": [
+                    -0.01939,
+                    0.15265,
+                    0.06615
+                ],
+                "referencePosition": [
+                    -0.0188,
+                    0.12313,
+                    0.10554
+                ],
+                "candidateQuaternion": [
+                    -0.551354,
+                    0.340192,
+                    0.400366,
+                    0.648063
+                ],
+                "referenceQuaternion": [
+                    -0.530812,
+                    0.288154,
+                    0.314649,
+                    0.732259
+                ]
+            },
+            {
+                "name": "upperarm_r",
+                "parent": "clavicle_r",
+                "referenceParent": "clavicle_r",
+                "localAngleDegrees": 22.93,
+                "worldAngleDegrees": 30.28,
+                "candidateChildLength": 0.28291,
+                "referenceChildLength": 0.29659,
+                "candidatePosition": [
+                    0.00502,
+                    0.18647,
+                    -0.04689
+                ],
+                "referencePosition": [
+                    0,
+                    0.20208,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.146923,
+                    -0.691768,
+                    0.146492,
+                    0.691672
+                ],
+                "referenceQuaternion": [
+                    0.045986,
+                    -0.810806,
+                    0.135849,
+                    0.567472
+                ]
+            },
+            {
+                "name": "lowerarm_r",
+                "parent": "upperarm_r",
+                "referenceParent": "upperarm_r",
+                "localAngleDegrees": 109.25,
+                "worldAngleDegrees": 111.26,
+                "candidateChildLength": 0.27058,
+                "referenceChildLength": 0.27979,
+                "candidatePosition": [
+                    0,
+                    0.28291,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.29659,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.079363,
+                    -1.2e-5,
+                    1.0e-6,
+                    0.996846
+                ],
+                "referenceQuaternion": [
+                    0.818097,
+                    -0.000148,
+                    0.254718,
+                    0.515592
+                ]
+            },
+            {
+                "name": "hand_r",
+                "parent": "lowerarm_r",
+                "referenceParent": "lowerarm_r",
+                "localAngleDegrees": 51.11,
+                "worldAngleDegrees": 151.92,
+                "candidateChildLength": 0.1062,
+                "referenceChildLength": 0.11302,
+                "candidatePosition": [
+                    0,
+                    0.27058,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.27979,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.006125,
+                    0,
+                    0,
+                    0.999981
+                ],
+                "referenceQuaternion": [
+                    0.346708,
+                    0.224275,
+                    0.13925,
+                    0.900058
+                ]
+            },
+            {
+                "name": "index_01_r",
+                "parent": "hand_r",
+                "referenceParent": "hand_r",
+                "localAngleDegrees": 83.12,
+                "worldAngleDegrees": 139.52,
+                "candidateChildLength": 0.04453,
+                "referenceChildLength": 0.03884,
+                "candidatePosition": [
+                    0.0007,
+                    0.10002,
+                    0.03568
+                ],
+                "referencePosition": [
+                    -0.00378,
+                    0.10153,
+                    0.04949
+                ],
+                "candidateQuaternion": [
+                    -0.037725,
+                    -0.706094,
+                    0.037724,
+                    0.706106
+                ],
+                "referenceQuaternion": [
+                    0.516819,
+                    -0.52781,
+                    0.406329,
+                    0.537784
+                ]
+            },
+            {
+                "name": "index_02_r",
+                "parent": "index_01_r",
+                "referenceParent": "index_01_r",
+                "localAngleDegrees": 81.56,
+                "worldAngleDegrees": 94.95,
+                "candidateChildLength": 0.02133,
+                "referenceChildLength": 0.02988,
+                "candidatePosition": [
+                    0,
+                    0.04453,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03884,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    0.00073,
+                    1
+                ],
+                "referenceQuaternion": [
+                    0.650347,
+                    0.05657,
+                    -0.020726,
+                    0.757245
+                ]
+            },
+            {
+                "name": "index_03_r",
+                "parent": "index_02_r",
+                "referenceParent": "index_02_r",
+                "localAngleDegrees": 81.56,
+                "worldAngleDegrees": 94.74,
+                "candidateChildLength": 0.0249,
+                "referenceChildLength": 0.02409,
+                "candidatePosition": [
+                    0,
+                    0.02133,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.02988,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    0.000192,
+                    1
+                ],
+                "referenceQuaternion": [
+                    0.650353,
+                    0.056501,
+                    -0.020806,
+                    0.757243
+                ]
+            },
+            {
+                "name": "index_04_leaf_r",
+                "parent": "index_03_r",
+                "referenceParent": "index_03_r",
+                "localAngleDegrees": 164.66,
+                "worldAngleDegrees": 142.51,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.0249,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.02409,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    1,
+                    0,
+                    8.0e-6
+                ],
+                "referenceQuaternion": [
+                    0.639011,
+                    0.13348,
+                    0.06944,
+                    0.754338
+                ]
+            },
+            {
+                "name": "middle_01_r",
+                "parent": "hand_r",
+                "referenceParent": "hand_r",
+                "localAngleDegrees": 82.2,
+                "worldAngleDegrees": 143.06,
+                "candidateChildLength": 0.04563,
+                "referenceChildLength": 0.04297,
+                "candidatePosition": [
+                    0.00019,
+                    0.09926,
+                    0.00708
+                ],
+                "referencePosition": [
+                    -0.00138,
+                    0.10659,
+                    0.02318
+                ],
+                "candidateQuaternion": [
+                    -0.041848,
+                    -0.705862,
+                    0.041847,
+                    0.705873
+                ],
+                "referenceQuaternion": [
+                    0.48448,
+                    -0.524126,
+                    0.438458,
+                    0.546192
+                ]
+            },
+            {
+                "name": "middle_02_r",
+                "parent": "middle_01_r",
+                "referenceParent": "middle_01_r",
+                "localAngleDegrees": 81.52,
+                "worldAngleDegrees": 96.92,
+                "candidateChildLength": 0.02736,
+                "referenceChildLength": 0.03243,
+                "candidatePosition": [
+                    0,
+                    0.04563,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.04297,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    -0.002631,
+                    0.999997
+                ],
+                "referenceQuaternion": [
+                    0.651949,
+                    0.033365,
+                    -0.014224,
+                    0.757395
+                ]
+            },
+            {
+                "name": "middle_03_r",
+                "parent": "middle_02_r",
+                "referenceParent": "middle_02_r",
+                "localAngleDegrees": 81.63,
+                "worldAngleDegrees": 91,
+                "candidateChildLength": 0.0246,
+                "referenceChildLength": 0.03133,
+                "candidatePosition": [
+                    0,
+                    0.02736,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03243,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    0.002301,
+                    0.999997
+                ],
+                "referenceQuaternion": [
+                    0.652566,
+                    0.017544,
+                    -0.030878,
+                    0.756899
+                ]
+            },
+            {
+                "name": "middle_04_leaf_r",
+                "parent": "middle_03_r",
+                "referenceParent": "middle_03_r",
+                "localAngleDegrees": 168.78,
+                "worldAngleDegrees": 148.18,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.0246,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03133,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    1,
+                    0,
+                    7.0e-6
+                ],
+                "referenceQuaternion": [
+                    0.645443,
+                    0.097745,
+                    0.027391,
+                    0.757033
+                ]
+            },
+            {
+                "name": "pinky_01_r",
+                "parent": "hand_r",
+                "referenceParent": "hand_r",
+                "localAngleDegrees": 81.74,
+                "worldAngleDegrees": 145.86,
+                "candidateChildLength": 0.04017,
+                "referenceChildLength": 0.03447,
+                "candidatePosition": [
+                    -0.01203,
+                    0.09209,
+                    -0.04033
+                ],
+                "referencePosition": [
+                    -0.00338,
+                    0.09954,
+                    -0.03166
+                ],
+                "candidateQuaternion": [
+                    -0.057605,
+                    -0.704751,
+                    0.057604,
+                    0.704762
+                ],
+                "referenceQuaternion": [
+                    0.448363,
+                    -0.503377,
+                    0.472598,
+                    0.567656
+                ]
+            },
+            {
+                "name": "pinky_02_r",
+                "parent": "pinky_01_r",
+                "referenceParent": "pinky_01_r",
+                "localAngleDegrees": 81.51,
+                "worldAngleDegrees": 99.06,
+                "candidateChildLength": 0.01764,
+                "referenceChildLength": 0.0275,
+                "candidatePosition": [
+                    0,
+                    0.04017,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03447,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    0.002626,
+                    0.999997
+                ],
+                "referenceQuaternion": [
+                    0.652207,
+                    0.027873,
+                    -0.002036,
+                    0.757525
+                ]
+            },
+            {
+                "name": "pinky_03_r",
+                "parent": "pinky_02_r",
+                "referenceParent": "pinky_02_r",
+                "localAngleDegrees": 81.56,
+                "worldAngleDegrees": 90.85,
+                "candidateChildLength": 0.0178,
+                "referenceChildLength": 0.02642,
+                "candidatePosition": [
+                    0,
+                    0.01764,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.0275,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    -0.001211,
+                    0.999999
+                ],
+                "referenceQuaternion": [
+                    0.652707,
+                    0.011154,
+                    -0.022366,
+                    0.757198
+                ]
+            },
+            {
+                "name": "pinky_04_leaf_r",
+                "parent": "pinky_03_r",
+                "referenceParent": "pinky_03_r",
+                "localAngleDegrees": 175.71,
+                "worldAngleDegrees": 157.17,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.0178,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.02642,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    1,
+                    0,
+                    6.0e-6
+                ],
+                "referenceQuaternion": [
+                    0.651728,
+                    0.037428,
+                    -0.042977,
+                    0.756308
+                ]
+            },
+            {
+                "name": "ring_01_r",
+                "parent": "hand_r",
+                "referenceParent": "hand_r",
+                "localAngleDegrees": 81.76,
+                "worldAngleDegrees": 145.62,
+                "candidateChildLength": 0.04585,
+                "referenceChildLength": 0.03933,
+                "candidatePosition": [
+                    -0.00115,
+                    0.09747,
+                    -0.01861
+                ],
+                "referencePosition": [
+                    -0.00168,
+                    0.10439,
+                    -0.00643
+                ],
+                "candidateQuaternion": [
+                    -0.044917,
+                    -0.705674,
+                    0.044917,
+                    0.705684
+                ],
+                "referenceQuaternion": [
+                    0.459483,
+                    -0.498888,
+                    0.460786,
+                    0.572418
+                ]
+            },
+            {
+                "name": "ring_02_r",
+                "parent": "ring_01_r",
+                "referenceParent": "ring_01_r",
+                "localAngleDegrees": 81.58,
+                "worldAngleDegrees": 95.6,
+                "candidateChildLength": 0.02392,
+                "referenceChildLength": 0.0306,
+                "candidatePosition": [
+                    0,
+                    0.04585,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03933,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    -0.003531,
+                    0.999994
+                ],
+                "referenceQuaternion": [
+                    0.652221,
+                    0.027545,
+                    -0.027522,
+                    0.757028
+                ]
+            },
+            {
+                "name": "ring_03_r",
+                "parent": "ring_02_r",
+                "referenceParent": "ring_02_r",
+                "localAngleDegrees": 81.55,
+                "worldAngleDegrees": 88.81,
+                "candidateChildLength": 0.01941,
+                "referenceChildLength": 0.02999,
+                "candidatePosition": [
+                    0,
+                    0.02392,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.0306,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    0.005864,
+                    0.999983
+                ],
+                "referenceQuaternion": [
+                    0.651786,
+                    0.036408,
+                    -0.015613,
+                    0.757367
+                ]
+            },
+            {
+                "name": "ring_04_leaf_r",
+                "parent": "ring_03_r",
+                "referenceParent": "ring_03_r",
+                "localAngleDegrees": 172.26,
+                "worldAngleDegrees": 153.02,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.01941,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.02999,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    1,
+                    0,
+                    6.0e-6
+                ],
+                "referenceQuaternion": [
+                    0.649309,
+                    0.067449,
+                    -0.008047,
+                    0.757486
+                ]
+            },
+            {
+                "name": "thumb_01_r",
+                "parent": "hand_r",
+                "referenceParent": "hand_r",
+                "localAngleDegrees": 15.18,
+                "worldAngleDegrees": 161.93,
+                "candidateChildLength": 0.05697,
+                "referenceChildLength": 0.04658,
+                "candidatePosition": [
+                    -0.01728,
+                    0.00724,
+                    0.02809
+                ],
+                "referencePosition": [
+                    -0.0228,
+                    0.02029,
+                    0.03969
+                ],
+                "candidateQuaternion": [
+                    0.250366,
+                    -0.95724,
+                    -0.131002,
+                    0.062022
+                ],
+                "referenceQuaternion": [
+                    -0.358477,
+                    0.92425,
+                    0.13118,
+                    0.006894
+                ]
+            },
+            {
+                "name": "thumb_02_r",
+                "parent": "thumb_01_r",
+                "referenceParent": "thumb_01_r",
+                "localAngleDegrees": 60.93,
+                "worldAngleDegrees": 121.93,
+                "candidateChildLength": 0.04224,
+                "referenceChildLength": 0.04714,
+                "candidatePosition": [
+                    0,
+                    0.05697,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.04658,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.00129,
+                    -5.0e-6,
+                    0.000733,
+                    0.999999
+                ],
+                "referenceQuaternion": [
+                    0.505772,
+                    0.013763,
+                    0.047825,
+                    0.861231
+                ]
+            },
+            {
+                "name": "thumb_03_r",
+                "parent": "thumb_02_r",
+                "referenceParent": "thumb_02_r",
+                "localAngleDegrees": 56.14,
+                "worldAngleDegrees": 94.51,
+                "candidateChildLength": 0.02327,
+                "referenceChildLength": 0.03485,
+                "candidatePosition": [
+                    0,
+                    0.04224,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.04714,
+                    0
+                ],
+                "candidateQuaternion": [
+                    -0.001295,
+                    -2.5e-5,
+                    -0.000586,
+                    0.999999
+                ],
+                "referenceQuaternion": [
+                    0.466445,
+                    0.038607,
+                    0.035682,
+                    0.882987
+                ]
+            },
+            {
+                "name": "thumb_04_leaf_r",
+                "parent": "thumb_03_r",
+                "referenceParent": "thumb_03_r",
+                "localAngleDegrees": 60.66,
+                "worldAngleDegrees": 42.16,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.02327,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.03485,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    -0.495209,
+                    0,
+                    0.868774
+                ],
+                "referenceQuaternion": [
+                    0.032898,
+                    0.009022,
+                    0.039629,
+                    0.998632
+                ]
+            },
+            {
+                "name": "thigh_l",
+                "parent": "pelvis",
+                "referenceParent": "pelvis",
+                "localAngleDegrees": 44.07,
+                "worldAngleDegrees": 31.14,
+                "candidateChildLength": 0.47134,
+                "referenceChildLength": 0.40663,
+                "candidatePosition": [
+                    0.08203,
+                    0.01296,
+                    0.01033
+                ],
+                "referencePosition": [
+                    0.089,
+                    0.02777,
+                    0.04602
+                ],
+                "candidateQuaternion": [
+                    0.999707,
+                    2.0e-6,
+                    9.8e-5,
+                    0.024216
+                ],
+                "referenceQuaternion": [
+                    0.917916,
+                    0.028462,
+                    0.094848,
+                    0.384219
+                ]
+            },
+            {
+                "name": "calf_l",
+                "parent": "thigh_l",
+                "referenceParent": "thigh_l",
+                "localAngleDegrees": 49.4,
+                "worldAngleDegrees": 19.83,
+                "candidateChildLength": 0.43712,
+                "referenceChildLength": 0.43319,
+                "candidatePosition": [
+                    0,
+                    0.47134,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.40663,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.001307,
+                    0.000111,
+                    0,
+                    0.999999
+                ],
+                "referenceQuaternion": [
+                    0.419084,
+                    -0.000119,
+                    -5.5e-5,
+                    0.907947
+                ]
+            },
+            {
+                "name": "foot_l",
+                "parent": "calf_l",
+                "referenceParent": "calf_l",
+                "localAngleDegrees": 16.03,
+                "worldAngleDegrees": 6.23,
+                "candidateChildLength": 0.13096,
+                "referenceChildLength": 0.18141,
+                "candidatePosition": [
+                    0,
+                    0.43712,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.43319,
+                    0
+                ],
+                "candidateQuaternion": [
+                    -0.577317,
+                    -0.000643,
+                    0.000213,
+                    0.81652
+                ],
+                "referenceQuaternion": [
+                    -0.677277,
+                    0.00064,
+                    0.052237,
+                    0.733871
+                ]
+            },
+            {
+                "name": "ball_l",
+                "parent": "foot_l",
+                "referenceParent": "foot_l",
+                "localAngleDegrees": 1.83,
+                "worldAngleDegrees": 5.13,
+                "candidateChildLength": 0.09016,
+                "referenceChildLength": 0.08629,
+                "candidatePosition": [
+                    0,
+                    0.13096,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.18141,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.000115,
+                    -0.980033,
+                    0.198834,
+                    0.000567
+                ],
+                "referenceQuaternion": [
+                    0.000111,
+                    0.976743,
+                    -0.214414,
+                    0.000506
+                ]
+            },
+            {
+                "name": "ball_leaf_l",
+                "parent": "ball_l",
+                "referenceParent": "ball_l",
+                "localAngleDegrees": 1.3,
+                "worldAngleDegrees": 4.67,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.09016,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.08629,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "referenceQuaternion": [
+                    0.011352,
+                    0,
+                    0,
+                    0.999936
+                ]
+            },
+            {
+                "name": "thigh_r",
+                "parent": "pelvis",
+                "referenceParent": "pelvis",
+                "localAngleDegrees": 49.12,
+                "worldAngleDegrees": 35.88,
+                "candidateChildLength": 0.47134,
+                "referenceChildLength": 0.40663,
+                "candidatePosition": [
+                    -0.08203,
+                    0.01296,
+                    0.01033
+                ],
+                "referencePosition": [
+                    -0.089,
+                    0.02777,
+                    0.04602
+                ],
+                "candidateQuaternion": [
+                    0.999707,
+                    -2.0e-6,
+                    -9.8e-5,
+                    0.024216
+                ],
+                "referenceQuaternion": [
+                    0.902885,
+                    -0.094925,
+                    0.305808,
+                    0.286828
+                ]
+            },
+            {
+                "name": "calf_r",
+                "parent": "thigh_r",
+                "referenceParent": "thigh_r",
+                "localAngleDegrees": 49.58,
+                "worldAngleDegrees": 40.54,
+                "candidateChildLength": 0.43712,
+                "referenceChildLength": 0.43319,
+                "candidatePosition": [
+                    0,
+                    0.47134,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.40663,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.001307,
+                    -0.000111,
+                    0,
+                    0.999999
+                ],
+                "referenceQuaternion": [
+                    0.420466,
+                    0.000119,
+                    5.5e-5,
+                    0.907308
+                ]
+            },
+            {
+                "name": "foot_r",
+                "parent": "calf_r",
+                "referenceParent": "calf_r",
+                "localAngleDegrees": 24.28,
+                "worldAngleDegrees": 24.75,
+                "candidateChildLength": 0.13096,
+                "referenceChildLength": 0.18141,
+                "candidatePosition": [
+                    0,
+                    0.43712,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.43319,
+                    0
+                ],
+                "candidateQuaternion": [
+                    -0.577317,
+                    -0.000303,
+                    0.000455,
+                    0.81652
+                ],
+                "referenceQuaternion": [
+                    -0.721315,
+                    -0.00582,
+                    -0.084853,
+                    0.687365
+                ]
+            },
+            {
+                "name": "ball_r",
+                "parent": "foot_r",
+                "referenceParent": "foot_r",
+                "localAngleDegrees": 1.82,
+                "worldAngleDegrees": 24.51,
+                "candidateChildLength": 0.09016,
+                "referenceChildLength": 0.08629,
+                "candidatePosition": [
+                    0,
+                    0.13096,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.18141,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0.000115,
+                    -0.980033,
+                    0.198834,
+                    0.000568
+                ],
+                "referenceQuaternion": [
+                    0.000111,
+                    -0.976743,
+                    0.214414,
+                    0.000506
+                ]
+            },
+            {
+                "name": "ball_leaf_r",
+                "parent": "ball_r",
+                "referenceParent": "ball_r",
+                "localAngleDegrees": 1.3,
+                "worldAngleDegrees": 24.42,
+                "candidateChildLength": 0,
+                "referenceChildLength": 0,
+                "candidatePosition": [
+                    0,
+                    0.09016,
+                    0
+                ],
+                "referencePosition": [
+                    0,
+                    0.08629,
+                    0
+                ],
+                "candidateQuaternion": [
+                    0,
+                    0,
+                    0,
+                    1
+                ],
+                "referenceQuaternion": [
+                    0.011352,
+                    0,
+                    0,
+                    0.999936
+                ]
+            }
+        ]
+    }
+}
