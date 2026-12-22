@@ -288,16 +288,31 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
   }
   const track=sourceTrack.clone(),values=track.values,valueSize=track.getValueSize();
   if(sourceTrack.createInterpolant)track.createInterpolant=sourceTrack.createInterpolant;
-  // Preserve the source bone's local rest-relative delta. Three.js applies
-  // quaternion tracks as the bone's absolute local orientation, while the
-  // diagnostic delta is inverse(rest) * animated. Therefore the target
-  // orientation is targetRest * inverse(sourceRest) * animated. Do not
-  // conjugate this delta by parent world rotations: that changes the local
-  // motion axes and compounds incorrectly down animated hierarchies.
+  // Convert the source local rest-relative rotation delta into the target
+  // parent's rest coordinate frame. A delta expressed in source-parent axes
+  // must be conjugated by inverse(targetParentWorld) * sourceParentWorld;
+  // copying the same local quaternion directly is only valid when both rigs'
+  // parent frames have identical orientations.
   const sourceRestInverse=sourceBone.quaternion.clone().normalize().invert();
   const targetRest=targetBone.quaternion.clone().normalize();
-  const restFrameConversion=targetRest.clone().multiply(sourceRestInverse).normalize();
-  const transformRotation=(rotation)=>restFrameConversion.clone().multiply(rotation);
+  const sourceParentWorld=new Quaternion();
+  const targetParentWorld=new Quaternion();
+  if(sourceBone.parent) {
+   sourceBone.parent.updateWorldMatrix(true,false);
+   sourceBone.parent.getWorldQuaternion(sourceParentWorld).normalize();
+  }
+  if(targetBone.parent) {
+   targetBone.parent.updateWorldMatrix(true,false);
+   targetBone.parent.getWorldQuaternion(targetParentWorld).normalize();
+  }
+  const parentFrameConversion=targetParentWorld.clone().invert().multiply(sourceParentWorld).normalize();
+  const parentFrameInverse=parentFrameConversion.clone().invert();
+  const transformRotation=(rotation)=>targetRest.clone()
+   .multiply(parentFrameConversion)
+   .multiply(sourceRestInverse)
+   .multiply(rotation)
+   .multiply(parentFrameInverse)
+   .normalize();
   if(!Number.isInteger(valueSize)||valueSize!==(property==='quaternion'?4:3))
    throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unexpected '+property+' track width on '+sourceBone.name+'.');
   const cubic=values.length===track.times.length*valueSize*3;
