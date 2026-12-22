@@ -35,6 +35,13 @@ return [
             'url_prefix' => '/core-game-3/public/assets/models/avatars',
         ],
         [
+            'key' => 'animation-library',
+            'label' => 'IMPORTED ANIMATION LIBRARIES',
+            'category' => 'animation_library',
+            'directory' => $animationLibraryDirectory,
+            'url_prefix' => '/core-game-3/public/assets/animations/libraries',
+        ],
+        [
             'key' => 'animation-discovery',
             'label' => 'ANIMATION DISCOVERY',
             'category' => 'discovery',
