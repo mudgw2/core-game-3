@@ -234,7 +234,9 @@ export class CandidateAnimationProcessor{
   sourceData.gltf.scene.updateMatrixWorld(true);
   referenceData.gltf.scene.updateMatrixWorld(true);
   onProgress('Checking candidate skeleton and neutral rest pose against CORE Humanoid…');
-  const adaptation=adaptCandidateRestPose(targetRoot,referenceData.gltf.scene);\n  onProgress('CORE Humanoid rest pose adapted; verifying compensated skin binding…');\n  const coreCompatibility=validateCoreHumanoidRestPose(targetRoot,referenceData.gltf.scene);
+  const adaptation=adaptCandidateRestPose(targetRoot,referenceData.gltf.scene);
+  onProgress('CORE Humanoid rest pose adapted; verifying compensated skin binding…');
+  const coreCompatibility=validateCoreHumanoidRestPose(targetRoot,referenceData.gltf.scene);
   const targetMeshes=skinnedMeshes(targetRoot),sourceMeshes=skinnedMeshes(sourceData.gltf.scene);
   if(!targetMeshes.length)throw new Error('Candidate GLB has no usable skinned mesh.');
   if(!sourceMeshes.length)throw new Error('Animation source GLB has no usable skinned mesh.');
