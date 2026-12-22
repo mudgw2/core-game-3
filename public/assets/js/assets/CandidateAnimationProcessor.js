@@ -53,7 +53,20 @@ function consolidateDuplicateSkeletons(meshes,label){
 }
 
 
-function matrixValues(matrix){return matrix.elements.map(value=>Number(value.toFixed(6)));}
+function matrixValues(matrix){return matrix.elements.map(value=>Number(value.toFixed(8)));}
+function vectorValues(vector){return vector.toArray().map(value=>Number(value.toFixed(8)));}
+function quaternionValues(quaternion){return quaternion.toArray().map(value=>Number(value.toFixed(8)));}
+function boneDiagnostic(bone,index,skeleton){
+ const inverse=skeleton.boneInverses?.[index]||null;
+ return {
+  index,name:bone.name,parent:bone.parent?.isBone?bone.parent.name:null,
+  localPosition:vectorValues(bone.position),localQuaternion:quaternionValues(bone.quaternion),localScale:vectorValues(bone.scale),
+  localMatrix:matrixValues(bone.matrix),worldMatrix:matrixValues(bone.matrixWorld),
+  worldPosition:vectorValues(bone.getWorldPosition(bone.position.clone())),
+  worldQuaternion:quaternionValues(bone.getWorldQuaternion(bone.quaternion.clone())),
+  inverseBindMatrix:inverse?matrixValues(inverse):null
+ };
+}
 function boneLength(bone){
  const child=bone.children.find(item=>item.isBone);
  return child?Number(child.position.length().toFixed(5)):0;
@@ -71,9 +84,11 @@ function collectBindDiagnostics(root,label){
    bindMode:mesh.bindMode||'attached',
    bindMatrix:matrixValues(mesh.bindMatrix),
    bindMatrixInverse:matrixValues(mesh.bindMatrixInverse),
-   geometryBounds:bounds?{min:bounds.min.toArray().map(v=>Number(v.toFixed(5))),max:bounds.max.toArray().map(v=>Number(v.toFixed(5)))}:null,
+   meshLocalMatrix:matrixValues(mesh.matrix),
+   meshWorldMatrix:matrixValues(mesh.matrixWorld),
+   geometryBounds:bounds?{min:bounds.min.toArray().map(v=>Number(v.toFixed(8))),max:bounds.max.toArray().map(v=>Number(v.toFixed(8)))}:null,
    skeletonBoneCount:mesh.skeleton?.bones.length||0,
-   inverseBindMatrices:mesh.skeleton?.boneInverses?.slice(0,8).map(matrixValues)||[]
+   inverseBindMatrices:mesh.skeleton?.boneInverses?.map(matrixValues)||[]
   };
  });
 }
@@ -83,18 +98,33 @@ function buildCoreHumanoidDiagnostic(candidateRoot,referenceRoot){
  const candidateSkeleton=candidateMeshes[0].skeleton,referenceSkeleton=referenceMeshes[0].skeleton;
  candidateRoot.updateMatrixWorld(true);referenceRoot.updateMatrixWorld(true);
  const referenceByName=new Map(referenceSkeleton.bones.map(bone=>[normalizeBoneName(bone.name),bone]));
- const bones=candidateSkeleton.bones.map(bone=>{
+ const bones=candidateSkeleton.bones.map((bone,index)=>{
   const ref=referenceByName.get(normalizeBoneName(bone.name));
+  const referenceIndex=ref?referenceSkeleton.bones.indexOf(ref):-1;
   const angle=ref?2*Math.acos(Math.min(1,Math.abs(bone.quaternion.clone().normalize().dot(ref.quaternion.clone().normalize()))))*180/Math.PI:null;
   const worldAngle=ref?2*Math.acos(Math.min(1,Math.abs(bone.getWorldQuaternion(bone.quaternion.clone()).normalize().dot(ref.getWorldQuaternion(ref.quaternion.clone()).normalize()))))*180/Math.PI:null;
-  return {name:bone.name,parent:bone.parent?.isBone?bone.parent.name:null,referenceParent:ref?.parent?.isBone?ref.parent.name:null,
-   localAngleDegrees:angle===null?null:Number(angle.toFixed(2)),worldAngleDegrees:worldAngle===null?null:Number(worldAngle.toFixed(2)),
+  return {
+   ...boneDiagnostic(bone,index,candidateSkeleton),
+   referenceIndex,
+   referenceParent:ref?.parent?.isBone?ref.parent.name:null,
+   localAngleDegrees:angle===null?null:Number(angle.toFixed(2)),
+   worldAngleDegrees:worldAngle===null?null:Number(worldAngle.toFixed(2)),
    candidateChildLength:boneLength(bone),referenceChildLength:ref?boneLength(ref):null,
-   candidatePosition:bone.position.toArray().map(v=>Number(v.toFixed(5))),referencePosition:ref?.position.toArray().map(v=>Number(v.toFixed(5)))||null,
-   candidateQuaternion:bone.quaternion.toArray().map(v=>Number(v.toFixed(6))),referenceQuaternion:ref?.quaternion.toArray().map(v=>Number(v.toFixed(6)))||null};
+   referenceLocalPosition:ref?vectorValues(ref.position):null,
+   referenceLocalQuaternion:ref?quaternionValues(ref.quaternion):null,
+   referenceLocalScale:ref?vectorValues(ref.scale):null,
+   referenceLocalMatrix:ref?matrixValues(ref.matrix):null,
+   referenceWorldMatrix:ref?matrixValues(ref.matrixWorld):null,
+   referenceWorldPosition:ref?vectorValues(ref.getWorldPosition(ref.position.clone())):null,
+   referenceWorldQuaternion:ref?quaternionValues(ref.getWorldQuaternion(ref.quaternion.clone())):null,
+   referenceInverseBindMatrix:referenceIndex>=0&&referenceSkeleton.boneInverses?.[referenceIndex]
+    ?matrixValues(referenceSkeleton.boneInverses[referenceIndex]):null
+  };
  });
- return {schema:'core-humanoid-bind-diagnostic-v1',createdAt:new Date().toISOString(),candidate:{boneCount:candidateSkeleton.bones.length,meshes:collectBindDiagnostics(candidateRoot,'Candidate')},
-  reference:{boneCount:referenceSkeleton.bones.length,meshes:collectBindDiagnostics(referenceRoot,'CORE Humanoid')},bones};
+ return {schema:'core-humanoid-bind-diagnostic-v1',createdAt:new Date().toISOString(),
+  coordinateConvention:'Three.js column-major Matrix4.elements; vectors are XYZ; quaternions are XYZW.',
+  candidate:{boneCount:candidateSkeleton.bones.length,rootWorldMatrix:matrixValues(candidateRoot.matrixWorld),meshes:collectBindDiagnostics(candidateRoot,'Candidate')},
+  reference:{boneCount:referenceSkeleton.bones.length,rootWorldMatrix:matrixValues(referenceRoot.matrixWorld),meshes:collectBindDiagnostics(referenceRoot,'CORE Humanoid')},bones};
 }
 
 function validateCoreHumanoidRestPose(candidateRoot,referenceRoot){
