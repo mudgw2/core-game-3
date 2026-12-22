@@ -79,8 +79,8 @@ function remapAnimationTracks(clip,sourceByName,targetBySourceName){
  }
  return {tracks,unresolved};
 }
-function validateClipTargets(root,clip){
- if(!clip.tracks.length)throw new Error('Retargeted clip "'+clip.name+'" contains no tracks.');
+function validateClipTargets(root,clip,stage='Retargeted'){
+ if(!clip.tracks.length)throw new Error(stage+' clip "'+clip.name+'" contains no tracks.');
  for(const track of clip.tracks){
   for(const value of track.values)if(!Number.isFinite(value))throw new Error('Clip "'+clip.name+'" contains a non-finite keyframe value.');
   const parsed=PropertyBinding.parseTrackName(track.name);
@@ -206,7 +206,14 @@ export class CandidateAnimationProcessor{
   const reloadedMeshes=skinnedMeshes(reloaded.scene);
   if(!reloadedMeshes.length||reloaded.animations.length!==retargeted.length)
    throw new Error('Export verification failed: the reloaded GLB is missing its skeleton or selected animations.');
-  for(const clip of reloaded.animations)validateClipTargets(reloaded.scene,clip);
+  for(let index=0;index<reloaded.animations.length;index++){
+   const clip=reloaded.animations[index],before=retargeted[index];
+   if(!clip.tracks.length){
+    const sample=before?.tracks.slice(0,8).map(track=>track.name).join(', ')||'(none)';
+    throw new Error('Export verification failed: clip "'+(clip.name||before?.name||index)+'" reloaded with 0 tracks; it had '+(before?.tracks.length||0)+' tracks before export. Pre-export track samples: '+sample+'. The retargeted data existed, but GLTFExporter/GLTFLoader did not preserve its animation bindings.');
+   }
+   validateClipTargets(reloaded.scene,clip,'Exported');
+  }
   testPlayback(reloaded.scene,reloaded.animations[0]);
   onProgress('Saving verified output as a separate candidate…');
   const sourceFilename=decodeURIComponent(new URL(candidate.url,window.location.origin).pathname.split('/').pop());
