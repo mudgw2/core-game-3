@@ -196,12 +196,12 @@ export class SphericalTerrainGenerator {
       const baseMaterial=new THREE.MeshStandardMaterial({color:0xc7ad78,metalness:.72,roughness:.34});
       const mastMaterial=new THREE.MeshStandardMaterial({color:0xd9e1dc,metalness:.78,roughness:.28});
       const lightMaterial=new THREE.MeshStandardMaterial({color:0xffd58a,emissive:0xc78328,emissiveIntensity:1.8,roughness:.25});
-      const base=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.5,.38,12),baseMaterial);
-      base.position.y=.19;beacon.add(base);
-      const mast=new THREE.Mesh(new THREE.CylinderGeometry(.18,.24,2.45,8),mastMaterial);
-      mast.position.y=1.58;beacon.add(mast);
-      const beaconLight=new THREE.Mesh(new THREE.SphereGeometry(.62,12,8),lightMaterial);
-      beaconLight.position.y=2.95;beacon.add(beaconLight);
+      const base=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.8,.42,12),baseMaterial);
+      base.position.y=.21;beacon.add(base);
+      const mast=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,3.8,8),mastMaterial);
+      mast.position.y=2.32;beacon.add(mast);
+      const beaconLight=new THREE.Mesh(new THREE.SphereGeometry(.85,12,8),lightMaterial);
+      beaconLight.position.y=4.55;beacon.add(beaconLight);
       const radial=referencePoint.clone().normalize();
       beacon.position.copy(referencePoint);
       beacon.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),radial);
@@ -213,7 +213,7 @@ export class SphericalTerrainGenerator {
       vertices:total,triangles:segments*segments*4,minElevation,maxElevation,
       waterVertexFraction:waterVertices/total,landVertexFraction:landVertices/total,
       waterVertices,landVertices,segments,detailLevel,detailStrength,seed:seedText,planetRadiusKm,
-      elevationByType,renderRadius:radius,referenceMarkerHeight:3.57
+      elevationByType,renderRadius:radius,referenceMarkerHeight:5.4,detailReliefAmplitude:.04+detailStrength*.215
     };
     return this.metrics;
   }
