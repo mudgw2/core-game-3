@@ -45,7 +45,7 @@ export class EnvironmentRuntime {
     this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.camera.left=-140;this.sun.shadow.camera.right=140;this.sun.shadow.camera.top=140;this.sun.shadow.camera.bottom=-140;this.scene.add(this.sun);
     this.camera.position.set(105,105,145);this.camera.lookAt(0,0,0);
     this.target=new THREE.Vector3(0,0,0);this.distance=185;this.yaw=.63;this.pitch=.48;
-    this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.clock=new THREE.Clock();this.drag=null;this.disposed=false;
+    this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.clock=new THREE.Clock();this.drag=null;this.disposed=false;this.surfaceMode=false;this.surfacePosition=new THREE.Vector3();this.surfaceUp=new THREE.Vector3(0,1,0);this.keys=new Set();this.surfaceYaw=0;this.surfacePitch=0;
     this.bindControls();this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.host);
     this.generate();this.applyTimeOfDay();this.applyFog();this.weather.set('clear',0);this.resize();this.animate();
   }
@@ -87,17 +87,55 @@ export class EnvironmentRuntime {
       bind(id,'input',e=>{document.getElementById(out).textContent=format(e.target.value);if(id==='time-of-day')this.applyTimeOfDay();if(id==='fog-distance')this.applyFog();if(id==='wind-strength')this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24);});
     }
     bind('detail','change',()=>this.generate());
-    bind('reset-view','click',()=>{this.yaw=.63;this.pitch=.48;this.distance=185;});
+    bind('reset-view','click',()=>{this.setSurfaceMode(false);this.yaw=.63;this.pitch=.48;this.distance=185;this.target.set(0,0,0);});
+    bind('surface-mode','click',()=>this.setSurfaceMode(!this.surfaceMode));
     bind('wireframe-enabled','change',e=>this.terrain.setWireframe(e.target.checked));
     bind('fog-enabled','change',()=>this.applyFog());bind('weather-type','change',()=>this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24));
     const canvas=this.renderer.domElement;
-    canvas.addEventListener('pointerdown',e=>{this.drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
+    canvas.addEventListener('contextmenu',e=>e.preventDefault());
+    canvas.addEventListener('pointerdown',e=>{this.drag={x:e.clientX,y:e.clientY,button:e.button};canvas.setPointerCapture(e.pointerId);});
     canvas.addEventListener('pointermove',e=>{
-      if(this.drag){this.yaw-=(e.clientX-this.drag.x)*.006;this.pitch=THREE.MathUtils.clamp(this.pitch+(e.clientY-this.drag.y)*.005,.12,1.25);this.drag={x:e.clientX,y:e.clientY};}
+      if(this.drag){const dx=e.clientX-this.drag.x,dy=e.clientY-this.drag.y;if(this.surfaceMode){this.surfaceYaw-=dx*.004;this.surfacePitch=THREE.MathUtils.clamp(this.surfacePitch-dy*.004,-1.35,1.35);}else if(this.drag.button===2){const right=new THREE.Vector3().crossVectors(this.camera.getWorldDirection(new THREE.Vector3()),this.camera.up).normalize();this.target.addScaledVector(right,-dx*this.distance*.0018);this.target.addScaledVector(this.camera.up,dy*this.distance*.0018);}else{this.yaw-=dx*.006;this.pitch=THREE.MathUtils.clamp(this.pitch+dy*.005,.12,1.25);}this.drag={...this.drag,x:e.clientX,y:e.clientY};}
       this.inspectPointer(e);
     });
     canvas.addEventListener('pointerup',()=>this.drag=null);canvas.addEventListener('pointercancel',()=>this.drag=null);
-    canvas.addEventListener('wheel',e=>{this.distance=THREE.MathUtils.clamp(this.distance+e.deltaY*.18,65,390);e.preventDefault();},{passive:false});
+    canvas.addEventListener('wheel',e=>{if(!this.surfaceMode)this.distance=THREE.MathUtils.clamp(this.distance+e.deltaY*.18,65,390);e.preventDefault();},{passive:false});
+    window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code)){this.keys.add(e.code);if(this.surfaceMode)e.preventDefault();}});
+    window.addEventListener('keyup',e=>this.keys.delete(e.code));
+  }
+  setSurfaceMode(enabled){
+    if(enabled){
+      const beacon=this.terrain.referenceGroup;
+      if(!beacon){document.getElementById('world-status').textContent='NO LAND SPAWN AVAILABLE';return;}
+      this.surfaceMode=true;this.surfacePosition.copy(beacon.position).normalize().multiplyScalar(beacon.position.length()+3.2);
+      this.surfaceUp.copy(this.surfacePosition).normalize();this.surfaceYaw=0;this.surfacePitch=0;this.keys.clear();
+      document.getElementById('surface-mode').textContent='Return to orbit';
+      document.getElementById('world-status').textContent='SURFACE EXPLORATION · WASD MOVE · DRAG LOOK';
+    }else{
+      this.surfaceMode=false;this.keys.clear();document.getElementById('surface-mode').textContent='Enter surface mode';
+      document.getElementById('world-status').textContent='ORBITAL EXPLORATION';
+    }
+  }
+  updateSurface(delta){
+    const up=this.surfaceUp.copy(this.surfacePosition).normalize();
+    const reference=Math.abs(up.y)>.96?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0);
+    const east=new THREE.Vector3().crossVectors(reference,up).normalize();
+    const north=new THREE.Vector3().crossVectors(up,east).normalize();
+    const forward=north.clone().multiplyScalar(Math.cos(this.surfaceYaw)).addScaledVector(east,Math.sin(this.surfaceYaw));
+    const right=new THREE.Vector3().crossVectors(forward,up).normalize();
+    const movement=new THREE.Vector3();
+    if(this.keys.has('KeyW'))movement.add(forward);if(this.keys.has('KeyS'))movement.sub(forward);
+    if(this.keys.has('KeyD'))movement.add(right);if(this.keys.has('KeyA'))movement.sub(right);
+    if(movement.lengthSq()>0){movement.normalize().multiplyScalar(10*delta);this.surfacePosition.add(movement);}
+    const radial=this.surfacePosition.clone().normalize();
+    this.raycaster.set(new THREE.Vector3(),radial);this.raycaster.far=150;
+    const hit=this.terrain.mesh?this.raycaster.intersectObject(this.terrain.mesh,true)[0]:null;
+    const groundRadius=hit?hit.point.length():100;
+    this.surfacePosition.copy(radial.multiplyScalar(groundRadius+2.4));this.surfaceUp.copy(radial);
+    const lookForward=forward.clone().applyAxisAngle(right,this.surfacePitch).normalize();
+    this.camera.position.copy(this.surfacePosition);
+    this.camera.up.copy(this.surfaceUp);
+    this.camera.lookAt(this.surfacePosition.clone().add(lookForward));
   }
   inspectPointer(event){
     const rect=this.renderer.domElement.getBoundingClientRect();this.pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
@@ -125,8 +163,13 @@ export class EnvironmentRuntime {
   resize(){if(this.disposed)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);}
   animate(){
     if(this.disposed)return;requestAnimationFrame(()=>this.animate());const delta=Math.min(this.clock.getDelta(),.05);
-    this.camera.position.set(this.target.x+Math.sin(this.yaw)*Math.cos(this.pitch)*this.distance,this.target.y+Math.sin(this.pitch)*this.distance,this.target.z+Math.cos(this.yaw)*Math.cos(this.pitch)*this.distance);
-    this.camera.lookAt(this.target);this.weather.update(delta);this.renderer.render(this.scene,this.camera);
+    if(this.surfaceMode){this.updateSurface(delta);}else{
+      const direction=new THREE.Vector3(Math.sin(this.yaw)*Math.cos(this.pitch),Math.sin(this.pitch),Math.cos(this.yaw)*Math.cos(this.pitch)).normalize();
+      this.raycaster.set(this.target,direction);this.raycaster.far=this.distance;
+      const obstruction=this.terrain.mesh?this.raycaster.intersectObject(this.terrain.mesh,true)[0]:null;
+      const safeDistance=obstruction?Math.min(this.distance,Math.max(8,obstruction.distance-3)):this.distance;
+      this.camera.position.copy(this.target).addScaledVector(direction,safeDistance);this.camera.up.set(0,1,0);this.camera.lookAt(this.target);
+    }this.weather.update(delta);this.renderer.render(this.scene,this.camera);
   }
   dispose(){this.disposed=true;this.resizeObserver?.disconnect();this.terrain.dispose();this.weather.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
 }
