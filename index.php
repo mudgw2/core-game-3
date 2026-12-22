@@ -4,5 +4,6 @@ require_once __DIR__ . '/app/Core/Logger.php';
 require_once __DIR__ . '/app/Core/Bootstrap.php';
 require_once __DIR__ . '/app/Http/DiagnosticsController.php';
 require_once __DIR__ . '/app/Http/AssetCatalogController.php';
+require_once __DIR__ . '/app/Http/AvatarProcessingController.php';
 require_once __DIR__ . '/app/Http/GameController.php';
 \Core\Core\Bootstrap::run(__DIR__);
