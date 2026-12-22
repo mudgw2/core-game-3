@@ -12,7 +12,7 @@ $bundleReady = is_file($bundlePath);
 <title>CORE 3.0 — Environment Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261222-15"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261222-16"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -29,7 +29,7 @@ $bundleReady = is_file($bundlePath);
 <label>Star system<input id="system-number" type="number" min="1" max="100" value="1"></label>
 <label>World orbital slot<input id="world-slot" type="number" min="1" max="32" value="1"></label>
 <label>Terrain detail <output id="detail-value">5 / 8</output><input id="detail" type="range" min="2" max="8" value="5"></label>
-<label class="zoom-control">Camera zoom <output id="zoom-value">285 units</output><input id="zoom-distance" type="range" min="105" max="900" step="5" value="285"><span class="zoom-actions"><button id="zoom-in" class="secondary-action" type="button" aria-label="Zoom in">Zoom in +</button><button id="zoom-out" class="secondary-action" type="button" aria-label="Zoom out">Zoom out −</button><button id="reset-view" class="secondary-action" type="button">Reset camera</button></span></label>
+<label class="zoom-control">Camera zoom <output id="zoom-value">285 units</output><input id="zoom-distance" type="range" min="8" max="900" step="1" value="300"><span class="zoom-actions"><button id="zoom-in" class="secondary-action" type="button" aria-label="Zoom in">Zoom in +</button><button id="zoom-out" class="secondary-action" type="button" aria-label="Zoom out">Zoom out −</button><button id="reset-view" class="secondary-action" type="button">Reset camera</button></span></label>
 <button id="surface-mode" class="primary-action" type="button">Enter surface mode</button>
 <p class="control-hint">Orbit: left-drag rotate, right-drag pan, wheel zoom. Surface: WASD move, drag to look. Terrain collision keeps the camera above the ground.</p>
 <button id="generate-world" class="primary-action" type="button">Resolve CORE world</button>
