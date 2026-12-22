@@ -1,4 +1,4 @@
-import {AnimationMixer,Matrix4,PropertyBinding,Scene,Vector3} from 'three';
+import {AnimationMixer,Matrix4,PropertyBinding,Quaternion,Scene,Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -270,21 +270,68 @@ function assertFiniteRig(root,label){
   }
  }
 }
-function remapAnimationTracks(clip,sourceByName,targetBySourceName){
+function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
+ const sourceByName=new Map(sourceBones.map(bone=>[normalizeBoneName(bone.name),bone]));
+ const targetByName=new Map(targetBones.map(bone=>[normalizeBoneName(bone.name),bone]));
  const tracks=[],unresolved=[];
- for(const track of clip.tracks){
+ let mappedBoneTracks=0;
+ for(const sourceTrack of clip.tracks){
   let parsed;
-  try{parsed=PropertyBinding.parseTrackName(track.name);}catch(error){unresolved.push(track.name);continue;}
-  const sourceBone=sourceByName.get(normalizeBoneName(parsed.nodeName));
-  const targetBone=sourceBone?targetBySourceName.get(sourceBone.name):null;
-  if(!targetBone){unresolved.push(track.name);continue;}
-  if(!['position','quaternion','rotation','scale'].includes(parsed.propertyName))continue;
-  const property=parsed.propertyName+(parsed.propertyIndex!==undefined&&parsed.propertyIndex!==null?'['+parsed.propertyIndex+']':'');
-  const copy=track.clone();
-  copy.name=targetBone.name+'.'+property;
-  tracks.push(copy);
+  try{parsed=PropertyBinding.parseTrackName(sourceTrack.name);}
+  catch(error){unresolved.push(sourceTrack.name);continue;}
+  const key=normalizeBoneName(parsed.nodeName);
+  const sourceBone=sourceByName.get(key),targetBone=targetByName.get(key);
+  if(!sourceBone||!targetBone){unresolved.push(sourceTrack.name);continue;}
+  const property=parsed.propertyName;
+  if(!['position','quaternion','scale'].includes(property)||parsed.propertyIndex!==undefined&&parsed.propertyIndex!==null){
+   throw new Error('Animation "'+(clip.name||'unnamed')+'" uses unsupported bone property "'+sourceTrack.name+'". Only full position, quaternion and scale tracks can be safely rest-pose retargeted.');
+  }
+  const track=sourceTrack.clone(),values=track.values,valueSize=track.getValueSize();
+  if(!Number.isInteger(valueSize)||valueSize!==(property==='quaternion'?4:3))
+   throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unexpected '+property+' track width on '+sourceBone.name+'.');
+  const cubic=values.length===track.times.length*valueSize*3;
+  if(!cubic&&values.length!==track.times.length*valueSize)
+   throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unsupported keyframe layout on '+sourceBone.name+'.');
+  if(property==='quaternion'){
+   const correction=targetBone.quaternion.clone().normalize()
+    .multiply(sourceBone.quaternion.clone().normalize().invert()).normalize();
+   const value=new Quaternion(),slots=cubic?3:1;
+   for(let keyIndex=0;keyIndex<track.times.length;keyIndex++){
+    for(let slot=0;slot<slots;slot++){
+     const offset=(keyIndex*slots+slot)*4;
+     value.set(values[offset],values[offset+1],values[offset+2],values[offset+3]);
+     correction.clone().multiply(value).toArray(values,offset);
+     if(!cubic||slot===1){
+      value.set(values[offset],values[offset+1],values[offset+2],values[offset+3]).normalize();
+      value.toArray(values,offset);
+     }
+    }
+   }
+  }else if(property==='position'){
+   const offset=new Vector3().copy(targetBone.position).sub(sourceBone.position);
+   const slots=cubic?3:1;
+   for(let keyIndex=0;keyIndex<track.times.length;keyIndex++){
+    const index=(keyIndex*slots+(cubic?1:0))*3;
+    values[index]+=offset.x;values[index+1]+=offset.y;values[index+2]+=offset.z;
+   }
+  }else{
+   const sourceScale=sourceBone.scale,targetScale=targetBone.scale;
+   if(Math.abs(sourceScale.x)<1e-8||Math.abs(sourceScale.y)<1e-8||Math.abs(sourceScale.z)<1e-8)
+    throw new Error('Animation "'+(clip.name||'unnamed')+'" cannot retarget zero rest scale on '+sourceBone.name+'.');
+   const ratio=[targetScale.x/sourceScale.x,targetScale.y/sourceScale.y,targetScale.z/sourceScale.z];
+   for(let index=0;index<values.length;index+=3){
+    values[index]*=ratio[0];values[index+1]*=ratio[1];values[index+2]*=ratio[2];
+   }
+  }
+  track.name=targetBone.name+'.'+property;
+  tracks.push(track);mappedBoneTracks++;
  }
- return {tracks,unresolved};
+ const coverage=mappedBoneTracks/Math.max(1,clip.tracks.length);
+ if(mappedBoneTracks<8||coverage<0.95){
+  throw new Error('Animation "'+(clip.name||'unnamed')+'" failed rest-relative retargeting: '+mappedBoneTracks+'/'+clip.tracks.length+' tracks mapped ('+Math.round(coverage*100)+'%). Unresolved tracks: '+unresolved.slice(0,8).join(', ')+'. No processed GLB was saved.');
+ }
+ const result=clip.clone();result.tracks=tracks;
+ return {clip:result,mappedBoneTracks,sourceTrackCount:clip.tracks.length};
 }
 function normalizeExporterTrackBindings(clip,targetBones){
  const boneByName=new Map(targetBones.map(bone=>[bone.name,bone]));
@@ -403,25 +450,15 @@ export class CandidateAnimationProcessor{
    const index=selected[position],original=sourceData.gltf.animations[index];
    if(!Number.isFinite(original.duration)||original.duration<=0)throw new Error('Selected clip "'+(original.name||index)+'" has an invalid duration.');
    onProgress('Retargeting '+(position+1)+' of '+selected.length+': '+(original.name||'Animation '+(index+1))+'…');
-   // retargetClip expects source and target Object3D roots, not a THREE.Skeleton.
-   // Passing sourceMesh.skeleton silently prevents source bone-node lookup and
-   // can produce an empty clip even when the source animation has valid tracks.
-   let clip=SkeletonUtils.retargetClip(targetMesh,sourceMesh,original,{
-    names,preserveBoneMatrix:true,preserveBonePositions:true
-   });
-   let retargetMethod='skeleton-utils';
-   if(!clip.tracks.length){
-    const sample=original.tracks.slice(0,8).map(track=>track.name).join(', ');
-    throw new Error('Animation "'+(original.name||index)+'" could not be safely retargeted. The retargeter produced no candidate-bone tracks from '+original.tracks.length+' source tracks. Directly renaming source tracks is intentionally disabled because source rest-pose rotations may differ and can twist the candidate limbs. Sample source tracks: '+(sample||'(none)')+'. No processed GLB was saved.');
-   }
-   const exporterBindings=normalizeExporterTrackBindings(clip,targetBones);
-   if(exporterBindings===0&&clip.tracks.some(track=>track.name.startsWith('.bones['))){
-    throw new Error('Animation "'+(original.name||index)+'" still contains non-exportable skeleton.bones track bindings.');
-   }
+   // Apply source animation deltas to the target's CORE Humanoid rest pose.
+   // Absolute source local rotations are never copied directly.
+   const converted=retargetClipRelativeToRestPose(original,sourceBones,targetBones);
+   const clip=converted.clip;
    clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/]/g,' ').replace(/[\x00-\x1f]/g,' ').trim()||'Animation '+(index+1);
    validateClipTargets(targetRoot,clip);
    testPlayback(targetRoot,clip);
    retargeted.push(clip);
+   onProgress('Validated '+clip.name+' using rest-relative transform conversion ('+converted.mappedBoneTracks+'/'+converted.sourceTrackCount+' tracks).');
    onProgress('Validated '+clip.name+' using '+retargetMethod+'.');
   }
   // SkeletonUtils.retargetClip samples poses directly onto the target skeleton
