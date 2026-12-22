@@ -288,21 +288,35 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
   }
   const track=sourceTrack.clone(),values=track.values,valueSize=track.getValueSize();
   if(sourceTrack.createInterpolant)track.createInterpolant=sourceTrack.createInterpolant;
-  const restRotationCorrection=targetBone.quaternion.clone().normalize()
-   .multiply(sourceBone.quaternion.clone().normalize().invert()).normalize();
+  // Convert animation deltas between the source and target parent coordinate
+  // frames. Local-rest correction alone preserves local quaternion values but
+  // can rotate hands/fingers incorrectly when the two rigs' parent frames differ.
+  sourceBone.parent?.updateWorldMatrix(true,false);
+  targetBone.parent?.updateWorldMatrix(true,false);
+  const sourceParentWorld=sourceBone.parent
+   ?sourceBone.parent.getWorldQuaternion(new Quaternion()).normalize():new Quaternion();
+  const targetParentWorld=targetBone.parent
+   ?targetBone.parent.getWorldQuaternion(new Quaternion()).normalize():new Quaternion();
+  const parentFrameCorrection=targetParentWorld.clone().invert().multiply(sourceParentWorld).normalize();
+  const parentFrameCorrectionInverse=parentFrameCorrection.clone().invert();
+  const sourceRestInverse=sourceBone.quaternion.clone().normalize().invert();
+  const targetRest=targetBone.quaternion.clone().normalize();
+  const transformRotation=(rotation)=>parentFrameCorrection.clone()
+   .multiply(rotation.clone().multiply(sourceRestInverse))
+   .multiply(parentFrameCorrectionInverse)
+   .multiply(targetRest);
   if(!Number.isInteger(valueSize)||valueSize!==(property==='quaternion'?4:3))
    throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unexpected '+property+' track width on '+sourceBone.name+'.');
   const cubic=values.length===track.times.length*valueSize*3;
   if(!cubic&&values.length!==track.times.length*valueSize)
    throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unsupported keyframe layout on '+sourceBone.name+'.');
   if(property==='quaternion'){
-   const correction=restRotationCorrection;
    const value=new Quaternion(),slots=cubic?3:1;
    for(let keyIndex=0;keyIndex<track.times.length;keyIndex++){
     for(let slot=0;slot<slots;slot++){
      const offset=(keyIndex*slots+slot)*4;
      value.set(values[offset],values[offset+1],values[offset+2],values[offset+3]);
-     correction.clone().multiply(value).toArray(values,offset);
+     transformRotation(value).toArray(values,offset);
      if(!cubic||slot===1){
       value.set(values[offset],values[offset+1],values[offset+2],values[offset+3]).normalize();
       value.toArray(values,offset);
@@ -336,7 +350,7 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
       const index=(keyIndex*slots+slot)*3;
       vector.set(values[index],values[index+1],values[index+2]);
       if(!cubic||slot===1)vector.sub(sourceBone.position);
-      vector.applyQuaternion(restRotationCorrection);
+      vector.applyQuaternion(parentFrameCorrection);
       if(!cubic||slot===1)vector.add(targetBone.position);
       vector.toArray(values,index);
      }
