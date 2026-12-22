@@ -10,7 +10,7 @@ export class GLBInspector {
    const gltf=await new GLTFLoader().loadAsync(url);root=gltf.scene;root.updateMatrixWorld(true);
    const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
    const findings={errors:[],warnings:[],information:[]};
-   const meshes=[],skeletons=new Set(),materials=new Set(),textures=new Set(),boneNames=new Set();
+   const meshes=[],skeletons=new Set(),skeletonKeys=new Set(),materials=new Set(),textures=new Set(),boneNames=new Set();
    let skinnedMeshCount=0,vertexCount=0,invalidWeightVertices=0,checkedWeightVertices=0,invalidBoneIndices=0;
    root.traverse(object=>{
     if(!object.isMesh)return;
@@ -27,7 +27,8 @@ export class GLBInspector {
     if(object.isSkinnedMesh){
      skinnedMeshCount++;
      if(object.skeleton){
-      skeletons.add(object.skeleton);
+      const skeletonKey=object.skeleton.bones.map(bone=>bone.uuid).join('|');
+      if(!skeletonKeys.has(skeletonKey)){skeletonKeys.add(skeletonKey);skeletons.add(object.skeleton);}
       object.skeleton.bones.forEach(bone=>boneNames.add(bone.name||'(unnamed bone)'));
      }else findings.errors.push((object.name||'Skinned mesh')+': missing skeleton reference.');
     }
