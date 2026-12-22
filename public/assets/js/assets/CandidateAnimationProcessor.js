@@ -288,23 +288,16 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
   }
   const track=sourceTrack.clone(),values=track.values,valueSize=track.getValueSize();
   if(sourceTrack.createInterpolant)track.createInterpolant=sourceTrack.createInterpolant;
-  // Convert animation deltas between the source and target parent coordinate
-  // frames. Local-rest correction alone preserves local quaternion values but
-  // can rotate hands/fingers incorrectly when the two rigs' parent frames differ.
-  sourceBone.parent?.updateWorldMatrix(true,false);
-  targetBone.parent?.updateWorldMatrix(true,false);
-  const sourceParentWorld=sourceBone.parent
-   ?sourceBone.parent.getWorldQuaternion(new Quaternion()).normalize():new Quaternion();
-  const targetParentWorld=targetBone.parent
-   ?targetBone.parent.getWorldQuaternion(new Quaternion()).normalize():new Quaternion();
-  const parentFrameCorrection=targetParentWorld.clone().invert().multiply(sourceParentWorld).normalize();
-  const parentFrameCorrectionInverse=parentFrameCorrection.clone().invert();
+  // Preserve the source bone's local rest-relative delta. Three.js applies
+  // quaternion tracks as the bone's absolute local orientation, while the
+  // diagnostic delta is inverse(rest) * animated. Therefore the target
+  // orientation is targetRest * inverse(sourceRest) * animated. Do not
+  // conjugate this delta by parent world rotations: that changes the local
+  // motion axes and compounds incorrectly down animated hierarchies.
   const sourceRestInverse=sourceBone.quaternion.clone().normalize().invert();
   const targetRest=targetBone.quaternion.clone().normalize();
-  const transformRotation=(rotation)=>parentFrameCorrection.clone()
-   .multiply(rotation.clone().multiply(sourceRestInverse))
-   .multiply(parentFrameCorrectionInverse)
-   .multiply(targetRest);
+  const restFrameConversion=targetRest.clone().multiply(sourceRestInverse).normalize();
+  const transformRotation=(rotation)=>restFrameConversion.clone().multiply(rotation);
   if(!Number.isInteger(valueSize)||valueSize!==(property==='quaternion'?4:3))
    throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unexpected '+property+' track width on '+sourceBone.name+'.');
   const cubic=values.length===track.times.length*valueSize*3;
@@ -350,7 +343,7 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
       const index=(keyIndex*slots+slot)*3;
       vector.set(values[index],values[index+1],values[index+2]);
       if(!cubic||slot===1)vector.sub(sourceBone.position);
-      vector.applyQuaternion(parentFrameCorrection);
+      // Root translations are already expressed in the source scene's root frame;\n      // both source and target roots have no bone parent-frame conversion.\n      vector.applyQuaternion(new Quaternion());
       if(!cubic||slot===1)vector.add(targetBone.position);
       vector.toArray(values,index);
      }
