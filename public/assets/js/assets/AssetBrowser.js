@@ -1,6 +1,6 @@
 import {GLBInspector} from './GLBInspector.js?v=20261222-1';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {AnimationMixer,PropertyBinding} from 'three';
+import {AnimationMixer,Box3,PropertyBinding,Vector3} from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261222-15';
 
@@ -116,11 +116,32 @@ export class AssetBrowser {
   const reference=this.assets.find(item=>item.category==='avatar'&&/core[-_ ]?humanoid/i.test(item.name+' '+item.url));
   if(!original||!reference){this.status.textContent='Retarget diagnostic needs the original candidate ('+originalName+') and approved CORE Humanoid reference in the asset catalog.';return;}
   this.busyId=asset.id;button.disabled=true;button.textContent='Analyzing…';
-  this.status.textContent='Loading processed candidate, original candidate, and CORE Humanoid reference…';
+  this.status.textContent='Measuring local transforms, joint lengths, and avatar bounds across all animation samples…';
   try{
    const loader=new GLTFLoader();
    const [processed,source,core]=await Promise.all([loader.loadAsync(asset.url),loader.loadAsync(original.url),loader.loadAsync(reference.url)]);
    const meshes=root=>{const list=[];root.traverse(object=>{if(object.isSkinnedMesh&&object.skeleton)list.push(object);});return list;};
+   const bounds=root=>{
+    root.updateMatrixWorld(true);
+    const box=new Box3().setFromObject(root),size=new Vector3();
+    if(box.isEmpty())return null;
+    box.getSize(size);
+    return {min:box.min.toArray().map(v=>Number(v.toFixed(5))),max:box.max.toArray().map(v=>Number(v.toFixed(5))),size:size.toArray().map(v=>Number(v.toFixed(5))),height:Number(size.y.toFixed(5)),width:Number(size.x.toFixed(5)),depth:Number(size.z.toFixed(5))};
+   };
+   const worldPosition=bone=>{const point=new Vector3();bone.getWorldPosition(point);return point;};
+   const boneRestMetrics=root=>{
+    root.updateMatrixWorld(true);
+    const skinned=meshes(root)[0],skeleton=skinned?.skeleton;
+    if(!skeleton)return [];
+    return skeleton.bones.map(bone=>{
+     const world=worldPosition(bone),parent=bone.parent?.isBone?worldPosition(bone.parent):null;
+     return {bone:bone.name,parent:bone.parent?.isBone?bone.parent.name:null,
+      localPosition:bone.position.toArray().map(v=>Number(v.toFixed(5))),
+      localScale:bone.scale.toArray().map(v=>Number(v.toFixed(5))),
+      worldPosition:world.toArray().map(v=>Number(v.toFixed(5))),
+      parentDistance:parent?Number(world.distanceTo(parent).toFixed(5)):null};
+    });
+   };
    const processedMeshes=meshes(processed.scene),sourceMeshes=meshes(source.scene),coreMeshes=meshes(core.scene);
    if(!processedMeshes.length||!sourceMeshes.length||!coreMeshes.length)throw new Error('One of the three GLBs has no skinned meshes.');
    const processedSkeleton=processedMeshes[0].skeleton,sourceSkeleton=sourceMeshes[0].skeleton,coreSkeleton=coreMeshes[0].skeleton;
@@ -130,33 +151,63 @@ export class AssetBrowser {
     index,name:bone.name,parent:bone.parent?.isBone?bone.parent.name:null,
     restQuaternion:bone.quaternion.toArray().map(v=>Number(v.toFixed(7))),
     originalRestQuaternion:sourceMap.get(bone.name)?.quaternion.toArray().map(v=>Number(v.toFixed(7)))||null,
-    coreRestQuaternion:coreMap.get(bone.name)?.quaternion.toArray().map(v=>Number(v.toFixed(7)))||null
+    coreRestQuaternion:coreMap.get(bone.name)?.quaternion.toArray().map(v=>Number(v.toFixed(7)))||null,
+    restLocalPosition:bone.position.toArray().map(v=>Number(v.toFixed(6))),
+    originalRestLocalPosition:sourceMap.get(bone.name)?.position.toArray().map(v=>Number(v.toFixed(6)))||null,
+    coreRestLocalPosition:coreMap.get(bone.name)?.position.toArray().map(v=>Number(v.toFixed(6)))||null,
+    restLocalScale:bone.scale.toArray().map(v=>Number(v.toFixed(6))),
+    originalRestLocalScale:sourceMap.get(bone.name)?.scale.toArray().map(v=>Number(v.toFixed(6)))||null,
+    coreRestLocalScale:coreMap.get(bone.name)?.scale.toArray().map(v=>Number(v.toFixed(6)))||null
    }));
+   const captureTransforms=cloneSkeleton=>{
+    const result=[];
+    for(const bone of cloneSkeleton.bones){
+     const base=rest.get(bone.name),current=bone.quaternion.clone().normalize();
+     const dot=Math.min(1,Math.abs(base.quaternion.clone().normalize().dot(current)));
+     const world=worldPosition(bone),parent=bone.parent?.isBone?worldPosition(bone.parent):null;
+     const localDelta=bone.position.clone().sub(base.position);
+     result.push({bone:bone.name,
+      position:bone.position.toArray().map(v=>Number(v.toFixed(5))),
+      positionDelta:localDelta.toArray().map(v=>Number(v.toFixed(5))),
+      scale:bone.scale.toArray().map(v=>Number(v.toFixed(5))),
+      scaleRatio:bone.scale.clone().divide(base.scale).toArray().map(v=>Number(v.toFixed(5))),
+      worldPosition:world.toArray().map(v=>Number(v.toFixed(5))),
+      parentDistance:parent?Number(world.distanceTo(parent).toFixed(5)):null,
+      quaternion:current.toArray().map(v=>Number(v.toFixed(6))),
+      rotationDeltaDegrees:Number((2*Math.acos(dot)*180/Math.PI).toFixed(2))
+     });
+    }
+    return result;
+   };
    const analysis=[],sampleFractions=[0,0.25,0.5,0.75,1];
    for(const clip of processed.animations){
     const clone=SkeletonUtils.clone(processed.scene),cloneMeshes=meshes(clone),cloneSkeleton=cloneMeshes[0]?.skeleton;
     if(!cloneSkeleton)continue;
-    const rest=new Map(cloneSkeleton.bones.map(bone=>[bone.name,bone.quaternion.clone()]));
+    const rest=new Map(cloneSkeleton.bones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()}]));
     const mixer=new AnimationMixer(clone),action=mixer.clipAction(clip);action.play();
     const samples=[];
     for(const fraction of sampleFractions){
      mixer.setTime(Math.max(0,clip.duration*fraction));clone.updateMatrixWorld(true);
-     const rotations=cloneSkeleton.bones.map(bone=>{
-      const base=rest.get(bone.name)||bone.quaternion,current=bone.quaternion.clone().normalize();
-      const dot=Math.min(1,Math.abs(base.clone().normalize().dot(current)));
-      return {bone:bone.name,q:current.toArray().map(v=>Number(v.toFixed(6))),deltaDegrees:Number((2*Math.acos(dot)*180/Math.PI).toFixed(2))};
-     });
+     const transforms=captureTransforms(cloneSkeleton);
+     const rotations=transforms.map(item=>({bone:item.bone,q:item.quaternion,deltaDegrees:item.rotationDeltaDegrees}));
+     const distances=transforms.filter(item=>item.parentDistance!==null).map(item=>item.parentDistance);
      samples.push({fraction,animatedBoneCount:rotations.filter(item=>item.deltaDegrees>0.5).length,
-      maxDeltaDegrees:Math.max(0,...rotations.map(item=>item.deltaDegrees)),rotations});
+      maxDeltaDegrees:Math.max(0,...rotations.map(item=>item.deltaDegrees)),
+      maxLocalPositionDelta:Math.max(0,...transforms.map(item=>Math.hypot(...item.positionDelta))),
+      minJointDistance:distances.length?Number(Math.min(...distances).toFixed(5)):null,
+      maxJointDistance:distances.length?Number(Math.max(...distances).toFixed(5)):null,
+      avatarBounds:bounds(clone),rotations,transforms});
     }
     analysis.push({name:clip.name,duration:Number(clip.duration.toFixed(5)),trackCount:clip.tracks.length,
      trackNames:clip.tracks.map(track=>track.name),samples});
     mixer.stopAllAction();mixer.uncacheRoot(clone);
    }
    const diagnostic={
-    schema:'core-humanoid-bind-diagnostic-v1',createdAt:new Date().toISOString(),
-    coordinateConvention:'Three.js local bone quaternions XYZW; animation samples are normalized clip-time fractions.',
+    schema:'core-humanoid-bind-diagnostic-v2',createdAt:new Date().toISOString(),
+    coordinateConvention:'Three.js local positions/scales; world positions and joint distances in scene coordinates; quaternion XYZW; sample fractions normalized to clip duration.',
     bones,
+    restMetrics:{processed:boneRestMetrics(processed.scene),original:boneRestMetrics(source.scene),coreHumanoid:boneRestMetrics(core.scene)},
+    restBounds:{processed:bounds(processed.scene),original:bounds(source.scene),coreHumanoid:bounds(core.scene)},
     processedCandidate:{name:asset.name,url:asset.url,clipCount:processed.animations.length,meshCount:processedMeshes.length,boneCount:processedSkeleton.bones.length},
     originalCandidate:{name:original.name,meshCount:sourceMeshes.length,boneCount:sourceSkeleton.bones.length},
     coreHumanoid:{name:reference.name,meshCount:coreMeshes.length,boneCount:coreSkeleton.bones.length},
@@ -164,11 +215,11 @@ export class AssetBrowser {
    };
    const response=await fetch('/core-game-3/avatar-bind-diagnostic.php',{
     method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},
-    body:JSON.stringify({candidate:asset.name,error:'Post-export retargeting analysis',diagnostic})
+    body:JSON.stringify({candidate:asset.name,error:'Post-export retargeting transform and proportion analysis',diagnostic})
    });
    const payload=await response.json();
    if(!response.ok||payload?.success!==true)throw new Error(payload?.error||'Diagnostic log service returned HTTP '+response.status+'.');
-   this.status.textContent='Retarget analysis saved: '+payload.filename+' · '+analysis.length+' clips · '+bones.length+' bones · '+this.formatSize(payload.bytes)+'.';
+   this.status.textContent='Retarget analysis saved: '+payload.filename+' · '+analysis.length+' clips · '+bones.length+' bones · positions, scales, joint lengths and bounds captured · '+this.formatSize(payload.bytes)+'.';
    button.textContent='Analysis Saved';
   }catch(error){
    this.status.textContent='Retarget analysis failed: '+error.message;
