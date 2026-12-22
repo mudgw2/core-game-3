@@ -52,6 +52,46 @@ function consolidateDuplicateSkeletons(meshes,label){
  return canonical;
 }
 
+function validateCoreHumanoidRestPose(candidateRoot,referenceRoot){
+ const candidateMeshes=skinnedMeshes(candidateRoot),referenceMeshes=skinnedMeshes(referenceRoot);
+ if(!candidateMeshes.length||!referenceMeshes.length)throw new Error('CORE Humanoid compatibility check requires skinned meshes in both the candidate and the approved reference avatar.');
+ const candidateSkeleton=consolidateDuplicateSkeletons(candidateMeshes,'Candidate');
+ const referenceSkeleton=consolidateDuplicateSkeletons(referenceMeshes,'CORE Humanoid reference');
+ const referenceByName=new Map();
+ for(const bone of referenceSkeleton.bones){
+  const key=normalizeBoneName(bone.name);
+  if(!key||referenceByName.has(key))throw new Error('CORE Humanoid reference contains duplicate or unnamed bones; compatibility cannot be established safely.');
+  referenceByName.set(key,bone);
+ }
+ let matched=0,parentMatches=0,orientationMatches=0;
+ const missing=[],parentMismatches=[],orientationMismatches=[];
+ for(const bone of candidateSkeleton.bones){
+  const referenceBone=referenceByName.get(normalizeBoneName(bone.name));
+  if(!referenceBone){missing.push(bone.name||'(unnamed)');continue;}
+  matched++;
+  const candidateParent=bone.parent?.isBone?normalizeBoneName(bone.parent.name):'';
+  const referenceParent=referenceBone.parent?.isBone?normalizeBoneName(referenceBone.parent.name):'';
+  if(candidateParent===referenceParent)parentMatches++;
+  else parentMismatches.push((bone.name||'(unnamed)')+': candidate parent '+(bone.parent?.name||'(root)')+', CORE parent '+(referenceBone.parent?.name||'(root)'));
+  const dot=Math.abs(bone.quaternion.clone().normalize().dot(referenceBone.quaternion.clone().normalize()));
+  if(dot>=0.985)orientationMatches++;
+  else orientationMismatches.push((bone.name||'(unnamed)')+': rest orientation differs by '+(2*Math.acos(Math.min(1,dot))*180/Math.PI).toFixed(1)+'°');
+ }
+ const coverage=matched/Math.max(1,candidateSkeleton.bones.length);
+ const hierarchyCoverage=parentMatches/Math.max(1,matched);
+ const orientationCoverage=orientationMatches/Math.max(1,matched);
+ const failures=[];
+ if(coverage<0.95)failures.push('bone coverage '+Math.round(coverage*100)+'% (requires 95%)');
+ if(hierarchyCoverage<0.95)failures.push('parent hierarchy agreement '+Math.round(hierarchyCoverage*100)+'% (requires 95%)');
+ if(orientationCoverage<0.95)failures.push('rest orientation agreement '+Math.round(orientationCoverage*100)+'% (requires 95%; tolerance 20°)');
+ if(failures.length){
+  const detail=[...missing.slice(0,5),...parentMismatches.slice(0,5),...orientationMismatches.slice(0,5)].join('; ');
+  throw new Error('Candidate is not yet CORE Humanoid-compatible: '+failures.join(', ')+'. '+matched+'/'+candidateSkeleton.bones.length+' candidate bones matched. '+(detail?'Examples: '+detail+'.':'No individual mismatch details available.')+' The original candidate was not modified.');
+ }
+ return {matched,candidateBones:candidateSkeleton.bones.length,referenceBones:referenceSkeleton.bones.length,
+  coverage,hierarchyCoverage,orientationCoverage};
+}
+
 function assertFiniteRig(root,label){
  root.updateMatrixWorld(true);
  const bones=[];
@@ -129,9 +169,10 @@ async function loadGlb(url,label){
 }
 
 export class CandidateAnimationProcessor{
- async process({candidate,source,clipIndexes,onProgress=()=>{}}){
+ async process({candidate,source,coreHumanoidReference,clipIndexes,onProgress=()=>{}}){
   if(!candidate?.url||candidate.category!=='candidate')throw new Error('The target must be an unapproved candidate GLB.');
   if(!source?.url)throw new Error('An animation source is required.');
+  if(!coreHumanoidReference?.url||coreHumanoidReference.category!=='avatar')throw new Error('The approved CORE Humanoid reference avatar is required for compatibility validation.');
   if(!Array.isArray(clipIndexes)||!clipIndexes.length)throw new Error('Select at least one animation.');
   onProgress('Loading candidate and animation source GLBs…');
   const [candidateData,sourceData]=await Promise.all([
@@ -141,7 +182,7 @@ export class CandidateAnimationProcessor{
   const targetRoot=SkeletonUtils.clone(candidateData.gltf.scene);
   targetRoot.name=targetRoot.name||'ProcessedCandidate';
   targetRoot.updateMatrixWorld(true);
-  sourceData.gltf.scene.updateMatrixWorld(true);
+  sourceData.gltf.scene.updateMatrixWorld(true);\n  referenceData.gltf.scene.updateMatrixWorld(true);\n  onProgress('Checking candidate skeleton and neutral rest pose against CORE Humanoid…');\n  const coreCompatibility=validateCoreHumanoidRestPose(targetRoot,referenceData.gltf.scene);
   const targetMeshes=skinnedMeshes(targetRoot),sourceMeshes=skinnedMeshes(sourceData.gltf.scene);
   if(!targetMeshes.length)throw new Error('Candidate GLB has no usable skinned mesh.');
   if(!sourceMeshes.length)throw new Error('Animation source GLB has no usable skinned mesh.');
@@ -244,6 +285,6 @@ export class CandidateAnimationProcessor{
   let payload;
   try{payload=await response.json();}catch(error){throw new Error('Save endpoint returned an unreadable response ('+response.status+').');}
   if(!response.ok||!payload?.success){const details=payload?.error||'Could not save processed candidate.';const correlation=payload?.correlation_id?' (Reference: '+payload.correlation_id+')':'';throw new Error(details+correlation+' HTTP '+response.status+'. The original candidate was not modified.');}
-  return {filename:payload.filename,url:payload.url,clipCount:retargeted.length,boneCount:targetBones.length,matchedBones:matched.length,bytes:exported.byteLength,alreadyExists:payload.already_exists===true};
+  return {filename:payload.filename,url:payload.url,clipCount:retargeted.length,boneCount:targetBones.length,matchedBones:matched.length,coreCompatibility,bytes:exported.byteLength,alreadyExists:payload.already_exists===true};
  }
 }
