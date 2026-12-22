@@ -364,11 +364,11 @@ export class AssetBrowser {
    isPreparing=true;prepareState();close.disabled=true;
    try{
     const result=await this.animationProcessor.process({candidate:asset,source:selectedSource,clipIndexes,onProgress:message=>{note.textContent=message;}});
-    note.textContent='Processed candidate saved: '+result.filename+' · '+result.clipCount+' animations · '+result.matchedBones+'/'+result.boneCount+' bones mapped · '+this.formatSize(result.bytes)+'. Original candidate was not changed.';
+    note.classList.add('candidate-animation-note-success');note.textContent='Processed candidate saved: '+result.filename+' · '+result.clipCount+' animations · '+result.matchedBones+'/'+result.boneCount+' bones mapped · '+this.formatSize(result.bytes)+'. Original candidate was not changed.';
     source.textContent='Processed output: '+result.url;
     await this.load();
    }catch(error){
-    note.textContent='Processing failed: '+error.message+' The original candidate was not modified.';
+    note.classList.remove('candidate-animation-note-success');note.textContent='Processing failed: '+error.message+' The original candidate was not modified.';
    }finally{
     isPreparing=false;close.disabled=false;prepareState();
    }
