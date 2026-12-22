@@ -162,24 +162,48 @@ export class AssetBrowser {
    const processedSkeleton=processedMeshes[0].skeleton,sourceSkeleton=sourceMeshes[0].skeleton,coreSkeleton=coreMeshes[0].skeleton;
    const sourceMap=new Map(sourceSkeleton.bones.map(bone=>[bone.name,bone]));
    const coreMap=new Map(coreSkeleton.bones.map(bone=>[bone.name,bone]));
-   const bones=processedSkeleton.bones.map((bone,index)=>({
-    index,name:bone.name,parent:bone.parent?.isBone?bone.parent.name:null,
-    restQuaternion:bone.quaternion.toArray().map(v=>Number(v.toFixed(7))),
-    originalRestQuaternion:sourceMap.get(bone.name)?.quaternion.toArray().map(v=>Number(v.toFixed(7)))||null,
-    coreRestQuaternion:coreMap.get(bone.name)?.quaternion.toArray().map(v=>Number(v.toFixed(7)))||null,
-    restLocalPosition:bone.position.toArray().map(v=>Number(v.toFixed(6))),
-    originalRestLocalPosition:sourceMap.get(bone.name)?.position.toArray().map(v=>Number(v.toFixed(6)))||null,
-    coreRestLocalPosition:coreMap.get(bone.name)?.position.toArray().map(v=>Number(v.toFixed(6)))||null,
-    restLocalScale:bone.scale.toArray().map(v=>Number(v.toFixed(6))),
-    originalRestLocalScale:sourceMap.get(bone.name)?.scale.toArray().map(v=>Number(v.toFixed(6)))||null,
-    coreRestLocalScale:coreMap.get(bone.name)?.scale.toArray().map(v=>Number(v.toFixed(6)))||null
-   }));
+   const worldQuaternion=bone=>bone.getWorldQuaternion(new Quaternion()).normalize();
+   const worldTransformMap=root=>{
+    root.updateMatrixWorld(true);
+    const map=new Map();
+    for(const bone of bonesIn(root)){
+     const parent=bone.parent?.isBone?bone.parent:null;
+     map.set(bone.name,{worldQuaternion:worldQuaternion(bone),parentWorldQuaternion:parent?worldQuaternion(parent):null});
+    }
+    return map;
+   };
+   processed.scene.updateMatrixWorld(true);source.scene.updateMatrixWorld(true);core.scene.updateMatrixWorld(true);
+   const processedWorldRest=worldTransformMap(processed.scene),sourceWorldRest=worldTransformMap(source.scene),coreWorldRest=worldTransformMap(core.scene);
+   const quaternionArray=q=>q?q.toArray().map(v=>Number(v.toFixed(7))):null;
+   const bones=processedSkeleton.bones.map((bone,index)=>{
+    const original=sourceMap.get(bone.name),coreBone=coreMap.get(bone.name);
+    return {index,name:bone.name,parent:bone.parent?.isBone?bone.parent.name:null,
+     restQuaternion:quaternionArray(bone.quaternion),
+     originalRestQuaternion:quaternionArray(original?.quaternion),
+     coreRestQuaternion:quaternionArray(coreBone?.quaternion),
+     restWorldQuaternion:quaternionArray(processedWorldRest.get(bone.name)?.worldQuaternion),
+     originalRestWorldQuaternion:quaternionArray(sourceWorldRest.get(bone.name)?.worldQuaternion),
+     coreRestWorldQuaternion:quaternionArray(coreWorldRest.get(bone.name)?.worldQuaternion),
+     parentRestWorldQuaternion:quaternionArray(processedWorldRest.get(bone.name)?.parentWorldQuaternion),
+     originalParentRestWorldQuaternion:quaternionArray(sourceWorldRest.get(bone.name)?.parentWorldQuaternion),
+     coreParentRestWorldQuaternion:quaternionArray(coreWorldRest.get(bone.name)?.parentWorldQuaternion),
+     restLocalPosition:bone.position.toArray().map(v=>Number(v.toFixed(6))),
+     originalRestLocalPosition:original?.position.toArray().map(v=>Number(v.toFixed(6)))||null,
+     coreRestLocalPosition:coreBone?.position.toArray().map(v=>Number(v.toFixed(6)))||null,
+     restLocalScale:bone.scale.toArray().map(v=>Number(v.toFixed(6))),
+     originalRestLocalScale:original?.scale.toArray().map(v=>Number(v.toFixed(6)))||null,
+     coreRestLocalScale:coreBone?.scale.toArray().map(v=>Number(v.toFixed(6)))||null
+    };
+   });
    const captureTransforms=(boneList,rest)=>{
     const result=[];
     for(const bone of boneList){
      const base=rest.get(bone.name),current=bone.quaternion.clone().normalize();
      const dot=Math.min(1,Math.abs(base.quaternion.clone().normalize().dot(current)));
      const deltaQuaternion=base.quaternion.clone().normalize().invert().multiply(current).normalize();
+     const currentWorldQuaternion=worldQuaternion(bone);
+     const worldDeltaQuaternion=base.worldQuaternion.clone().invert().multiply(currentWorldQuaternion).normalize();
+     const worldDot=Math.min(1,Math.abs(base.worldQuaternion.dot(currentWorldQuaternion)));
      const world=worldPosition(bone),parent=bone.parent?.isBone?worldPosition(bone.parent):null;
      const localDelta=bone.position.clone().sub(base.position);
      result.push({bone:bone.name,
@@ -191,7 +215,10 @@ export class AssetBrowser {
       parentDistance:parent?Number(world.distanceTo(parent).toFixed(5)):null,
       quaternion:current.toArray().map(v=>Number(v.toFixed(6))),
       deltaQuaternion:deltaQuaternion.toArray().map(v=>Number(v.toFixed(7))),
-      rotationDeltaDegrees:Number((2*Math.acos(dot)*180/Math.PI).toFixed(2))
+      worldQuaternion:currentWorldQuaternion.toArray().map(v=>Number(v.toFixed(7))),
+      worldDeltaQuaternion:worldDeltaQuaternion.toArray().map(v=>Number(v.toFixed(7))),
+      rotationDeltaDegrees:Number((2*Math.acos(dot)*180/Math.PI).toFixed(2)),
+      worldRotationDeltaDegrees:Number((2*Math.acos(worldDot)*180/Math.PI).toFixed(2))
      });
     }
     return result;
@@ -205,7 +232,7 @@ export class AssetBrowser {
    for(const clip of processed.animations){
     const clone=SkeletonUtils.clone(processed.scene),cloneBones=bonesIn(clone);
     if(!cloneBones.length)continue;
-    const rest=new Map(cloneBones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()}]));
+    clone.updateMatrixWorld(true);const rest=new Map(cloneBones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone(),worldQuaternion:worldQuaternion(bone)}]));
     const mixer=new AnimationMixer(clone),action=mixer.clipAction(clip);action.play();
     const outputClipIndex=processed.animations.indexOf(clip);
     const clipSource=provenance?.clips?.find(item=>Number(item.outputClipIndex)===outputClipIndex)||null;
@@ -217,7 +244,7 @@ export class AssetBrowser {
      sourceClone=SkeletonUtils.clone(animationSourceGltf.scene);
      sourceBones=bonesIn(sourceClone);
      if(sourceBones.length>=8){
-      sourceRest=new Map(sourceBones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()}]));
+      sourceClone.updateMatrixWorld(true);sourceRest=new Map(sourceBones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone(),worldQuaternion:worldQuaternion(bone)}]));
       sourceMixer=new AnimationMixer(sourceClone);sourceMixer.clipAction(sourceClip).play();
      }else sourceClone=null;
     }
@@ -237,13 +264,19 @@ export class AssetBrowser {
        const sourceBone=sourceByName.get(normalizeBone(target.bone));
        if(!sourceBone)continue;
        comparisons.push({bone:target.bone,sourceDelta:sourceBone.deltaQuaternion,processedDelta:target.deltaQuaternion,
-        errorDegrees:quaternionError(sourceBone.deltaQuaternion,target.deltaQuaternion)});
+        localErrorDegrees:quaternionError(sourceBone.deltaQuaternion,target.deltaQuaternion),
+        sourceWorldDelta:sourceBone.worldDeltaQuaternion,processedWorldDelta:target.worldDeltaQuaternion,
+        worldErrorDegrees:quaternionError(sourceBone.worldDeltaQuaternion,target.worldDeltaQuaternion)});
       }
-      const errors=comparisons.map(item=>item.errorDegrees).sort((x,y)=>x-y);
+      const localErrors=comparisons.map(item=>item.localErrorDegrees).sort((x,y)=>x-y);
+      const worldErrors=comparisons.map(item=>item.worldErrorDegrees).sort((x,y)=>x-y);
       sourceComparison={sourceAsset:animationSourceAsset?.name||provenance?.source?.name||'',sourceClip:sourceClip.name,sourceClipIndex,sourceTrackCount:sourceClip.tracks.length,comparedBoneCount:comparisons.length,
-       maxErrorDegrees:errors.length?errors[errors.length-1]:null,
-       meanErrorDegrees:errors.length?Number((errors.reduce((sum,value)=>sum+value,0)/errors.length).toFixed(3)):null,
-       worstBones:comparisons.slice().sort((x,y)=>y.errorDegrees-x.errorDegrees).slice(0,12)};
+       maxErrorDegrees:localErrors.length?localErrors[localErrors.length-1]:null,
+       meanErrorDegrees:localErrors.length?Number((localErrors.reduce((sum,value)=>sum+value,0)/localErrors.length).toFixed(3)):null,
+       maxWorldErrorDegrees:worldErrors.length?worldErrors[worldErrors.length-1]:null,
+       meanWorldErrorDegrees:worldErrors.length?Number((worldErrors.reduce((sum,value)=>sum+value,0)/worldErrors.length).toFixed(3)):null,
+       worstWorldBones:comparisons.slice().sort((x,y)=>y.worldErrorDegrees-x.worldErrorDegrees).slice(0,12),
+       worstBones:comparisons.slice().sort((x,y)=>y.localErrorDegrees-x.localErrorDegrees).slice(0,12)};
      }
      const distances=transforms.filter(item=>item.parentDistance!==null).map(item=>item.parentDistance);
      samples.push({fraction,animatedBoneCount:rotations.filter(item=>item.deltaDegrees>0.5).length,
@@ -260,7 +293,7 @@ export class AssetBrowser {
     if(sourceMixer&&sourceClone){sourceMixer.stopAllAction();sourceMixer.uncacheRoot(sourceClone);}
    }
    const diagnostic={
-    schema:'core-humanoid-bind-diagnostic-v5',createdAt:new Date().toISOString(),
+    schema:'core-humanoid-bind-diagnostic-v6',createdAt:new Date().toISOString(),
     animationSource:provenance?.source||null,
     animationSourceBoneCount:animationSourceGltf?bonesIn(animationSourceGltf.scene).length:0,
     sourceComparisonStatus:animationSourceGltf&&bonesIn(animationSourceGltf.scene).length>=8?'exact-source-glb-bone-hierarchy-available':'source-bone-hierarchy-missing-or-unavailable',
