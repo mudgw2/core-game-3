@@ -22,9 +22,16 @@ final class Bootstrap
         $correlationId = bin2hex(random_bytes(16));
         $logger = new Logger($config['log_directory']);
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+        $scriptName = str_replace('\\\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/');
         $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-        $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
-        if ($base !== '' && $base !== '/' && str_starts_with($path, $base)) $path = substr($path, strlen($base));
+        if (str_ends_with($scriptName, '/dev/avatars/index.php')) {
+            $path = '/dev/avatars';
+        } elseif (str_ends_with($scriptName, '/dev/environment/index.php')) {
+            $path = '/dev/environment';
+        } else {
+            $base = rtrim(str_replace('\\\\', '/', dirname($scriptName)), '/');
+            if ($base !== '' && $base !== '/' && str_starts_with($path, $base)) $path = substr($path, strlen($base));
+        }
         $path = '/' . trim($path, '/');
         if ($path !== '/') $path = rtrim($path, '/');
 
@@ -46,7 +53,13 @@ final class Bootstrap
         ]);
         try {
             if ($method === 'GET' && $path === '/') {
+                header('Content-Type: text/html; charset=utf-8');
+                require $root . '/app/Views/home.php';
+            } elseif ($method === 'GET' && $path === '/dev/avatars') {
                 (new GameController($config))->show();
+            } elseif ($method === 'GET' && $path === '/dev/environment') {
+                header('Content-Type: text/html; charset=utf-8');
+                require $root . '/app/Views/environment-dev.php';
             } elseif ($method === 'GET' && $path === '/roadmap') {
                 (new RoadmapController($root))->show();
             } elseif ($method === 'GET' && $path === '/assets.php') {
