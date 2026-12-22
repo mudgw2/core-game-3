@@ -411,20 +411,8 @@ export class CandidateAnimationProcessor{
    });
    let retargetMethod='skeleton-utils';
    if(!clip.tracks.length){
-    const targetBySourceName=new Map();
-    for(const targetBone of targetBones){
-     const sourceBone=sourceByName.get(normalizeBoneName(targetBone.name));
-     if(sourceBone)targetBySourceName.set(sourceBone.name,targetBone);
-    }
-    const fallback=remapAnimationTracks(original,sourceByName,targetBySourceName);
-    if(fallback.tracks.length){
-     clip=original.clone();
-     clip.tracks=fallback.tracks;
-     retargetMethod='direct-bone-track-remap';
-    }else{
-     const sample=original.tracks.slice(0,8).map(track=>track.name).join(', ');
-     throw new Error('Animation "'+(original.name||index)+'" produced no retargeted tracks. Source clip has '+original.tracks.length+' tracks; '+fallback.unresolved.length+' could not be mapped to candidate bones. Sample source tracks: '+(sample||'(none)')+'. The clip may target a separate armature or use non-bone node names.');
-    }
+    const sample=original.tracks.slice(0,8).map(track=>track.name).join(', ');
+    throw new Error('Animation "'+(original.name||index)+'" could not be safely retargeted. The retargeter produced no candidate-bone tracks from '+original.tracks.length+' source tracks. Directly renaming source tracks is intentionally disabled because source rest-pose rotations may differ and can twist the candidate limbs. Sample source tracks: '+(sample||'(none)')+'. No processed GLB was saved.');
    }
    const exporterBindings=normalizeExporterTrackBindings(clip,targetBones);
    if(exporterBindings===0&&clip.tracks.some(track=>track.name.startsWith('.bones['))){
