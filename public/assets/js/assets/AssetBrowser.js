@@ -87,6 +87,12 @@ export class AssetBrowser {
     remove.textContent='Delete';remove.setAttribute('aria-label','Delete candidate '+asset.name);
     remove.disabled=this.busyId===asset.id;remove.addEventListener('click',event=>{event.stopPropagation();this.deleteCandidate(asset,remove);});
     row.append(remove);
+    if(/-processed-[a-f0-9]{8,}/i.test(asset.name)){
+     const diagnose=document.createElement('button');diagnose.type='button';diagnose.className='candidate-animation-action';
+     diagnose.textContent='Analyze Retargeting';diagnose.setAttribute('aria-label','Analyze retargeted animation data for '+asset.name);
+     diagnose.addEventListener('click',event=>{event.stopPropagation();this.diagnoseProcessedCandidate(asset,diagnose);});
+     row.append(diagnose);
+    }
     const report=this.candidateReports.get(asset.id);
     if(report&&!this.hasValidAnimations(report)){
      const action=document.createElement('button');action.type='button';
@@ -98,6 +104,75 @@ export class AssetBrowser {
    }
    this.list.append(row);
   }
+ }
+ async diagnoseProcessedCandidate(asset,button){
+  if(this.busyId===asset.id)return;
+  const filename=decodeURIComponent(new URL(asset.url,window.location.origin).pathname.split('/').pop());
+  const match=filename.match(/^(.+?)-processed-[a-f0-9]{8,}(?:-[a-f0-9]+)?\.glb$/i);
+  if(!match){this.status.textContent='Cannot determine the original candidate filename for '+asset.name+'.';return;}
+  const originalName=match[1]+'.glb';
+  const original=this.assets.find(item=>item.category==='candidate'&&decodeURIComponent(new URL(item.url,window.location.origin).pathname.split('/').pop())===originalName);
+  const reference=this.assets.find(item=>item.category==='avatar'&&/core[-_ ]?humanoid/i.test(item.name+' '+item.url));
+  if(!original||!reference){this.status.textContent='Retarget diagnostic needs the original candidate ('+originalName+') and approved CORE Humanoid reference in the asset catalog.';return;}
+  this.busyId=asset.id;button.disabled=true;button.textContent='Analyzing…';
+  this.status.textContent='Loading processed candidate, original candidate, and CORE Humanoid reference…';
+  try{
+   const loader=new GLTFLoader();
+   const [processed,source,core]=await Promise.all([loader.loadAsync(asset.url),loader.loadAsync(original.url),loader.loadAsync(reference.url)]);
+   const meshes=root=>{const list=[];root.traverse(object=>{if(object.isSkinnedMesh&&object.skeleton)list.push(object);});return list;};
+   const processedMeshes=meshes(processed.scene),sourceMeshes=meshes(source.scene),coreMeshes=meshes(core.scene);
+   if(!processedMeshes.length||!sourceMeshes.length||!coreMeshes.length)throw new Error('One of the three GLBs has no skinned meshes.');
+   const processedSkeleton=processedMeshes[0].skeleton,sourceSkeleton=sourceMeshes[0].skeleton,coreSkeleton=coreMeshes[0].skeleton;
+   const sourceMap=new Map(sourceSkeleton.bones.map(bone=>[bone.name,bone]));
+   const coreMap=new Map(coreSkeleton.bones.map(bone=>[bone.name,bone]));
+   const bones=processedSkeleton.bones.map((bone,index)=>({
+    index,name:bone.name,parent:bone.parent?.isBone?bone.parent.name:null,
+    restQuaternion:bone.quaternion.toArray().map(v=>Number(v.toFixed(7))),
+    originalRestQuaternion:sourceMap.get(bone.name)?.quaternion.toArray().map(v=>Number(v.toFixed(7)))||null,
+    coreRestQuaternion:coreMap.get(bone.name)?.quaternion.toArray().map(v=>Number(v.toFixed(7)))||null
+   }));
+   const analysis=[],sampleFractions=[0,0.25,0.5,0.75,1];
+   for(const clip of processed.animations){
+    const clone=SkeletonUtils.clone(processed.scene),cloneMeshes=meshes(clone),cloneSkeleton=cloneMeshes[0]?.skeleton;
+    if(!cloneSkeleton)continue;
+    const rest=new Map(cloneSkeleton.bones.map(bone=>[bone.name,bone.quaternion.clone()]));
+    const mixer=new AnimationMixer(clone),action=mixer.clipAction(clip);action.play();
+    const samples=[];
+    for(const fraction of sampleFractions){
+     mixer.setTime(Math.max(0,clip.duration*fraction));clone.updateMatrixWorld(true);
+     const rotations=cloneSkeleton.bones.map(bone=>{
+      const base=rest.get(bone.name)||bone.quaternion,current=bone.quaternion.clone().normalize();
+      const dot=Math.min(1,Math.abs(base.clone().normalize().dot(current)));
+      return {bone:bone.name,q:current.toArray().map(v=>Number(v.toFixed(6))),deltaDegrees:Number((2*Math.acos(dot)*180/Math.PI).toFixed(2))};
+     });
+     samples.push({fraction,animatedBoneCount:rotations.filter(item=>item.deltaDegrees>0.5).length,
+      maxDeltaDegrees:Math.max(0,...rotations.map(item=>item.deltaDegrees)),rotations});
+    }
+    analysis.push({name:clip.name,duration:Number(clip.duration.toFixed(5)),trackCount:clip.tracks.length,
+     trackNames:clip.tracks.map(track=>track.name),samples});
+    mixer.stopAllAction();mixer.uncacheRoot(clone);
+   }
+   const diagnostic={
+    schema:'core-humanoid-bind-diagnostic-v1',createdAt:new Date().toISOString(),
+    coordinateConvention:'Three.js local bone quaternions XYZW; animation samples are normalized clip-time fractions.',
+    bones,
+    processedCandidate:{name:asset.name,url:asset.url,clipCount:processed.animations.length,meshCount:processedMeshes.length,boneCount:processedSkeleton.bones.length},
+    originalCandidate:{name:original.name,meshCount:sourceMeshes.length,boneCount:sourceSkeleton.bones.length},
+    coreHumanoid:{name:reference.name,meshCount:coreMeshes.length,boneCount:coreSkeleton.bones.length},
+    animationAnalysis:analysis
+   };
+   const response=await fetch('/core-game-3/avatar-bind-diagnostic.php',{
+    method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},
+    body:JSON.stringify({candidate:asset.name,error:'Post-export retargeting analysis',diagnostic})
+   });
+   const payload=await response.json();
+   if(!response.ok||payload?.success!==true)throw new Error(payload?.error||'Diagnostic log service returned HTTP '+response.status+'.');
+   this.status.textContent='Retarget analysis saved: '+payload.filename+' · '+analysis.length+' clips · '+bones.length+' bones · '+this.formatSize(payload.bytes)+'.';
+   button.textContent='Analysis Saved';
+  }catch(error){
+   this.status.textContent='Retarget analysis failed: '+error.message;
+   button.disabled=false;button.textContent='Analyze Retargeting';
+  }finally{this.busyId=null;this.render();}
  }
  async deleteCandidate(asset,button){
   if(asset?.category!=='candidate'||this.busyId===asset.id)return;
