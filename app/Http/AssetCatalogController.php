@@ -47,7 +47,7 @@ final class AssetCatalogController
             }
 
             $category = (string) $source['category'];
-            if (!in_array($category, ['avatar', 'object', 'equipment', 'candidate'], true)) {
+            if (!in_array($category, ['avatar', 'object', 'equipment', 'candidate', 'discovery'], true)) {
                 continue;
             }
 
