@@ -76,6 +76,8 @@ export class CandidateAnimationProcessor{
   const targetMeshes=skinnedMeshes(targetRoot),sourceMeshes=skinnedMeshes(sourceData.gltf.scene);
   if(!targetMeshes.length)throw new Error('Candidate GLB has no usable skinned mesh.');
   if(!sourceMeshes.length)throw new Error('Animation source GLB has no usable skinned mesh.');
+  if(new Set(targetMeshes.map(mesh=>mesh.skeleton)).size!==1)throw new Error('Candidate uses multiple independent skeletons; this processor currently supports one shared avatar skeleton.');
+  if(new Set(sourceMeshes.map(mesh=>mesh.skeleton)).size!==1)throw new Error('Animation source uses multiple independent skeletons; this processor currently supports one shared source skeleton.');
   const targetMesh=targetMeshes[0],sourceMesh=sourceMeshes[0];
   const sourceBones=sourceMesh.skeleton.bones,targetBones=targetMesh.skeleton.bones;
   const sourceByName=new Map();
@@ -83,19 +85,26 @@ export class CandidateAnimationProcessor{
    const key=normalizeBoneName(bone.name);
    if(key&&!sourceByName.has(key))sourceByName.set(key,bone);
   }
-  const names={},matched=[];
+  const names={},matched=[];let parentMismatches=0;
   for(const bone of targetBones){
    const sourceBone=sourceByName.get(normalizeBoneName(bone.name));
-   if(sourceBone){names[bone.name]=sourceBone.name;matched.push(bone);}
+   if(sourceBone){
+    names[bone.name]=sourceBone.name;matched.push(bone);
+    const sourceParent=sourceBone.parent?.isBone?normalizeBoneName(sourceBone.parent.name):'';
+    const targetParent=bone.parent?.isBone?normalizeBoneName(bone.parent.name):'';
+    if(sourceParent!==targetParent)parentMismatches++;
+   }
   }
   const coverage=targetBones.length?matched.length/targetBones.length:0;
   if(matched.length<8||coverage<0.65)throw new Error('Retarget safety check failed: only '+matched.length+'/'+targetBones.length+' candidate bones map ('+Math.round(coverage*100)+'%).');
+  if(parentMismatches/Math.max(1,matched.length)>0.35)throw new Error('Retarget safety check failed: '+parentMismatches+'/'+matched.length+' mapped bones have different parent relationships.');
   if(sourceData.gltf.animations.length===0)throw new Error('Animation source contains no animation clips.');
   const selected=[...new Set(clipIndexes.map(Number))].filter(index=>Number.isInteger(index)&&index>=0&&index<sourceData.gltf.animations.length);
   if(!selected.length)throw new Error('None of the selected animation indexes exist in the source GLB.');
   const retargeted=[];
   for(let position=0;position<selected.length;position++){
    const index=selected[position],original=sourceData.gltf.animations[index];
+   if(!Number.isFinite(original.duration)||original.duration<=0)throw new Error('Selected clip "'+(original.name||index)+'" has an invalid duration.');
    onProgress('Retargeting '+(position+1)+' of '+selected.length+': '+(original.name||'Animation '+(index+1))+'…');
    const clip=SkeletonUtils.retargetClip(targetMesh,sourceMesh.skeleton,original,{
     names,preserveBoneMatrix:true,preserveBonePositions:true
