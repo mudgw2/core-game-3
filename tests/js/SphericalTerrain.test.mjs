@@ -68,7 +68,7 @@ test('fully hydrographic world gets deterministic generated starter land',()=>{
   data.terrain.generator.parameters.hydrographics_fraction=1;
   data.terrain.generator.parameters.spawn_land={model:'generated_starter_island',latitude:0,longitude:0,radius_km:900};
   const generator=new SphericalTerrainGenerator(new THREE.Scene());
-  const metrics=generator.generate({worldData:data,detail:1});
+  const metrics=generator.generate({worldData:data,detail:2});
   assert.ok(metrics.elevationByType.starter_island>0);
   assert.ok(metrics.waterVertexFraction<1);
   generator.dispose();
