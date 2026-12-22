@@ -109,7 +109,7 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
 .candidate-animation-footer .candidate-animation-prepare{margin-right:auto;background:rgba(151,183,163,.16);color:#cbded0}
 .candidate-animation-footer .candidate-animation-prepare:disabled{opacity:.45;cursor:not-allowed}
 \n.discovery-type-badge{align-self:center;margin-left:auto;color:#cbded0;font:9px ui-monospace,monospace;white-space:nowrap}.asset-item-row .discovery-type-badge{padding:0 5px}\n
-.candidate-animation-note-success{border-left-color:#4ade80!important;background:rgba(74,222,128,.1)!important;color:#c8f3d5!important;box-shadow:inset 0 0 0 1px rgba(74,222,128,.2)}
+.candidate-animation-note.candidate-animation-note-success{border-left:3px solid #4ade80!important;background:rgba(34,197,94,.18)!important;color:#dcfce7!important;box-shadow:inset 0 0 0 1px rgba(74,222,128,.35),0 0 16px rgba(34,197,94,.12)}
 
 .roadmap-nav-link{color:#c4d3cb;text-decoration:none;font:9px ui-monospace,monospace;letter-spacing:.08em}.roadmap-nav-link:hover{color:#fff;text-decoration:underline}
 @media(max-width:760px){.roadmap-nav-link{display:none}}
