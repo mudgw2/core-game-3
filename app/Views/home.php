@@ -1,0 +1,3 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>CORE 3.0</title><link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css"></head>
+<body class="core-home"><main class="home-shell"><header class="home-brand"><span>CORE</span><small>3.0</small></header><section class="home-intro"><p class="eyebrow">WORLD SYSTEM ONLINE</p><h1>A world is taking shape.</h1><p>The CORE player experience will live here. Development workbenches remain separate from the game entry point.</p></section><footer class="home-footer">CORE 3.0 · DEVELOPMENT BUILD</footer></main></body></html>
