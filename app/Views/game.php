@@ -27,6 +27,7 @@ $catalogEndpoint = htmlspecialchars($config['asset_catalog_endpoint'], ENT_QUOTE
 <button type="button" data-category="object">Objects</button>
 <button type="button" data-category="equipment">Equipment</button>
 <button type="button" data-category="candidate">Candidates</button>
+<button type="button" data-category="discovery">Discover</button>
 </nav>
 <div id="asset-library-status" role="status">Loading available GLB assets…</div>
 <div id="asset-list" aria-live="polite"></div>
@@ -41,6 +42,7 @@ $catalogEndpoint = htmlspecialchars($config['asset_catalog_endpoint'], ENT_QUOTE
 window.CORE_CONFIG = Object.freeze({
  avatarAsset: <?= json_encode($avatar, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
  assetCatalogEndpoint: <?= json_encode($catalogEndpoint, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+ animationImportEndpoint: '/core-game-3/animation-library-import.php',
  build: <?= json_encode($build) ?>, environment: 'development',
  diagnosticsEndpoint: '/core-game-3/diagnostics.php'
 });
