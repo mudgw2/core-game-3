@@ -54,7 +54,8 @@ final class CandidateAnimationSaveController
             }
         }
         $root = $candidateDirectory !== '' ? realpath($candidateDirectory) : false;
-        $sourcePath = $root !== false ? realpath($root . DIRECTORY_SEPARATOR . $sourceFilename) : false;
+        $sourceEntry = $root !== false ? $root . DIRECTORY_SEPARATOR . $sourceFilename : '';
+        $sourcePath = $root !== false && !is_link($sourceEntry) ? realpath($sourceEntry) : false;
         if ($root === false || !is_dir($root) || !is_writable($root)
             || $sourcePath === false || dirname($sourcePath) !== $root
             || !is_file($sourcePath) || is_link($sourcePath) || !is_readable($sourcePath)) {
@@ -74,7 +75,13 @@ final class CandidateAnimationSaveController
         }
         try {
             $written = stream_copy_to_stream($input, $output, self::MAX_BYTES + 1);
-            fflush($output);
+            if (!is_int($written) || !fflush($output)) {
+                throw new \\RuntimeException('Processed GLB stream write failed.');
+            }
+        } catch (\\Throwable $exception) {
+            @unlink($temporary);
+            $this->respond(500, ['success' => false, 'error' => 'Could not finish writing the processed GLB.']);
+            return;
         } finally {
             fclose($input);
             fclose($output);
@@ -104,14 +111,28 @@ final class CandidateAnimationSaveController
         $stem = trim($stem, '.-_') ?: 'candidate';
         $filename = substr($stem, 0, 100) . '-processed-' . substr($hash, 0, 12) . '.glb';
         $destination = $root . DIRECTORY_SEPARATOR . $filename;
-        if (is_file($destination)) {
-            $existingHash = hash_file('sha256', $destination);
-            if (!is_string($existingHash) || !hash_equals($hash, $existingHash)) {
-                $filename = substr($stem, 0, 90) . '-processed-' . substr($hash, 0, 12) . '-' . bin2hex(random_bytes(3)) . '.glb';
-                $destination = $root . DIRECTORY_SEPARATOR . $filename;
-            }
+        if (is_link($destination)) {
+            @unlink($temporary);
+            $this->respond(409, ['success' => false, 'error' => 'Processed candidate destination is a symbolic link; no file was written.']);
+            return;
         }
         if (is_file($destination)) {
+            $existingHash = hash_file('sha256', $destination);
+            if (is_string($existingHash) && hash_equals($hash, $existingHash)) {
+                @unlink($temporary);
+                $this->respond(200, [
+                    'success' => true, 'already_exists' => true, 'filename' => $filename,
+                    'url' => '/core-game-3/public/assets/model-candidates/' . rawurlencode($filename),
+                    'sha256' => $hash, 'size_bytes' => $written, 'clip_count' => $clipCount,
+                ]);
+                return;
+            }
+            do {
+                $filename = substr($stem, 0, 90) . '-processed-' . substr($hash, 0, 12) . '-' . bin2hex(random_bytes(4)) . '.glb';
+                $destination = $root . DIRECTORY_SEPARATOR . $filename;
+            } while (file_exists($destination) || is_link($destination));
+        }
+        if (is_file($destination) || is_link($destination)) {
             @unlink($temporary);
             $this->respond(200, [
                 'success' => true, 'already_exists' => true, 'filename' => $filename,
