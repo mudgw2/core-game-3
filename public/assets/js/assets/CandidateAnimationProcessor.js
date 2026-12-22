@@ -243,7 +243,7 @@ export class CandidateAnimationProcessor{
   });
   let payload;
   try{payload=await response.json();}catch(error){throw new Error('Save endpoint returned an unreadable response ('+response.status+').');}
-  if(!response.ok||!payload?.success)throw new Error(payload?.error||'Could not save processed candidate ('+response.status+').');
+  if(!response.ok||!payload?.success){const details=payload?.error||'Could not save processed candidate.';const correlation=payload?.correlation_id?' (Reference: '+payload.correlation_id+')':'';throw new Error(details+correlation+' HTTP '+response.status+'. The original candidate was not modified.');}
   return {filename:payload.filename,url:payload.url,clipCount:retargeted.length,boneCount:targetBones.length,matchedBones:matched.length,bytes:exported.byteLength,alreadyExists:payload.already_exists===true};
  }
 }
