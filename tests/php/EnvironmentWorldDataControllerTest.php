@@ -3,13 +3,11 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/app/Http/EnvironmentWorldDataController.php';
 
-use Core\Http\EnvironmentWorldDataController;
-
 function environmentWorldRequest(array $query): array
 {
     $_GET = $query;
     ob_start();
-    (new \\Core\\Http\\EnvironmentWorldDataController())->show();
+    (new \Core\Http\EnvironmentWorldDataController())->show();
     $body = (string)ob_get_clean();
     return [http_response_code(), json_decode($body, true, 512, JSON_THROW_ON_ERROR)];
 }
