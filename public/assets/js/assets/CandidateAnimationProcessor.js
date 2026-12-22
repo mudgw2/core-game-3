@@ -89,7 +89,9 @@ function adaptCandidateRestPose(candidateRoot,referenceRoot){
   bone.scale.copy(referenceBone.scale);
  }
  candidateRoot.updateMatrixWorld(true);
- candidateSkeleton.boneInverses=pairs.map(({bone},index)=>{
+ const referencePairByBone=new Map(pairs.map(pair=>[pair.bone,pair]));
+ candidateSkeleton.boneInverses=candidateSkeleton.bones.map((bone,index)=>{
+  if(!referencePairByBone.has(bone))return oldInverses[index];
   const newWorldInverse=new Matrix4().copy(bone.matrixWorld).invert();
   return newWorldInverse.multiply(oldWorld.get(bone)).multiply(oldInverses[index]);
  });
