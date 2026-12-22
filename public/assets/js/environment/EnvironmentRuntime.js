@@ -89,7 +89,7 @@ class EnvironmentRuntime {
   constructor() {
     this.host=document.getElementById('environment-canvas');this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(52,1,.1,900);
     this.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.outputColorSpace=THREE.SRGBColorSpace;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1;
     this.host.append(this.renderer.domElement);
     this.terrain=new WorldGenerator(this.scene);this.weather=new WeatherSystem(this.scene);
