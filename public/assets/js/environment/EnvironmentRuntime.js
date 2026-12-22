@@ -106,7 +106,34 @@ export class EnvironmentRuntime {
     window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code)){this.keys.add(e.code);if(this.surfaceMode)e.preventDefault();}});
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
   }
-  focusBeacon(){const beacon=this.terrain.referenceGroup;if(!beacon){this.target.set(0,0,0);this.yaw=.42;this.pitch=.92;this.setZoom(285);return;}const radial=beacon.position.clone().normalize();const tangent=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),radial);if(tangent.lengthSq()<1e-6)tangent.set(1,0,0);else tangent.normalize();const axis=new THREE.Vector3().crossVectors(radial,tangent).normalize();const cameraRadial=radial.clone().applyAxisAngle(axis,.18).normalize();const terrainSurface=this.terrain.mesh?.getObjectByName('CORE_Spherical_Terrain');terrainSurface?.updateMatrixWorld(true);this.raycaster.set(new THREE.Vector3(),cameraRadial);this.raycaster.far=160;const groundHit=terrainSurface?this.raycaster.intersectObject(terrainSurface,false)[0]:null;const cameraGroundRadius=groundHit?groundHit.point.length():100;const cameraPosition=cameraRadial.multiplyScalar(cameraGroundRadius+4.5);this.target.copy(beacon.position).addScaledVector(radial,2.5);const offset=cameraPosition.sub(this.target);const distance=offset.length();const direction=offset.normalize();this.yaw=Math.atan2(direction.x,direction.z);this.pitch=Math.asin(THREE.MathUtils.clamp(direction.y,-1,1));this.setZoom(distance);}
+  focusBeacon(){
+    const beacon=this.terrain.referenceGroup;
+    if(!beacon){
+      this.target.set(0,0,0);
+      this.yaw=.42;
+      this.pitch=.92;
+      this.setZoom(285);
+      return;
+    }
+
+    // Start with a true orbital overview, not a camera grazing the horizon.
+    // The camera is deliberately well outside the planet and offset sideways
+    // so the beacon, its surrounding terrain, and the planetary curvature fit.
+    const radial=beacon.position.clone().normalize();
+    const tangent=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),radial);
+    if(tangent.lengthSq()<1e-6)tangent.set(1,0,0);
+    tangent.normalize();
+
+    this.target.copy(beacon.position).addScaledVector(radial,2.5);
+    const cameraPosition=radial.clone().multiplyScalar(265).addScaledVector(tangent,105);
+    const offset=cameraPosition.sub(this.target);
+    const distance=offset.length();
+    const direction=offset.normalize();
+
+    this.yaw=Math.atan2(direction.x,direction.z);
+    this.pitch=Math.asin(THREE.MathUtils.clamp(direction.y,-1,1));
+    this.setZoom(distance);
+  }
   setZoom(distance){
     this.distance=THREE.MathUtils.clamp(Number(distance)||26,8,900);
     const slider=document.getElementById('zoom-distance');
