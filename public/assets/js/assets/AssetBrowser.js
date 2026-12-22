@@ -2,7 +2,7 @@ import {GLBInspector} from './GLBInspector.js?v=20261222-1';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {AnimationMixer,PropertyBinding} from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261222-1';
+import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261222-2';
 
 const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
 const ANIMATION_LIBRARY_PREFIX = '/core-game-3/public/assets/animations/libraries/';
@@ -363,8 +363,8 @@ export class AssetBrowser {
    const clipIndexes=[...choices.querySelectorAll('input[type="checkbox"]:checked')].map(input=>Number(input.value));
    isPreparing=true;prepareState();close.disabled=true;
    try{
-    const result=await this.animationProcessor.process({candidate:asset,source:selectedSource,clipIndexes,onProgress:message=>{note.textContent=message;}});
-    note.classList.add('candidate-animation-note-success');note.textContent='Processed candidate saved: '+result.filename+' · '+result.clipCount+' animations · '+result.matchedBones+'/'+result.boneCount+' bones mapped · '+this.formatSize(result.bytes)+'. Original candidate was not changed.';
+    const result=await this.animationProcessor.process({candidate:asset,source:selectedSource,coreHumanoidReference:this.assets.find(item=>item.category==='avatar'&&/core[-_ ]?humanoid/i.test(item.name+' '+item.url)),clipIndexes,onProgress:message=>{note.textContent=message;}});
+    note.classList.add('candidate-animation-note-success');note.textContent='Processed candidate saved: '+result.filename+' · '+result.clipCount+' animations · '+result.matchedBones+'/'+result.boneCount+' animation bones mapped · CORE rest rig '+Math.round(result.coreCompatibility.orientationCoverage*100)+'% aligned · '+this.formatSize(result.bytes)+'. Original candidate was not changed.';
     source.textContent='Processed output: '+result.url;
     await this.load();
    }catch(error){
