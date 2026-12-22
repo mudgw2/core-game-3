@@ -1,0 +1,183 @@
+import * as THREE from 'three';
+
+export class SphericalTerrainGenerator {
+  constructor(scene) {
+    this.scene=scene;
+    this.mesh=null;
+    this.terrainGeometry=null;
+    this.terrainMaterial=null;
+    this.oceanGeometry=null;
+    this.oceanMaterial=null;
+    this.metrics=null;
+  }
+
+  seedNumber(text) {
+    let value=2166136261;
+    for(const char of String(text)) value=Math.imul(value^char.charCodeAt(0),16777619);
+    return value>>>0;
+  }
+
+  lattice(x,y,z,seed) {
+    let n=seed;
+    n=Math.imul(n^Math.imul(x|0,374761393),668265263);
+    n=Math.imul(n^Math.imul(y|0,2246822519),3266489917);
+    n=Math.imul(n^Math.imul(z|0,  668265263),374761393);
+    n^=n>>>15;n=Math.imul(n,2246822519);n^=n>>>13;
+    return (n>>>0)/4294967295;
+  }
+
+  noise3(x,y,z,seed) {
+    const ix=Math.floor(x),iy=Math.floor(y),iz=Math.floor(z);
+    const fx=x-ix,fy=y-iy,fz=z-iz;
+    const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),sz=fz*fz*(3-2*fz);
+    const a=this.lattice(ix,iy,iz,seed),b=this.lattice(ix+1,iy,iz,seed);
+    const c=this.lattice(ix,iy+1,iz,seed),d=this.lattice(ix+1,iy+1,iz,seed);
+    const e=this.lattice(ix,iy,iz+1,seed),f=this.lattice(ix+1,iy,iz+1,seed);
+    const g=this.lattice(ix,iy+1,iz+1,seed),h=this.lattice(ix+1,iy+1,iz+1,seed);
+    const x0=THREE.MathUtils.lerp(a,b,sx),x1=THREE.MathUtils.lerp(c,d,sx);
+    const x2=THREE.MathUtils.lerp(e,f,sx),x3=THREE.MathUtils.lerp(g,h,sx);
+    return THREE.MathUtils.lerp(THREE.MathUtils.lerp(x0,x1,sy),THREE.MathUtils.lerp(x2,x3,sy),sz);
+  }
+
+  fractal(direction,frequency,seed) {
+    let total=0,weight=1,norm=0,scale=Math.max(.1,frequency)*4;
+    for(let octave=0;octave<5;octave++){
+      total+=(this.noise3(direction.x*scale,direction.y*scale,direction.z*scale,seed+octave*7919)*2-1)*weight;
+      norm+=weight;weight*=.5;scale*=2.01;
+    }
+    return total/norm;
+  }
+
+  mapCells(geography) {
+    const map=geography?.map;
+    if(!map?.hexes?.length)return null;
+    const cells=new Map();
+    for(const cell of map.hexes)cells.set(cell.q+':'+cell.r,Boolean(cell.water));
+    return {cells,columns:Number(map.columns),rows:Number(map.rows)};
+  }
+
+  isWater(direction,map) {
+    if(!map)return false;
+    const latitude=Math.asin(THREE.MathUtils.clamp(direction.y,-1,1));
+    const longitude=Math.atan2(direction.z,direction.x);
+    const q=Math.min(map.columns-1,Math.max(0,Math.floor((longitude/(Math.PI*2)+.5)*map.columns)));
+    const r=Math.min(map.rows-1,Math.max(0,Math.floor((.5-latitude/Math.PI)*map.rows)));
+    return map.cells.get(q+':'+r)??false;
+  }
+
+  insideSpawnIsland(direction,spawn,planetRadiusKm) {
+    if(!spawn)return false;
+    const lat=THREE.MathUtils.degToRad(Number(spawn.latitude)||0);
+    const lon=THREE.MathUtils.degToRad(Number(spawn.longitude)||0);
+    const center=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const angle=Math.acos(THREE.MathUtils.clamp(direction.dot(center),-1,1));
+    return angle*planetRadiusKm<=Number(spawn.radius_km||0);
+  }
+
+  disposeCurrent() {
+    if(this.mesh)this.scene.remove(this.mesh);
+    this.terrainGeometry?.dispose();this.terrainMaterial?.dispose();
+    this.oceanGeometry?.dispose();this.oceanMaterial?.dispose();
+    this.mesh=null;this.terrainGeometry=null;this.terrainMaterial=null;
+    this.oceanGeometry=null;this.oceanMaterial=null;
+  }
+
+  generate({worldData,detail=2,wireframe=false}) {
+    const world=worldData?.world;
+    const geography=worldData?.geography;
+    const definition=worldData?.terrain;
+    if(!world||!geography||!definition)throw new Error('Spherical terrain requires authoritative world, geography, and terrain records.');
+    const params=definition.generator?.parameters??{};
+    const seedText=String(definition.world?.terrain_seed??'');
+    if(!seedText)throw new Error('Authoritative terrain seed is missing.');
+    const planetRadiusKm=Number(definition.world?.radius_km??geography.planet?.radius_km??0);
+    if(!(planetRadiusKm>0))throw new Error('Authoritative planetary radius is invalid.');
+
+    const radius=100;
+    const segments=THREE.MathUtils.clamp(Math.round(48*Number(detail||1)),48,160);
+    const seed=this.seedNumber(seedText);
+    const map=this.mapCells(geography);
+    const spawn=params.spawn_land?.model==='generated_starter_island'?params.spawn_land:null;
+    const waterAllowed=Boolean(params.surface_water_allowed);
+    const elevationScale=Math.max(.35,Math.min(7,(Number(params.elevation_scale_km)||planetRadiusKm*.0075)/planetRadiusKm*radius*Number(params.relief_exaggeration||2.5)));
+    const oceanDepth=Math.max(.12,Math.min(3,(Number(params.ocean_depth_scale_km)||planetRadiusKm*.0028)/planetRadiusKm*radius));
+    const continentalFrequency=Number(params.continental_frequency)||1.6;
+    const regionalFrequency=Number(params.regional_frequency)||3;
+    const mountainFrequency=Number(params.mountain_frequency)||11;
+    const detailFrequency=Number(params.detail_frequency)||24;
+    const mountainThreshold=Number(params.mountain_threshold)||.82;
+    const hillThreshold=Number(params.hill_threshold)||.58;
+    const warpStrength=Number(params.domain_warp_strength)||.22;
+
+    const geometry=new THREE.SphereGeometry(radius,segments*2,segments);
+    const positions=geometry.getAttribute('position');
+    const colors=new Float32Array(positions.count*3);
+    const direction=new THREE.Vector3();
+    const color=new THREE.Color();
+    let minElevation=Infinity,maxElevation=-Infinity,waterVertices=0,landVertices=0;
+    const elevationByType={water:0,plains:0,hills:0,mountains:0,starter_island:0};
+
+    for(let i=0;i<positions.count;i++){
+      direction.fromBufferAttribute(positions,i).normalize();
+      const isSpawn=this.insideSpawnIsland(direction,spawn,planetRadiusKm);
+      const water=waterAllowed&&this.isWater(direction,map)&&!isSpawn;
+      const warpX=this.fractal(direction,continentalFrequency*.7,seed+101);
+      const warpY=this.fractal(direction,continentalFrequency*.7,seed+211);
+      const warped=direction.clone().add(new THREE.Vector3(warpX,warpY,this.fractal(direction,continentalFrequency*.7,seed+307)).multiplyScalar(warpStrength)).normalize();
+      const continental=this.fractal(warped,continentalFrequency,seed+401);
+      const regional=this.fractal(warped,regionalFrequency,seed+503);
+      const mountain=this.fractal(warped,mountainFrequency,seed+601);
+      const detailNoise=this.fractal(warped,detailFrequency,seed+701);
+      let elevation,type;
+
+      if(water){
+        elevation=-oceanDepth*(.55+Math.max(0,continental)*.45);
+        type='water';waterVertices++;
+        color.setHex(0x536f83);
+      }else{
+        landVertices++;
+        const base=Math.max(.025,(continental*.62+regional*.38+.34))*elevationScale*.42;
+        const hill=Math.max(0,mountain-hillThreshold)*elevationScale*1.15;
+        const peak=Math.max(0,mountain-mountainThreshold)*elevationScale*3.2;
+        elevation=base+hill+peak+detailNoise*elevationScale*.035;
+        if(isSpawn){elevation=Math.max(elevation,elevationScale*.12);type='starter_island';elevationByType.starter_island++;}
+        else if(mountain>mountainThreshold){type='mountains';color.setHex(0x85877e);elevationByType.mountains++;}
+        else if(mountain>hillThreshold){type='hills';color.setHex(0x8c8666);elevationByType.hills++;}
+        else{type='plains';color.setHex(0x66835d);elevationByType.plains++;}
+        if(type==='starter_island')color.setHex(0x6f936c);
+      }
+      const radial=radius+elevation;
+      positions.setXYZ(i,direction.x*radial,direction.y*radial,direction.z*radial);
+      colors[i*3]=color.r;colors[i*3+1]=color.g;colors[i*3+2]=color.b;
+      minElevation=Math.min(minElevation,elevation);maxElevation=Math.max(maxElevation,elevation);
+    }
+    geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    geometry.computeVertexNormals();
+    const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:.015,wireframe,flatShading:false});
+    const terrainMesh=new THREE.Mesh(geometry,material);
+    terrainMesh.name='CORE_Spherical_Terrain';terrainMesh.receiveShadow=true;terrainMesh.castShadow=false;
+
+    const oceanGeometry=new THREE.SphereGeometry(radius,segments*2,segments);
+    const oceanMaterial=new THREE.MeshStandardMaterial({color:0x24516c,roughness:.3,metalness:.12,transparent:false});
+    const oceanMesh=new THREE.Mesh(oceanGeometry,oceanMaterial);
+    oceanMesh.name='CORE_Planetary_Ocean';oceanMesh.receiveShadow=true;oceanMesh.castShadow=false;
+    oceanMesh.visible=waterAllowed&&Number(params.hydrographics_fraction)>0;
+    oceanMesh.renderOrder=0;terrainMesh.renderOrder=1;
+
+    const group=new THREE.Group();group.name='CORE_Spherical_World';group.add(oceanMesh,terrainMesh);
+    this.disposeCurrent();this.scene.add(group);
+    this.mesh=group;this.terrainGeometry=geometry;this.terrainMaterial=material;
+    this.oceanGeometry=oceanGeometry;this.oceanMaterial=oceanMaterial;
+    const total=positions.count;
+    this.metrics={
+      vertices:total,triangles:segments*segments*4,minElevation,maxElevation,
+      waterVertexFraction:waterVertices/total,landVertexFraction:landVertices/total,
+      waterVertices,landVertices,segments,seed:seedText,planetRadiusKm,
+      elevationByType,renderRadius:radius
+    };
+    return this.metrics;
+  }
+
+  setWireframe(value){if(this.terrainMaterial)this.terrainMaterial.wireframe=Boolean(value);}
+  dispose(){this.disposeCurrent();}
+}
