@@ -190,17 +190,19 @@
       "title": "Preserve neutral T-pose / rest pose",
       "area": "Avatar Processing",
       "phase": "Avatar pipeline",
-      "status": "needs_work",
-      "priority": "critical",
+      "status": "needs_testing",
+      "priority": "high",
       "blocksEnvironment": false,
-      "description": "Ensure processing does not replace or corrupt a candidate's neutral pose while adding animation clips.",
+      "description": "Preserve the candidate avatar's neutral bind/rest pose through rest-pose adaptation, animation processing, GLB export, and reload. Automated preservation checks are implemented; final visual acceptance remains.",
       "acceptance": [
-        "Neutral pose matches the reference rest pose.",
-        "No unintended pose offset when no animation is playing.",
-        "Verify after exporting and reloading the processed GLB.",
-        "Compare visible mesh deformation, not only bone transforms or bind-pose diagnostics."
+        "Automated checks confirm the candidate's original skinned geometry is preserved during rest-pose adaptation.",
+        "Validate mapped bone coverage, hierarchy, and rest transforms against the CORE Humanoid reference.",
+        "Verify the neutral bind pose is restored before export.",
+        "Reload the exported GLB and verify neutral-pose/skinned-vertex preservation.",
+        "In the browser, inspect the unanimated avatar for visible pose offsets, mesh deformation, and incorrect proportions.",
+        "Play an available animation, stop it, and confirm the avatar returns to the same neutral appearance."
       ],
-      "notes": "Export/reload skin deformation and game-runtime verification remain outstanding."
+      "notes": "The processor already contains rest-pose adaptation, hierarchy/rest-transform validation, pre-export neutral-pose checks, and post-export GLB reload/skinned-vertex checks. These automated checks do not prove visual correctness. Remaining work is browser acceptance of the neutral avatar and confirmation that animation playback returns to that same pose. Keep animation retargeting failures tracked separately."
     },
     {
       "id": "avatar-skeleton",
