@@ -100,7 +100,7 @@ export class CandidateAnimationProcessor{
    const clip=SkeletonUtils.retargetClip(targetMesh,sourceMesh.skeleton,original,{
     names,preserveBoneMatrix:true,preserveBonePositions:true
    });
-   clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/\\u0000-\\u001f]/g,' ').trim()||'Animation '+(index+1);
+   clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/]/g,' ').replace(/[\\u0000-\\u001f]/g,' ').trim()||'Animation '+(index+1);
    validateClipTargets(targetRoot,clip);
    testPlayback(targetRoot,clip);
    retargeted.push(clip);
