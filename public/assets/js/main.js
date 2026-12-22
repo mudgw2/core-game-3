@@ -1,6 +1,6 @@
 import { GameRuntime } from './core/GameRuntime.js';
 import { Diagnostics } from './core/Diagnostics.js';
-import { AssetBrowser } from './assets/AssetBrowser.js?v=20261222-14';
+import { AssetBrowser } from './assets/AssetBrowser.js?v=20261222-15';
 
 const diagnostics = new Diagnostics(window.CORE_CONFIG.diagnosticsEndpoint);
 window.CORE_DIAGNOSTICS=diagnostics;
