@@ -167,7 +167,10 @@ export class CandidateAnimationProcessor{
    const index=selected[position],original=sourceData.gltf.animations[index];
    if(!Number.isFinite(original.duration)||original.duration<=0)throw new Error('Selected clip "'+(original.name||index)+'" has an invalid duration.');
    onProgress('Retargeting '+(position+1)+' of '+selected.length+': '+(original.name||'Animation '+(index+1))+'…');
-   let clip=SkeletonUtils.retargetClip(targetMesh,sourceMesh.skeleton,original,{
+   // retargetClip expects source and target Object3D roots, not a THREE.Skeleton.
+   // Passing sourceMesh.skeleton silently prevents source bone-node lookup and
+   // can produce an empty clip even when the source animation has valid tracks.
+   let clip=SkeletonUtils.retargetClip(targetMesh,sourceMesh,original,{
     names,preserveBoneMatrix:true,preserveBonePositions:true
    });
    let retargetMethod='skeleton-utils';
