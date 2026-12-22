@@ -72,10 +72,12 @@ export class AssetBrowser {
    if(asset.category==='candidate'){
     const report=this.candidateReports.get(asset.id);
     if(report&&!this.hasValidAnimations(report)){
-     const action=document.createElement('button');action.type='button';
+     const action=document.createElement('span');action.setAttribute('role','button');action.setAttribute('tabindex','0');
      action.className='candidate-animation-action';action.textContent='+ Animations';
      action.setAttribute('aria-label','Prepare animations for '+asset.name);
-     action.addEventListener('click',event=>{event.stopPropagation();this.openAnimationModal(asset,report);});
+     const open=event=>{event.stopPropagation();this.openAnimationModal(asset,report);};
+     action.addEventListener('click',open);
+     action.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();open(event);}});
      button.append(action);
     }
    }
