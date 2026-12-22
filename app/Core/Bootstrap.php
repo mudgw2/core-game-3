@@ -44,6 +44,8 @@ final class Bootstrap
                 (new GameController($config))->show();
             } elseif ($method === 'GET' && $path === '/assets.php') {
                 (new AssetCatalogController($config['asset_sources']))->show();
+            } elseif ($method === 'POST' && $path === '/animation-library-import.php') {
+                (new AnimationLibraryImportController($config))->import();
             } elseif ($method === 'GET' && $path === '/avatar-processing.php') {
                 (new AvatarProcessingController($config))->preflight();
             } elseif ($method === 'POST' && $path === '/diagnostics.php') {
