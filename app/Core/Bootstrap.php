@@ -5,6 +5,7 @@ namespace Core\Core;
 
 use Core\Http\AssetCatalogController;
 use Core\Http\AvatarProcessingController;
+use Core\Http\CandidateAnimationSaveController;
 use Core\Http\AnimationLibraryImportController;
 use Core\Http\DiagnosticsController;
 use Core\Http\GameController;
@@ -49,6 +50,8 @@ final class Bootstrap
                 (new AnimationLibraryImportController($config))->import();
             } elseif ($method === 'GET' && $path === '/avatar-processing.php') {
                 (new AvatarProcessingController($config))->preflight();
+            } elseif ($method === 'POST' && $path === '/avatar-processing-save.php') {
+                (new CandidateAnimationSaveController($config))->save();
             } elseif ($method === 'POST' && $path === '/diagnostics.php') {
                 (new DiagnosticsController($logger))->receive($correlationId);
             } else {
