@@ -5,7 +5,7 @@ namespace Core\Http;
 
 final class AvatarBindDiagnosticController
 {
-    private const MAX_BODY = 2097152;
+    private const MAX_BODY = 8388608;
 
     public function __construct(private readonly array $config) {}
 
