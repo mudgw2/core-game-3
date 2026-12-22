@@ -135,25 +135,43 @@ export class AssetBrowser {
   ]);
   const collect=root=>{
    const bones=[];
-   root.traverse(object=>{if(object.isBone)bones.push({name:object.name||'(unnamed)',parent:object.parent?.isBone?object.parent.name:null});});
+   root.traverse(object=>{
+    if(!object.isBone)return;
+    bones.push({name:object.name||'(unnamed)',parent:object.parent?.isBone?object.parent.name:null});
+   });
    return bones;
   };
   const sourceBones=collect(sourceGltf.scene),targetBones=collect(targetGltf.scene);
   const normalize=name=>name.toLowerCase().replace(/^mixamorig[:_ -]?/,'').replace(/[^a-z0-9]/g,'');
-  const sourceByName=new Map();
-  for(const bone of sourceBones){
-   const key=normalize(bone.name);
-   if(key&&!sourceByName.has(key))sourceByName.set(key,bone.name);
-  }
-  const matched=[],unmatchedTarget=[];
+  const indexBones=bones=>{
+   const index=new Map(),duplicates=[];
+   for(const bone of bones){
+    const key=normalize(bone.name);
+    if(!key)continue;
+    if(index.has(key)){duplicates.push({key,names:[index.get(key).name,bone.name]});continue;}
+    index.set(key,bone);
+   }
+   return {index,duplicates};
+  };
+  const sourceIndex=indexBones(sourceBones),targetIndex=indexBones(targetBones);
+  const matched=[],unmatchedTarget=[],unmatchedSource=[],parentMismatches=[];
   for(const bone of targetBones){
-   const sourceName=sourceByName.get(normalize(bone.name));
-   if(sourceName)matched.push({source:sourceName,target:bone.name});
-   else unmatchedTarget.push(bone.name);
+   const key=normalize(bone.name),sourceBone=sourceIndex.index.get(key);
+   if(!sourceBone){unmatchedTarget.push(bone.name);continue;}
+   matched.push({source:sourceBone.name,target:bone.name});
+   const sourceParent=sourceBone.parent?normalize(sourceBone.parent):'';
+   const targetParent=bone.parent?normalize(bone.parent):'';
+   if(sourceParent!==targetParent){
+    parentMismatches.push({source:sourceBone.name,sourceParent:sourceBone.parent||'(root)',target:bone.name,targetParent:bone.parent||'(root)'});
+   }
   }
-  const targetKeys=new Set(targetBones.map(bone=>normalize(bone.name)));
-  const unmatchedSource=sourceBones.filter(bone=>!targetKeys.has(normalize(bone.name))).map(bone=>bone.name);
-  return {sourceCount:sourceBones.length,targetCount:targetBones.length,matched,unmatchedTarget,unmatchedSource};
+  for(const bone of sourceBones){
+   if(!targetIndex.index.has(normalize(bone.name)))unmatchedSource.push(bone.name);
+  }
+  return {
+   sourceCount:sourceBones.length,targetCount:targetBones.length,matched,unmatchedTarget,unmatchedSource,
+   parentMismatches,sourceDuplicates:sourceIndex.duplicates,targetDuplicates:targetIndex.duplicates
+  };
  }
  async loadProcessingPreflight(){
   const endpoint=new URL('/core-game-3/avatar-processing.php',window.location.origin);
@@ -239,12 +257,22 @@ export class AssetBrowser {
    const matchedList=document.createElement('ul');
    for(const pair of result.matched){const item=document.createElement('li');item.textContent=pair.source+' → '+pair.target;matchedList.append(item);}
    matched.append(matchedSummary,matchedList);
-   const unmatched=document.createElement('details'),unmatchedSummary=document.createElement('summary');
-   unmatchedSummary.textContent='Unmatched candidate bones ('+result.unmatchedTarget.length+')';
-   const unmatchedList=document.createElement('ul');
-   for(const name of result.unmatchedTarget){const item=document.createElement('li');item.textContent=name;unmatchedList.append(item);}
-   unmatched.append(unmatchedSummary,unmatchedList);
-   rigPanel.append(heading,detail,matched,unmatched);
+   const makeList=(label,items,format=value=>value)=>{
+    const details=document.createElement('details'),summary=document.createElement('summary');
+    summary.textContent=label+' ('+items.length+')';
+    const list=document.createElement('ul');
+    for(const value of items){const item=document.createElement('li');item.textContent=format(value);list.append(item);}
+    if(!items.length){const item=document.createElement('li');item.textContent='None';list.append(item);}
+    details.append(summary,list);return details;
+   };
+   const unmatchedTarget=makeList('Unmatched candidate bones',result.unmatchedTarget);
+   const unmatchedSource=makeList('Unmatched CORE Humanoid bones',result.unmatchedSource);
+   const parentMismatches=makeList('Parent hierarchy mismatches',result.parentMismatches,
+    item=>item.source+' (parent: '+item.sourceParent+') → '+item.target+' (parent: '+item.targetParent+')');
+   const duplicateBones=makeList('Duplicate normalized bone names',
+    [...result.sourceDuplicates.map(item=>({...item,rig:'CORE Humanoid'})),...result.targetDuplicates.map(item=>({...item,rig:'Candidate'}))],
+    item=>item.rig+': '+item.names.join(' / '));
+   rigPanel.append(heading,detail,matched,unmatchedTarget,unmatchedSource,parentMismatches,duplicateBones);
   }).catch(error=>{
    if(this.animationModal!==backdrop)return;
    rigPanel.textContent='Skeleton comparison unavailable: '+error.message;
