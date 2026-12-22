@@ -436,6 +436,27 @@ export class CandidateAnimationProcessor{
    retargeted.push(clip);
    onProgress('Validated '+clip.name+' using '+retargetMethod+'.');
   }
+  // SkeletonUtils.retargetClip samples poses directly onto the target skeleton
+  // and leaves it at the final sampled frame. Restore every shared skeleton to
+  // its adapted neutral bind pose before exporting the candidate.
+  const restoredSkeletons=new Set();
+  for(const mesh of targetMeshes){
+   if(mesh.skeleton&&!restoredSkeletons.has(mesh.skeleton)){
+    mesh.skeleton.pose();
+    restoredSkeletons.add(mesh.skeleton);
+   }
+  }
+  targetRoot.updateMatrixWorld(true);
+  for(const mesh of targetMeshes){
+   mesh.updateMatrixWorld(true);
+   mesh.skeleton.update();
+  }
+  const neutralPosePreservation=verifySkinnedVertexPositions(targetRoot,bindPoseBaseline,'Pre-export neutral bind pose');
+  if(!neutralPosePreservation.passed){
+   const error=new Error('Export stopped because animation retargeting did not restore the candidate to its neutral CORE Humanoid bind pose (maximum vertex drift '+(neutralPosePreservation.maxDeviation??'unknown')+'; tolerance '+MAX_BIND_POSE_DRIFT+'). No processed GLB was saved.');
+   error.coreDiagnostic={...coreDiagnostic,bindPoseAdaptation:adaptation,preExportBindPosePreservation:neutralPosePreservation};
+   throw error;
+  }
   assertFiniteRig(targetRoot,'Retargeted candidate');
   onProgress('Exporting processed GLB…');
   const exportScene=new Scene();exportScene.name='CORE Processed Candidate';exportScene.add(targetRoot);
