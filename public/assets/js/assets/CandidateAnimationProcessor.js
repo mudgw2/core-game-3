@@ -127,11 +127,14 @@ export class CandidateAnimationProcessor{
    const key=normalizeBoneName(bone.name);
    if(key&&!sourceByName.has(key))sourceByName.set(key,bone);
   }
+  // SkeletonUtils.retargetClip expects a source-bone-name -> target-bone-name map.
+  // Keep the compatibility comparison target-driven, but build the mapping in the
+  // direction required by Three.js or every clip can be returned with zero tracks.
   const names={},matched=[];let parentMismatches=0;
   for(const bone of targetBones){
    const sourceBone=sourceByName.get(normalizeBoneName(bone.name));
    if(sourceBone){
-    names[bone.name]=sourceBone.name;matched.push(bone);
+    names[sourceBone.name]=bone.name;matched.push(bone);
     const sourceParent=sourceBone.parent?.isBone?normalizeBoneName(sourceBone.parent.name):'';
     const targetParent=bone.parent?.isBone?normalizeBoneName(bone.parent.name):'';
     if(sourceParent!==targetParent)parentMismatches++;
