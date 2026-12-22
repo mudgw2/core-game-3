@@ -37,7 +37,7 @@ final class AvatarBindDiagnosticController
             return;
         }
         if (!is_array($payload) || !is_array($payload['diagnostic'] ?? null)
-            || !in_array(($payload['diagnostic']['schema'] ?? ''), ['core-humanoid-bind-diagnostic-v1', 'core-humanoid-bind-diagnostic-v2', 'core-humanoid-bind-diagnostic-v3', 'core-humanoid-bind-diagnostic-v4'], true)
+            || !in_array(($payload['diagnostic']['schema'] ?? ''), ['core-humanoid-bind-diagnostic-v1', 'core-humanoid-bind-diagnostic-v2', 'core-humanoid-bind-diagnostic-v3', 'core-humanoid-bind-diagnostic-v4', 'core-humanoid-bind-diagnostic-v5'], true)
             || !is_array($payload['diagnostic']['bones'] ?? null)) {
             $this->respond(422, ['success' => false, 'error' => 'CORE Humanoid diagnostic schema is invalid.']);
             return;
