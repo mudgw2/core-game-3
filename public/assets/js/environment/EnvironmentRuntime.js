@@ -129,7 +129,8 @@ export class EnvironmentRuntime {
     if(movement.lengthSq()>0){movement.normalize().multiplyScalar(10*delta);this.surfacePosition.add(movement);}
     const radial=this.surfacePosition.clone().normalize();
     this.raycaster.set(new THREE.Vector3(),radial);this.raycaster.far=150;
-    const hit=this.terrain.mesh?this.raycaster.intersectObject(this.terrain.mesh,true)[0]:null;
+    const terrainSurface=this.terrain.mesh?.getObjectByName('CORE_Spherical_Terrain');
+    const hit=terrainSurface?this.raycaster.intersectObject(terrainSurface,false)[0]:null;
     const groundRadius=hit?hit.point.length():100;
     this.surfacePosition.copy(radial.multiplyScalar(groundRadius+2.4));this.surfaceUp.copy(radial);
     const lookForward=forward.clone().applyAxisAngle(right,this.surfacePitch).normalize();
