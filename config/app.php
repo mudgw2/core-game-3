@@ -12,6 +12,9 @@ if ($approvedAvatars !== []) {
 
 // Candidate GLBs live alongside the public application assets.
 $candidateDirectory = $projectRoot . '/public/assets/model-candidates';
+$animationDiscoveryDirectory = $projectRoot . '/public/assets/animation-discovery';
+$animationLibraryDirectory = $projectRoot . '/public/assets/animations/libraries';
+$animationManifestDirectory = $projectRoot . '/public/assets/animations/manifests';
 
 return [
     'build' => '0.3.0-dev',
@@ -22,6 +25,7 @@ return [
     'avatar_asset' => $defaultAvatar,
     'avatar_forward_axis' => 'positive-z',
     'asset_catalog_endpoint' => '/core-game-3/assets.php',
+    'animation_import_endpoint' => '/core-game-3/animation-library-import.php',
     'asset_sources' => [
         [
             'key' => 'avatar',
@@ -31,6 +35,13 @@ return [
             'url_prefix' => '/core-game-3/public/assets/models/avatars',
         ],
         [
+            'key' => 'animation-discovery',
+            'label' => 'ANIMATION DISCOVERY',
+            'category' => 'discovery',
+            'directory' => $animationDiscoveryDirectory,
+            'url_prefix' => '/core-game-3/public/assets/animation-discovery',
+        ],
+        [
             'key' => 'candidate',
             'label' => 'UNAPPROVED CANDIDATES',
             'category' => 'candidate',
@@ -38,5 +49,8 @@ return [
             'url_prefix' => '/core-game-3/public/assets/model-candidates',
         ],
     ],
+    'animation_discovery_directory' => $animationDiscoveryDirectory,
+    'animation_library_directory' => $animationLibraryDirectory,
+    'animation_manifest_directory' => $animationManifestDirectory,
     'three_version' => '0.188.0',
 ];
