@@ -83,7 +83,7 @@ function normalizeExporterTrackBindings(clip,targetBones){
  const boneByName=new Map(targetBones.map(bone=>[bone.name,bone]));
  let converted=0;
  for(const track of clip.tracks){
-  const match=track.name.match(/^\\.bones\\[([^\\]]+)\\]\\.(position|quaternion|rotation|scale)(?:\\[(\\d+)\\])?$/);
+  const match=track.name.match(/^\.bones\[([^\]]+)\]\.(position|quaternion|rotation|scale)(?:\[(\d+)\])?$/);
   if(!match)continue;
   const bone=boneByName.get(match[1]);
   if(!bone)throw new Error('Retargeted animation track references missing candidate bone "'+match[1]+'".');
@@ -204,7 +204,7 @@ export class CandidateAnimationProcessor{
     }
    }
    const exporterBindings=normalizeExporterTrackBindings(clip,targetBones);
-   if(exporterBindings===0&&clip.tracks.some(track=>/^\\.bones\\[/.test(track.name))){
+   if(exporterBindings===0&&clip.tracks.some(track=>track.name.startsWith('.bones['))){
     throw new Error('Animation "'+(original.name||index)+'" still contains non-exportable skeleton.bones track bindings.');
    }
    clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/]/g,' ').replace(/[\\x00-\\x1f]/g,' ').trim()||'Animation '+(index+1);
