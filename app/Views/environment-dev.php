@@ -12,7 +12,7 @@ $bundleReady = is_file($bundlePath);
 <title>CORE 3.0 — Environment Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261222-09"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261222-10"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -37,7 +37,7 @@ $bundleReady = is_file($bundlePath);
 <section class="control-section"><div class="section-title"><h2>Atmosphere & lighting</h2><span>02</span></div>
 <label>Time of day <output id="time-value">14:00</output><input id="time-of-day" type="range" min="0" max="24" value="14"></label>
 <label>Fog distance <output id="fog-value">220</output><input id="fog-distance" type="range" min="40" max="600" value="220"></label>
-<label class="toggle-row"><span>Atmospheric fog</span><input id="fog-enabled" type="checkbox" checked></label>
+<label class="toggle-row"><span>Atmospheric fog</span><input id="fog-enabled" type="checkbox"></label>
 <label class="toggle-row"><span>Wireframe terrain</span><input id="wireframe-enabled" type="checkbox"></label></section>
 <section class="control-section"><div class="section-title"><h2>Environment effects</h2><span>03</span></div>
 <label>Weather<select id="weather-type"><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select></label>
