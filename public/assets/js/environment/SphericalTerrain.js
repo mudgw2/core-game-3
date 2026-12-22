@@ -8,6 +8,7 @@ export class SphericalTerrainGenerator {
     this.terrainMaterial=null;
     this.oceanGeometry=null;
     this.oceanMaterial=null;
+    this.referenceGroup=null;
     this.metrics=null;
   }
 
@@ -79,8 +80,16 @@ export class SphericalTerrainGenerator {
     if(this.mesh)this.scene.remove(this.mesh);
     this.terrainGeometry?.dispose();this.terrainMaterial?.dispose();
     this.oceanGeometry?.dispose();this.oceanMaterial?.dispose();
+    if(this.referenceGroup){
+      this.scene.remove(this.referenceGroup);
+      this.referenceGroup.traverse(object=>{
+        object.geometry?.dispose();
+        if(Array.isArray(object.material))object.material.forEach(material=>material.dispose());
+        else object.material?.dispose();
+      });
+    }
     this.mesh=null;this.terrainGeometry=null;this.terrainMaterial=null;
-    this.oceanGeometry=null;this.oceanMaterial=null;
+    this.oceanGeometry=null;this.oceanMaterial=null;this.referenceGroup=null;
   }
 
   generate({worldData,detail=2,wireframe=false}) {
@@ -95,7 +104,9 @@ export class SphericalTerrainGenerator {
     if(!(planetRadiusKm>0))throw new Error('Authoritative planetary radius is invalid.');
 
     const radius=100;
-    const segments=THREE.MathUtils.clamp(Math.round(48*Number(detail||1)),48,160);
+    const detailLevel=THREE.MathUtils.clamp(Math.round(Number(detail)||5),2,8);
+    const detailStrength=(detailLevel-2)/6;
+    const segments=64+detailLevel*18;
     const seed=this.seedNumber(seedText);
     const map=this.mapCells(geography);
     const spawn=params.spawn_land?.model==='generated_starter_island'?params.spawn_land:null;
@@ -116,6 +127,8 @@ export class SphericalTerrainGenerator {
     const direction=new THREE.Vector3();
     const color=new THREE.Color();
     let minElevation=Infinity,maxElevation=-Infinity,waterVertices=0,landVertices=0;
+    let referencePoint=null,referenceScore=-Infinity;
+    const referenceDirection=new THREE.Vector3(.52,.46,.72).normalize();
     const elevationByType={water:0,plains:0,hills:0,mountains:0,starter_island:0};
 
     for(let i=0;i<positions.count;i++){
@@ -128,7 +141,8 @@ export class SphericalTerrainGenerator {
       const continental=this.fractal(warped,continentalFrequency,seed+401);
       const regional=this.fractal(warped,regionalFrequency,seed+503);
       const mountain=this.fractal(warped,mountainFrequency,seed+601);
-      const detailNoise=this.fractal(warped,detailFrequency,seed+701);
+      const mediumNoise=this.fractal(warped,mountainFrequency*(1.35+detailStrength*.45),seed+701);
+      const detailNoise=this.fractal(warped,detailFrequency*(.65+detailStrength*.65),seed+809);
       let elevation,type;
 
       if(water){
@@ -140,7 +154,10 @@ export class SphericalTerrainGenerator {
         const base=Math.max(.025,(continental*.62+regional*.38+.34))*elevationScale*.42;
         const hill=Math.max(0,mountain-hillThreshold)*elevationScale*1.15;
         const peak=Math.max(0,mountain-mountainThreshold)*elevationScale*3.2;
-        elevation=base+hill+peak+detailNoise*elevationScale*.035;
+        elevation=Math.max(elevationScale*.08,
+          base+hill+peak+
+          mediumNoise*elevationScale*(.025+detailStrength*.075)+
+          detailNoise*elevationScale*(.015+detailStrength*.14));
         if(isSpawn){elevation=Math.max(elevation,elevationScale*.12);type='starter_island';elevationByType.starter_island++;}
         else if(mountain>mountainThreshold){type='mountains';color.setHex(0x85877e);elevationByType.mountains++;}
         else if(mountain>hillThreshold){type='hills';color.setHex(0x8c8666);elevationByType.hills++;}
@@ -148,6 +165,10 @@ export class SphericalTerrainGenerator {
         if(type==='starter_island')color.setHex(0x6f936c);
       }
       const radial=radius+elevation;
+      if(!water){
+        const score=direction.dot(referenceDirection);
+        if(score>referenceScore){referenceScore=score;referencePoint=direction.clone().multiplyScalar(radial);}
+      }
       positions.setXYZ(i,direction.x*radial,direction.y*radial,direction.z*radial);
       colors[i*3]=color.r;colors[i*3+1]=color.g;colors[i*3+2]=color.b;
       minElevation=Math.min(minElevation,elevation);maxElevation=Math.max(maxElevation,elevation);
@@ -169,12 +190,30 @@ export class SphericalTerrainGenerator {
     this.disposeCurrent();this.scene.add(group);
     this.mesh=group;this.terrainGeometry=geometry;this.terrainMaterial=material;
     this.oceanGeometry=oceanGeometry;this.oceanMaterial=oceanMaterial;
+
+    if(referencePoint){
+      const beacon=new THREE.Group();beacon.name='CORE_Scale_Reference_Beacon';
+      const baseMaterial=new THREE.MeshStandardMaterial({color:0xc7ad78,metalness:.72,roughness:.34});
+      const mastMaterial=new THREE.MeshStandardMaterial({color:0xd9e1dc,metalness:.78,roughness:.28});
+      const lightMaterial=new THREE.MeshStandardMaterial({color:0xffd58a,emissive:0xc78328,emissiveIntensity:1.8,roughness:.25});
+      const base=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.5,.38,12),baseMaterial);
+      base.position.y=.19;beacon.add(base);
+      const mast=new THREE.Mesh(new THREE.CylinderGeometry(.18,.24,2.45,8),mastMaterial);
+      mast.position.y=1.58;beacon.add(mast);
+      const beaconLight=new THREE.Mesh(new THREE.SphereGeometry(.62,12,8),lightMaterial);
+      beaconLight.position.y=2.95;beacon.add(beaconLight);
+      const radial=referencePoint.clone().normalize();
+      beacon.position.copy(referencePoint);
+      beacon.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),radial);
+      this.referenceGroup=beacon;this.scene.add(beacon);
+    }
+
     const total=positions.count;
     this.metrics={
       vertices:total,triangles:segments*segments*4,minElevation,maxElevation,
       waterVertexFraction:waterVertices/total,landVertexFraction:landVertices/total,
-      waterVertices,landVertices,segments,seed:seedText,planetRadiusKm,
-      elevationByType,renderRadius:radius
+      waterVertices,landVertices,segments,detailLevel,detailStrength,seed:seedText,planetRadiusKm,
+      elevationByType,renderRadius:radius,referenceMarkerHeight:3.57
     };
     return this.metrics;
   }
