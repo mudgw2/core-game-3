@@ -262,7 +262,8 @@ export class AssetBrowser {
    const diagnostic={
     schema:'core-humanoid-bind-diagnostic-v5',createdAt:new Date().toISOString(),
     animationSource:provenance?.source||null,
-    sourceComparisonStatus:animationSourceGltf?'exact-source-glb-bone-hierarchy-sampled':'missing-or-unavailable-source-provenance',
+    animationSourceBoneCount:animationSourceGltf?bonesIn(animationSourceGltf.scene).length:0,
+    sourceComparisonStatus:animationSourceGltf&&bonesIn(animationSourceGltf.scene).length>=8?'exact-source-glb-bone-hierarchy-available':'source-bone-hierarchy-missing-or-unavailable',
     coordinateConvention:'Three.js local positions/scales; world positions and joint distances in scene coordinates; quaternion XYZW; sample fractions normalized to clip duration.',
     bones,
     restMetrics:{processed:boneRestMetrics(processed.scene),original:boneRestMetrics(source.scene),coreHumanoid:boneRestMetrics(core.scene)},
