@@ -166,10 +166,13 @@ export class EnvironmentRuntime {
     if(this.disposed)return;requestAnimationFrame(()=>this.animate());const delta=Math.min(this.clock.getDelta(),.05);
     if(this.surfaceMode){this.updateSurface(delta);}else{
       const direction=new THREE.Vector3(Math.sin(this.yaw)*Math.cos(this.pitch),Math.sin(this.pitch),Math.cos(this.yaw)*Math.cos(this.pitch)).normalize();
-      this.raycaster.set(this.target,direction);this.raycaster.far=this.distance;
+      const desired=this.target.clone().addScaledVector(direction,this.distance);
+      const towardTarget=this.target.clone().sub(desired).normalize();
+      this.raycaster.set(desired,towardTarget);this.raycaster.far=this.distance;
       const obstruction=this.terrain.mesh?this.raycaster.intersectObject(this.terrain.mesh,true)[0]:null;
-      const safeDistance=obstruction?Math.min(this.distance,Math.max(8,obstruction.distance-3)):this.distance;
-      this.camera.position.copy(this.target).addScaledVector(direction,safeDistance);this.camera.up.set(0,1,0);this.camera.lookAt(this.target);
+      if(obstruction)this.camera.position.copy(obstruction.point).addScaledVector(towardTarget,-3);
+      else this.camera.position.copy(desired);
+      this.camera.up.set(0,1,0);this.camera.lookAt(this.target);
     }this.weather.update(delta);this.renderer.render(this.scene,this.camera);
   }
   dispose(){this.disposed=true;this.resizeObserver?.disconnect();this.terrain.dispose();this.weather.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
