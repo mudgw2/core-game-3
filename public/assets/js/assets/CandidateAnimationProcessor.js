@@ -538,7 +538,7 @@ export class CandidateAnimationProcessor{
    validateClipTargets(targetRoot,clip);
    testPlayback(targetRoot,clip);
    retargeted.push(clip);
-   onProgress('Validated '+clip.name+' using rest-relative transform conversion ('+converted.mappedBoneTracks+'/'+converted.sourceTrackCount+' tracks).');
+   onProgress('Validated '+clip.name+' using hierarchy-aware world-space rotation conversion ('+converted.mappedBoneTracks+'/'+converted.sourceTrackCount+' tracks).');
   }
   // Restore every shared target skeleton to its adapted neutral bind pose
   // before exporting the candidate.
