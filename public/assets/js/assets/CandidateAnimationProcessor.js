@@ -53,6 +53,50 @@ function consolidateDuplicateSkeletons(meshes,label){
 }
 
 
+function matrixValues(matrix){return matrix.elements.map(value=>Number(value.toFixed(6)));}
+function boneLength(bone){
+ const child=bone.children.find(item=>item.isBone);
+ return child?Number(child.position.length().toFixed(5)):0;
+}
+function collectBindDiagnostics(root,label){
+ root.updateMatrixWorld(true);
+ return skinnedMeshes(root).map((mesh,index)=>{
+  mesh.updateMatrixWorld(true);
+  if(mesh.geometry&&!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
+  const bounds=mesh.geometry?.boundingBox;
+  return {
+   mesh:mesh.name||label+' mesh '+(index+1),vertices:mesh.geometry?.getAttribute('position')?.count||0,
+   skinIndex:mesh.geometry?.getAttribute('skinIndex')?.count||0,
+   skinWeight:mesh.geometry?.getAttribute('skinWeight')?.count||0,
+   bindMode:mesh.bindMode||'attached',
+   bindMatrix:matrixValues(mesh.bindMatrix),
+   bindMatrixInverse:matrixValues(mesh.bindMatrixInverse),
+   geometryBounds:bounds?{min:bounds.min.toArray().map(v=>Number(v.toFixed(5))),max:bounds.max.toArray().map(v=>Number(v.toFixed(5)))}:null,
+   skeletonBoneCount:mesh.skeleton?.bones.length||0,
+   inverseBindMatrices:mesh.skeleton?.boneInverses?.slice(0,8).map(matrixValues)||[]
+  };
+ });
+}
+function buildCoreHumanoidDiagnostic(candidateRoot,referenceRoot){
+ const candidateMeshes=skinnedMeshes(candidateRoot),referenceMeshes=skinnedMeshes(referenceRoot);
+ if(!candidateMeshes.length||!referenceMeshes.length)throw new Error('CORE Humanoid diagnostics require skinned meshes in both GLBs.');
+ const candidateSkeleton=candidateMeshes[0].skeleton,referenceSkeleton=referenceMeshes[0].skeleton;
+ candidateRoot.updateMatrixWorld(true);referenceRoot.updateMatrixWorld(true);
+ const referenceByName=new Map(referenceSkeleton.bones.map(bone=>[normalizeBoneName(bone.name),bone]));
+ const bones=candidateSkeleton.bones.map(bone=>{
+  const ref=referenceByName.get(normalizeBoneName(bone.name));
+  const angle=ref?2*Math.acos(Math.min(1,Math.abs(bone.quaternion.clone().normalize().dot(ref.quaternion.clone().normalize()))))*180/Math.PI:null;
+  const worldAngle=ref?2*Math.acos(Math.min(1,Math.abs(bone.getWorldQuaternion(bone.quaternion.clone()).normalize().dot(ref.getWorldQuaternion(ref.quaternion.clone()).normalize()))))*180/Math.PI:null;
+  return {name:bone.name,parent:bone.parent?.isBone?bone.parent.name:null,referenceParent:ref?.parent?.isBone?ref.parent.name:null,
+   localAngleDegrees:angle===null?null:Number(angle.toFixed(2)),worldAngleDegrees:worldAngle===null?null:Number(worldAngle.toFixed(2)),
+   candidateChildLength:boneLength(bone),referenceChildLength:ref?boneLength(ref):null,
+   candidatePosition:bone.position.toArray().map(v=>Number(v.toFixed(5))),referencePosition:ref?.position.toArray().map(v=>Number(v.toFixed(5)))||null,
+   candidateQuaternion:bone.quaternion.toArray().map(v=>Number(v.toFixed(6))),referenceQuaternion:ref?.quaternion.toArray().map(v=>Number(v.toFixed(6)))||null};
+ });
+ return {schema:'core-humanoid-bind-diagnostic-v1',createdAt:new Date().toISOString(),candidate:{boneCount:candidateSkeleton.bones.length,meshes:collectBindDiagnostics(candidateRoot,'Candidate')},
+  reference:{boneCount:referenceSkeleton.bones.length,meshes:collectBindDiagnostics(referenceRoot,'CORE Humanoid')},bones};
+}
+
 function validateCoreHumanoidRestPose(candidateRoot,referenceRoot){
  const candidateMeshes=skinnedMeshes(candidateRoot),referenceMeshes=skinnedMeshes(referenceRoot);
  if(!candidateMeshes.length||!referenceMeshes.length)throw new Error('CORE Humanoid compatibility check requires skinned meshes in both the candidate and the approved reference avatar.');
@@ -190,7 +234,14 @@ export class CandidateAnimationProcessor{
   // Do not rewrite candidate bone rest transforms or inverse bind matrices here.
   // The previous experimental adapter produced visibly distorted skinning after GLB export.
   // Until bind-pose preservation is verified against the exported GLB, reject mismatched rigs.
-  const coreCompatibility=validateCoreHumanoidRestPose(targetRoot,referenceData.gltf.scene);
+  const coreDiagnostic=buildCoreHumanoidDiagnostic(targetRoot,referenceData.gltf.scene);
+  let coreCompatibility;
+  try{
+   coreCompatibility=validateCoreHumanoidRestPose(targetRoot,referenceData.gltf.scene);
+  }catch(error){
+   error.coreDiagnostic=coreDiagnostic;
+   throw error;
+  }
   const targetMeshes=skinnedMeshes(targetRoot),sourceMeshes=skinnedMeshes(sourceData.gltf.scene);
   if(!targetMeshes.length)throw new Error('Candidate GLB has no usable skinned mesh.');
   if(!sourceMeshes.length)throw new Error('Animation source GLB has no usable skinned mesh.');

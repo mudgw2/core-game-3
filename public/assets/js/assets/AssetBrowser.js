@@ -2,7 +2,7 @@ import {GLBInspector} from './GLBInspector.js?v=20261222-1';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {AnimationMixer,PropertyBinding} from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261222-5';
+import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261222-6';
 
 const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
 const ANIMATION_LIBRARY_PREFIX = '/core-game-3/public/assets/animations/libraries/';
@@ -397,7 +397,15 @@ export class AssetBrowser {
     source.textContent='Processed output: '+result.url;
     await this.load();
    }catch(error){
-    note.classList.remove('candidate-animation-note-success');note.textContent='Processing failed: '+error.message+' The original candidate was not modified.';
+    note.classList.remove('candidate-animation-note-success');note.textContent='Processing failed: '+error.message;
+   if(error.coreDiagnostic){
+    const details=document.createElement('details');details.className='candidate-core-diagnostic';
+    const summary=document.createElement('summary');summary.textContent='CORE Humanoid bind-pose diagnostic · '+error.coreDiagnostic.bones.length+' bones';
+    const pre=document.createElement('pre');pre.textContent=JSON.stringify(error.coreDiagnostic,null,2);
+    const copy=document.createElement('button');copy.type='button';copy.textContent='Copy diagnostic JSON';
+    copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pre.textContent);copy.textContent='Copied';}catch(copyError){copy.textContent='Copy unavailable';}});
+    details.append(summary,copy,pre);rigPanel.append(details);
+   }
    }finally{
     isPreparing=false;close.disabled=false;prepareState();
    }
