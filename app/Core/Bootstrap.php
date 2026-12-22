@@ -55,6 +55,8 @@ final class Bootstrap
                 (new AvatarProcessingController($config))->preflight();
             } elseif ($method === 'POST' && $path === '/avatar-processing-save.php') {
                 (new CandidateAnimationSaveController($config))->save();
+            } elseif ($method === 'POST' && $path === '/candidate-delete.php') {
+                (new CandidateDeleteController($config))->delete();
             } elseif ($method === 'POST' && $path === '/diagnostics.php') {
                 (new DiagnosticsController($logger))->receive($correlationId);
             } else {
