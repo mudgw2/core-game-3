@@ -63,6 +63,22 @@ function assertFiniteRig(root,label){
   }
  }
 }
+function remapAnimationTracks(clip,sourceByName,targetBySourceName){
+ const tracks=[],unresolved=[];
+ for(const track of clip.tracks){
+  let parsed;
+  try{parsed=PropertyBinding.parseTrackName(track.name);}catch(error){unresolved.push(track.name);continue;}
+  const sourceBone=sourceByName.get(normalizeBoneName(parsed.nodeName));
+  const targetBone=sourceBone?targetBySourceName.get(sourceBone.name):null;
+  if(!targetBone){unresolved.push(track.name);continue;}
+  if(!['position','quaternion','rotation','scale'].includes(parsed.propertyName))continue;
+  const property=parsed.propertyName+(parsed.propertyIndex!==undefined&&parsed.propertyIndex!==null?'['+parsed.propertyIndex+']':'');
+  const copy=track.clone();
+  copy.name=targetBone.name+'.'+property;
+  tracks.push(copy);
+ }
+ return {tracks,unresolved};
+}
 function validateClipTargets(root,clip){
  if(!clip.tracks.length)throw new Error('Retargeted clip "'+clip.name+'" contains no tracks.');
  for(const track of clip.tracks){
@@ -151,13 +167,31 @@ export class CandidateAnimationProcessor{
    const index=selected[position],original=sourceData.gltf.animations[index];
    if(!Number.isFinite(original.duration)||original.duration<=0)throw new Error('Selected clip "'+(original.name||index)+'" has an invalid duration.');
    onProgress('Retargeting '+(position+1)+' of '+selected.length+': '+(original.name||'Animation '+(index+1))+'…');
-   const clip=SkeletonUtils.retargetClip(targetMesh,sourceMesh.skeleton,original,{
+   let clip=SkeletonUtils.retargetClip(targetMesh,sourceMesh.skeleton,original,{
     names,preserveBoneMatrix:true,preserveBonePositions:true
    });
-   clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/]/g,' ').replace(/[\x00-\x1f]/g,' ').trim()||'Animation '+(index+1);
+   let retargetMethod='skeleton-utils';
+   if(!clip.tracks.length){
+    const targetBySourceName=new Map();
+    for(const targetBone of targetBones){
+     const sourceBone=sourceByName.get(normalizeBoneName(targetBone.name));
+     if(sourceBone)targetBySourceName.set(sourceBone.name,targetBone);
+    }
+    const fallback=remapAnimationTracks(original,sourceByName,targetBySourceName);
+    if(fallback.tracks.length){
+     clip=original.clone();
+     clip.tracks=fallback.tracks;
+     retargetMethod='direct-bone-track-remap';
+    }else{
+     const sample=original.tracks.slice(0,8).map(track=>track.name).join(', ');
+     throw new Error('Animation "'+(original.name||index)+'" produced no retargeted tracks. Source clip has '+original.tracks.length+' tracks; '+fallback.unresolved.length+' could not be mapped to candidate bones. Sample source tracks: '+(sample||'(none)')+'. The clip may target a separate armature or use non-bone node names.');
+    }
+   }
+   clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/]/g,' ').replace(/[\\x00-\\x1f]/g,' ').trim()||'Animation '+(index+1);
    validateClipTargets(targetRoot,clip);
    testPlayback(targetRoot,clip);
    retargeted.push(clip);
+   onProgress('Validated '+clip.name+' using '+retargetMethod+'.');
   }
   assertFiniteRig(targetRoot,'Retargeted candidate');
   onProgress('Exporting processed GLB…');
