@@ -11,7 +11,7 @@ $catalogEndpoint = htmlspecialchars($config['asset_catalog_endpoint'], ENT_QUOTE
 <title>CORE 3.0 — Model / Avatar Test</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/game.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@<?= $version ?>/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@<?= $version ?>/examples/jsm/"}}</script>
-<script type="module" src="/core-game-3/public/assets/js/main.js?v=20261222-23"></script>
+<script type="module" src="/core-game-3/public/assets/js/main.js?v=20261222-24"></script>
 </head><body><main id="game-shell">
 <section id="game-viewport" aria-label="CORE model and avatar test environment">
 <div id="loading-panel" role="status"><span class="eyebrow">CORE 3.0 / MODEL & AVATAR TEST</span><h1>Initializing test environment</h1><p id="runtime-status">Starting browser runtime…</p></div>
