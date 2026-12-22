@@ -2,18 +2,29 @@ export class PlayerAnimationController {
  constructor(mixer,clips,diagnostics,loopOnce,loopRepeat){
   this.mixer=mixer;this.diagnostics=diagnostics;this.loopOnce=loopOnce;this.loopRepeat=loopRepeat;
   this.clips=new Map(clips.map(clip=>[clip.name,clip]));
-  const choose=(names)=>names.find(name=>this.clips.has(name))||names[0];
+  const normalizedNames=new Map([...this.clips.keys()].map(name=>[
+   String(name).toLowerCase().replace(/[^a-z0-9]/g,''),name
+  ]));
+  const choose=(names)=>{
+   const exact=names.find(name=>this.clips.has(name));
+   if(exact)return exact;
+   for(const name of names){
+    const match=normalizedNames.get(String(name).toLowerCase().replace(/[^a-z0-9]/g,''));
+    if(match)return match;
+   }
+   return names[0];
+  };
   this.clipNames={
-   idle:choose(['Idle_A','Idle_Subtle','Idle','Neutral_Idle']),
-   walk:choose(['Walk','Walk_Fwd','Walking']),
-   walk_backward:choose(['Walk_Backwards','Walk_Backward','Walk']),
-   run:choose(['Sprint','Run','Running']),
+   idle:choose(['Idle_A','Idle_Subtle','Idle','Neutral_Idle','Idle_Loop']),
+   walk:choose(['Walk','Walk_Fwd','Walking','Walk_Loop','Walk_Formal_Loop']),
+   walk_backward:choose(['Walk_Backwards','Walk_Backward','Walk','Walk_Loop']),
+   run:choose(['Sprint','Run','Running','Sprint_Loop']),
    jump_start:choose(['Jump_Start','JumpStart','Jump']),
    jump_air:choose(['Jump_air','Jump_Air','Jump_Loop']),
-   jump_land:choose(['Jump_Land','JumpLand','Idle_A']),
-   crouch_idle:choose(['Crouch_Idle','CrouchIdle','Idle_A']),
-   crouch_walk:choose(['Crouch_Walk','CrouchWalk','Walk']),
-   crawl:choose(['Crawl','Crawl_RM','Crouch_Walk'])
+   jump_land:choose(['Jump_Land','JumpLand','Idle_A','Idle_Loop']),
+   crouch_idle:choose(['Crouch_Idle','CrouchIdle','Idle_A','Crouch_Idle_Loop']),
+   crouch_walk:choose(['Crouch_Walk','CrouchWalk','Walk','Crouch_Fwd_Loop']),
+   crawl:choose(['Crawl','Crawl_RM','Crouch_Walk','Crouch_Fwd_Loop'])
   };
   this.currentState=null;this.currentAction=null;this.pendingState=null;
   this.finished=e=>this.onFinished(e);
