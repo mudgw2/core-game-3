@@ -62,3 +62,18 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
  .runtime-meta span:first-child{display:none}
  #controls-hint{left:calc((100% - min(285px,82vw))/2);max-width:calc(100% - min(285px,82vw) - 18px)}
 }
+
+/* Candidate animation preparation */
+.candidate-animation-action{flex:0 0 auto;margin-left:auto;padding:6px 8px;border-radius:3px;background:rgba(190,160,105,.16);color:#e5c995;font:9px ui-monospace,monospace;white-space:nowrap;cursor:pointer}
+.candidate-animation-action:hover{background:rgba(190,160,105,.28)}
+.candidate-animation-backdrop{position:fixed;z-index:20;inset:0;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.72);backdrop-filter:blur(7px)}
+.candidate-animation-modal{width:min(440px,100%);padding:24px;background:linear-gradient(155deg,#202e32,#111b20);box-shadow:0 24px 90px rgba(0,0,0,.55)}
+.candidate-animation-modal h2{margin:0 0 10px;color:#edf3ef;font-size:17px;font-weight:600}
+.candidate-animation-modal p{color:#aebdb8;font-size:11px;line-height:1.6}
+.candidate-animation-source{margin:14px 0;padding:10px;background:rgba(151,183,163,.1);color:#c9d8cf;font:10px ui-monospace,monospace}
+.candidate-animation-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.candidate-animation-choices label{display:flex;gap:8px;align-items:center;padding:8px;background:rgba(255,255,255,.035);color:#dce6e0;font-size:11px}
+.candidate-animation-choices input{accent-color:#a9c0ae}
+.candidate-animation-note{margin:14px 0!important;padding:10px;border-left:2px solid #c49c62;background:rgba(196,156,98,.08);color:#d7c29f!important}
+.candidate-animation-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.candidate-animation-footer button{padding:9px 12px;border-radius:3px;background:rgba(255,255,255,.08);color:#dce6e0;font:10px ui-monospace,monospace;cursor:pointer}
