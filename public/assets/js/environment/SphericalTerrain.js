@@ -61,7 +61,8 @@ export class SphericalTerrainGenerator {
     const latitude=Math.asin(THREE.MathUtils.clamp(direction.y,-1,1));
     const longitude=Math.atan2(direction.z,direction.x);
     const q=Math.min(map.columns-1,Math.max(0,Math.floor((longitude/(Math.PI*2)+.5)*map.columns)));
-    const r=Math.min(map.rows-1,Math.max(0,Math.floor((.5-latitude/Math.PI)*map.rows)));
+    const equalAreaRow=(1-Math.sin(latitude))*.5;
+    const r=Math.min(map.rows-1,Math.max(0,Math.floor(equalAreaRow*map.rows)));
     return map.cells.get(q+':'+r)??false;
   }
 
