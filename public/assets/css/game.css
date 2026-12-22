@@ -99,3 +99,10 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
  .candidate-animation-backdrop{align-items:flex-start}
  .candidate-animation-modal{max-height:calc(100dvh - 16px)}
 }
+
+.candidate-animation-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 10px}
+.candidate-animation-selection-count{flex:1 1 220px;color:#c8d8ce;font:10px ui-monospace,monospace}
+.candidate-animation-toolbar button{padding:7px 10px;border:1px solid rgba(185,205,195,.2);border-radius:3px;background:rgba(255,255,255,.055);color:#dce6e0;font:10px ui-monospace,monospace;cursor:pointer}
+.candidate-animation-toolbar button:hover{background:rgba(255,255,255,.12)}
+.candidate-animation-footer .candidate-animation-prepare{margin-right:auto;background:rgba(151,183,163,.16);color:#cbded0}
+.candidate-animation-footer .candidate-animation-prepare:disabled{opacity:.45;cursor:not-allowed}
