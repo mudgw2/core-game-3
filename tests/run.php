@@ -1,30 +1,40 @@
 <?php
 declare(strict_types=1);
-
-require_once dirname(__DIR__, 2) . '/app/Http/EnvironmentWorldDataController.php';
-
-function environmentWorldRequest(array $query): array
-{
-    $_GET = $query;
-    http_response_code(200);
-    ob_start();
-    (new \Core\Http\EnvironmentWorldDataController())->show();
-    $body = (string)ob_get_clean();
-    return [http_response_code(), json_decode($body, true, 512, JSON_THROW_ON_ERROR)];
+$root=dirname(__DIR__);
+$files=[
+ '/index.php','/assets.php','/avatar-processing-save.php','/app/Core/Logger.php','/app/Core/Bootstrap.php',
+ '/app/Http/DiagnosticsController.php','/app/Http/AssetCatalogController.php','/app/Http/EnvironmentWorldDataController.php',
+ '/app/Modules/Universe/UniverseGenerator.php','/app/Modules/Universe/WorldGenerator.php',
+ '/app/Modules/Universe/WorldEnvironmentProfile.php','/app/Modules/Universe/PlanetaryGeographyGenerator.php',
+ '/app/Modules/Universe/PlanetaryTerrainGenerator.php','/app/Modules/Universe/PlanetaryClimateGenerator.php',
+ '/app/Http/GameController.php','/app/Http/AvatarProcessingController.php',
+ '/app/Http/CandidateAnimationSaveController.php','/config/app.php','/app/Views/game.php'
+];
+$failed=[];
+$phpOutput=[];
+foreach($files as $file){$out=[];$status=0;exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($root.$file).' 2>&1',$out,$status);
+ if($status!==0)$failed[]=$file.': '.implode("\n",$out);}
+foreach (['AssetCatalogControllerTest.php', 'CandidateAnimationSaveControllerTest.php', 'ProjectAssetBoundaryTest.php', 'EnvironmentWorldDataControllerTest.php', 'PlanetaryGenerationTest.php'] as $test) {
+ $phpTestOutput=[];$phpTestStatus=0;
+ exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/tests/php/'.$test).' 2>&1',$phpTestOutput,$phpTestStatus);
+ if($phpTestStatus!==0)$failed[]=$test.' failed: '.implode("\n",$phpTestOutput);
+ else $phpOutput[$test]=$phpTestOutput;
 }
-
-[$statusA, $first] = environmentWorldRequest(['seed' => '1337', 'system' => '1', 'world' => '1']);
-[$statusB, $second] = environmentWorldRequest(['seed' => '1337', 'system' => '1', 'world' => '1']);
-if ($statusA !== 200 || $statusB !== 200) throw new RuntimeException('Valid CORE world request did not return HTTP 200.');
-if ($first !== $second) throw new RuntimeException('Identical CORE generation inputs did not return identical world data.');
-if (!preg_match('/^WLD-[A-F0-9]{24}$/', $first['world']['seed'] ?? '')) throw new RuntimeException('World seed does not match the established CORE seed format.');
-if (!preg_match('/^[ABCDEX][0-9A-F]{7}$/', $first['world']['uwp'] ?? '')) throw new RuntimeException('Generated UWP is not an eight-character hexadecimal profile.');
-$environment = $first['environment'];
-if (!$environment['surface_water_allowed'] && (float)$environment['surface_hydrographics_fraction'] !== 0.0) throw new RuntimeException('Disallowed surface water has a non-zero hydrographics fraction.');
-if ($environment['ordinary_vegetation_allowed'] && ($environment['atmosphere_code'] < 4 || $environment['atmosphere_code'] > 9 || $environment['hydrographics_code'] < 1)) throw new RuntimeException('Ordinary vegetation eligibility violates CORE UWP rules.');
-
-[$invalidStatus, $invalid] = environmentWorldRequest(['seed' => ' ', 'system' => '1', 'world' => '1']);
-if ($invalidStatus !== 400 || !isset($invalid['error'])) throw new RuntimeException('Invalid seed was not rejected with a JSON error.');
-
-http_response_code(200);
-echo "EnvironmentWorldDataControllerTest passed.\n";
+$nodeOutput=[];$nodeStatus=0;
+$nodeCommand='node --test '.escapeshellarg($root.'/tests/js/PlayerAnimationController.test.mjs').' '.escapeshellarg($root.'/tests/js/PlayerController.test.mjs').' '.escapeshellarg($root.'/tests/js/AvatarOrientation.test.mjs').' 2>&1';
+exec($nodeCommand,$nodeOutput,$nodeStatus);
+if($nodeStatus!==0)$failed[]="JavaScript tests failed: ".implode("\n",$nodeOutput);
+$jsFiles=[
+ '/public/assets/js/main.js','/public/assets/js/core/GameRuntime.js',
+ '/public/assets/js/world/World.js','/public/assets/js/assets/AvatarLoader.js','/public/assets/js/assets/AvatarOrientation.js',
+ '/public/assets/js/assets/AssetBrowser.js','/public/assets/js/assets/CandidateAnimationProcessor.js','/public/assets/js/assets/GLBInspector.js',
+ '/public/assets/js/assets/ObjectPreviewLoader.js','/public/assets/js/player/PlayerController.js',
+ '/public/assets/js/player/PlayerAnimationController.js','/public/assets/js/camera/FollowCamera.js'
+];
+foreach($jsFiles as $file){$out=[];$status=0;exec('node --check '.escapeshellarg($root.$file).' 2>&1',$out,$status);
+ if($status!==0)$failed[]=$file.': '.implode("\n",$out);}
+if($failed){fwrite(STDERR,implode("\n\n",$failed)."\n");exit(1);}
+echo 'PHP syntax checks passed for '.count($files)." files.\n";
+foreach ($phpOutput as $output) echo implode("\n",$output)."\n";
+echo implode("\n",$nodeOutput)."\n";
+echo 'JavaScript syntax checks passed for '.count($jsFiles)." files.\n";
