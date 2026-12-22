@@ -43,8 +43,11 @@ final class AvatarBindDiagnosticController
             return;
         }
 
-        $directory = rtrim((string) ($this->config['log_directory'] ?? ''), DIRECTORY_SEPARATOR)
-            . DIRECTORY_SEPARATOR . 'avatar-bind-diagnostics';
+        $directory = (string) ($this->config['avatar_bind_diagnostic_directory'] ?? '');
+        if ($directory === '') {
+            $this->respond(500, ['success' => false, 'error' => 'Project diagnostic log directory is not configured.']);
+            return;
+        }
         if (!is_dir($directory) && !@mkdir($directory, 0750, true) && !is_dir($directory)) {
             $this->respond(500, ['success' => false, 'error' => 'Private diagnostic log directory could not be created.']);
             return;
