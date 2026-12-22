@@ -136,14 +136,29 @@ export class AssetBrowser {
   const intro=document.createElement('p');
   intro.textContent='Choose animation clips embedded in the approved CORE Humanoid GLB. All discovered clips will be selected by default.';
   const source=document.createElement('div');source.className='candidate-animation-source';source.textContent='Source: loading approved CORE Humanoid…';
+  const toolbar=document.createElement('div');toolbar.className='candidate-animation-toolbar';
+  const selectionCount=document.createElement('span');selectionCount.className='candidate-animation-selection-count';selectionCount.textContent='Loading animation list…';
+  const selectAll=document.createElement('button');selectAll.type='button';selectAll.textContent='Select All';
+  const selectNone=document.createElement('button');selectNone.type='button';selectNone.textContent='Deselect All';
   const choices=document.createElement('div');choices.className='candidate-animation-choices';
+  const updateSelection=()=>{
+   const inputs=[...choices.querySelectorAll('input[type="checkbox"]')];
+   const selected=inputs.filter(input=>input.checked).length;
+   selectionCount.textContent=selected+' of '+inputs.length+' animations selected';
+  };
+  selectAll.addEventListener('click',()=>{choices.querySelectorAll('input[type="checkbox"]').forEach(input=>input.checked=true);updateSelection();});
+  selectNone.addEventListener('click',()=>{choices.querySelectorAll('input[type="checkbox"]').forEach(input=>input.checked=false);updateSelection();});
+  choices.addEventListener('change',updateSelection);
+  toolbar.append(selectionCount,selectAll,selectNone);
   const note=document.createElement('p');note.className='candidate-animation-note';
-  note.textContent='Selection is not applied to the candidate yet. Blender retargeting/export is the next processing step; neither GLB is changed by this dialog.';
+  note.textContent='The animation selection is ready, but this build does not yet have a Blender worker connected. Preparing now would not modify the candidate. The next processing patch must add secure server-side retargeting and export.';
   const footer=document.createElement('div');footer.className='candidate-animation-footer';
+  const prepare=document.createElement('button');prepare.type='button';prepare.className='candidate-animation-prepare';prepare.textContent='Prepare Selected Animations';prepare.disabled=true;
+  prepare.title='Blender retargeting backend is not installed yet.';
   const close=document.createElement('button');close.type='button';close.className='candidate-animation-close';close.textContent='Close';
   close.addEventListener('click',()=>{backdrop.remove();if(this.animationModal===backdrop)this.animationModal=null;});
   backdrop.addEventListener('click',event=>{if(event.target===backdrop)close.click();});
-  footer.append(close);dialog.append(title,intro,source,choices,note,footer);backdrop.append(dialog);
+  footer.append(prepare,close);dialog.append(title,intro,source,toolbar,choices,note,footer);backdrop.append(dialog);
   document.body.append(backdrop);this.animationModal=backdrop;close.focus();
   try{
    const clips=await this.loadCoreAnimationClips();
@@ -156,9 +171,7 @@ export class AssetBrowser {
     const meta=document.createElement('small');meta.textContent=clip.duration+'s · '+clip.tracks+' tracks';
     label.append(input,text,meta);choices.append(label);
    }
-   const count=document.createElement('p');count.className='candidate-animation-count';
-   count.textContent='All '+clips.length+' CORE Humanoid animations are selected.';
-   choices.before(count);
+   updateSelection();
   }catch(error){
    source.textContent='Unable to read CORE Humanoid animation source.';
    note.textContent=error.message+' No files have been modified.';
