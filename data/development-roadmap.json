@@ -22,7 +22,7 @@
         "Verify identical inputs generate identical spherical terrain geometry.",
         "Add fixed legacy fixture parity and persistent baseline/gameplay-state separation."
       ],
-      "notes": "The endpoint supplies authoritative universe/world/UWP, geography, terrain definition, and climate. The workbench now renders a deterministic spherical Three.js terrain mesh from the server terrain seed and geographic water-cell records, with a separate ocean shell and generated starter island for fully hydrographic worlds. Automated Node tests cover determinism, spherical geometry, authoritative water mapping, and starter land. Remaining: fixed legacy fixture parity, higher-resolution geographic coastline refinement, climate/biome material integration, and persistent baseline/gameplay-state separation.",
+      "notes": "The endpoint supplies authoritative universe/world/UWP, geography, terrain definition, and climate. The workbench now renders a deterministic spherical Three.js terrain mesh from the server terrain seed and geographic water-cell records, with a separate ocean shell and generated starter island for fully hydrographic worlds. Automated Node tests cover determinism, spherical geometry, authoritative water mapping, and starter land. Remaining: fixed legacy fixture parity, coastline refinement, climate/biome material integration, and persistent baseline/gameplay-state separation.",
       "section": "environment"
     },
     {
