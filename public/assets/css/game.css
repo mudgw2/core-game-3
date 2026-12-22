@@ -134,3 +134,28 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
 #asset-panel .candidate-delete-action:hover:not(:disabled){
  border:0;
 }
+
+
+/* Compact, bounded candidate animation preparation dialog. */
+.candidate-animation-backdrop{align-items:center;overflow:hidden;padding:12px}
+.candidate-animation-modal{width:min(780px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px;gap:8px}
+.candidate-animation-modal>p{margin:0 0 2px}
+.candidate-animation-source{margin:4px 0;padding:8px;overflow-wrap:anywhere}
+.candidate-animation-list{flex:0 0 auto;min-width:0;border-top:1px solid rgba(185,205,195,.14);border-bottom:1px solid rgba(185,205,195,.14)}
+.candidate-animation-list>summary{position:sticky;top:0;z-index:1;display:flex;align-items:center;min-height:38px;padding:9px 30px 9px 10px;background:rgba(151,183,163,.12);color:#dce9df;font:11px ui-monospace,monospace;cursor:pointer;list-style-position:inside}
+.candidate-animation-list[open]>summary{margin-bottom:8px}
+.candidate-animation-list .candidate-animation-toolbar{margin:0 0 8px;padding:0 2px}
+.candidate-animation-list .candidate-animation-choices{max-height:min(34dvh,290px);min-height:0;overflow:auto;padding:2px 6px 8px 2px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.candidate-animation-rig-report{min-width:0;max-width:100%;overflow-wrap:anywhere;color:#c6d3cc;font-size:11px;line-height:1.5}
+.candidate-animation-rig-report>details{max-width:100%;min-width:0}
+.candidate-animation-rig-report>details>summary{padding:8px 10px;background:rgba(151,183,163,.1);color:#dce9df;cursor:pointer}
+.candidate-animation-rig-report pre{box-sizing:border-box;width:100%;max-width:100%;max-height:min(38dvh,340px);margin:8px 0 0;padding:10px;overflow:auto;overscroll-behavior:contain;white-space:pre;overflow-wrap:normal;background:rgba(0,0,0,.28);color:#d4e2d9;font:10px/1.45 ui-monospace,monospace}
+.candidate-animation-rig-report .candidate-core-diagnostic button{margin:8px 0 0;padding:7px 10px;background:rgba(151,183,163,.16);color:#e2eee5;cursor:pointer}
+.candidate-animation-note{margin:4px 0!important;overflow-wrap:anywhere}
+.candidate-animation-footer{position:sticky;bottom:-18px;z-index:2;flex:0 0 auto;margin:4px -20px -18px;padding:12px 20px 18px;background:linear-gradient(180deg,rgba(17,27,32,.88),#111b20 25%);border-top:1px solid rgba(185,205,195,.12)}
+@media(max-width:640px){
+ .candidate-animation-backdrop{align-items:flex-start;padding:8px}
+ .candidate-animation-modal{width:100%;max-height:calc(100dvh - 16px);padding:14px}
+ .candidate-animation-list .candidate-animation-choices{max-height:32dvh;grid-template-columns:1fr}
+ .candidate-animation-footer{bottom:-14px;margin:4px -14px -14px;padding:10px 14px 14px}
+}
