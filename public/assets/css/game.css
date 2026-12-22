@@ -113,3 +113,5 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
 
 .roadmap-nav-link{color:#c4d3cb;text-decoration:none;font:9px ui-monospace,monospace;letter-spacing:.08em}.roadmap-nav-link:hover{color:#fff;text-decoration:underline}
 @media(max-width:760px){.roadmap-nav-link{display:none}}
+
+.candidate-delete-action{align-self:center;margin-left:5px;padding:5px 8px;border:1px solid rgba(239,105,105,.5);border-radius:4px;background:rgba(130,35,35,.2);color:#f0b2b2;font:10px ui-monospace,monospace;cursor:pointer}.candidate-delete-action:hover:not(:disabled){background:rgba(180,45,45,.32);border-color:#ef7777;color:#fff}.candidate-delete-action:disabled{opacity:.45;cursor:wait}
