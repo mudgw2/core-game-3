@@ -152,7 +152,7 @@ export class AssetBrowser {
   if(!report.importable)return;button.disabled=true;button.textContent='Importing…';
   try{
    const response=await fetch(window.CORE_CONFIG.animationImportEndpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({filename:decodeURIComponent(new URL(asset.url,window.location.origin).pathname.split('/').pop()),metadata:report})});
-   const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||'Import failed.');
+   const responseText=await response.text();let result;try{result=JSON.parse(responseText);}catch(parseError){const contentType=response.headers.get('content-type')||'unknown';throw new Error('Import endpoint returned non-JSON content ('+response.status+', '+contentType+'). Check that animation-library-import.php is deployed and review the server response.');}if(!response.ok||!result.success)throw new Error(result.error||'Import failed ('+response.status+').');
    button.textContent='Imported';button.disabled=true;this.status.textContent='Animation library imported: '+result.name+'. '+result.clip_count+' clips registered.';
    this.discoveryReports.delete(asset.id);this.render();
   }catch(error){button.disabled=false;button.textContent='Import Library';this.status.textContent='Import failed: '+error.message;}
