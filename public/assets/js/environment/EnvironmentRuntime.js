@@ -43,8 +43,8 @@ export class EnvironmentRuntime {
     this.ambient=new THREE.HemisphereLight(0xc9d9e4,0x465044,1.35);this.scene.add(this.ambient);
     this.sun=new THREE.DirectionalLight(0xffe2b8,2.4);this.sun.position.set(-75,110,65);this.sun.castShadow=true;
     this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.camera.left=-140;this.sun.shadow.camera.right=140;this.sun.shadow.camera.top=140;this.sun.shadow.camera.bottom=-140;this.scene.add(this.sun);
-    this.camera.position.set(105,105,145);this.camera.lookAt(0,0,0);
-    this.target=new THREE.Vector3(0,0,0);this.distance=185;this.yaw=.63;this.pitch=.48;
+    this.target=new THREE.Vector3(0,0,0);this.distance=265;this.yaw=.72;this.pitch=.58;
+    this.camera.position.set(0,0,this.distance);this.camera.lookAt(this.target);
     this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.timer=new THREE.Timer();this.drag=null;this.disposed=false;this.surfaceMode=false;this.surfacePosition=new THREE.Vector3();this.surfaceUp=new THREE.Vector3(0,1,0);this.keys=new Set();this.surfaceYaw=0;this.surfacePitch=0;
     this.bindControls();this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.host);
     this.generate();this.applyTimeOfDay();this.applyFog();this.weather.set('clear',0);this.resize();this.animate();
@@ -87,7 +87,7 @@ export class EnvironmentRuntime {
       bind(id,'input',e=>{document.getElementById(out).textContent=format(e.target.value);if(id==='time-of-day')this.applyTimeOfDay();if(id==='fog-distance')this.applyFog();if(id==='wind-strength')this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24);});
     }
     bind('detail','change',()=>this.generate());
-    bind('reset-view','click',()=>{this.setSurfaceMode(false);this.yaw=.63;this.pitch=.48;this.distance=185;this.target.set(0,0,0);});
+    bind('reset-view','click',()=>{this.setSurfaceMode(false);this.yaw=.72;this.pitch=.58;this.distance=265;this.target.set(0,0,0);});
     bind('surface-mode','click',()=>this.setSurfaceMode(!this.surfaceMode));
     bind('wireframe-enabled','change',e=>this.terrain.setWireframe(e.target.checked));
     bind('fog-enabled','change',()=>this.applyFog());bind('weather-type','change',()=>this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24));
@@ -99,7 +99,7 @@ export class EnvironmentRuntime {
       this.inspectPointer(e);
     });
     canvas.addEventListener('pointerup',()=>this.drag=null);canvas.addEventListener('pointercancel',()=>this.drag=null);
-    canvas.addEventListener('wheel',e=>{if(!this.surfaceMode)this.distance=THREE.MathUtils.clamp(this.distance+e.deltaY*.18,65,390);e.preventDefault();},{passive:false});
+    canvas.addEventListener('wheel',e=>{if(!this.surfaceMode)this.distance=THREE.MathUtils.clamp(this.distance+e.deltaY*.18,125,430);e.preventDefault();},{passive:false});
     window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code)){this.keys.add(e.code);if(this.surfaceMode)e.preventDefault();}});
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
   }
@@ -167,13 +167,14 @@ export class EnvironmentRuntime {
     if(this.surfaceMode){this.updateSurface(delta);}else{
       const direction=new THREE.Vector3(Math.sin(this.yaw)*Math.cos(this.pitch),Math.sin(this.pitch),Math.cos(this.yaw)*Math.cos(this.pitch)).normalize();
       const desired=this.target.clone().addScaledVector(direction,this.distance);
-      const towardTarget=this.target.clone().sub(desired).normalize();
-      this.raycaster.set(desired,towardTarget);this.raycaster.far=this.distance;
-      const obstruction=this.terrain.mesh?this.raycaster.intersectObject(this.terrain.mesh,true)[0]:null;
-      if(obstruction)this.camera.position.copy(obstruction.point).addScaledVector(towardTarget,-3);
-      else this.camera.position.copy(desired);
+      // Orbit mode is an overview camera: do not clamp it to the near-side terrain.
+      // The previous collision ray placed the camera just above the planet surface,
+      // leaving the user looking across the horizon instead of seeing the world.
+      this.camera.position.copy(desired);
       this.camera.up.set(0,1,0);this.camera.lookAt(this.target);
     }this.weather.update(delta);this.renderer.render(this.scene,this.camera);
+    const cameraReadout=document.getElementById('camera-readout');
+    if(cameraReadout){const altitude=Math.max(0,this.camera.position.length()-100);cameraReadout.textContent=this.surfaceMode?'CAMERA: SURFACE · WASD / DRAG':`CAMERA: ORBIT · ALTITUDE ${altitude.toFixed(1)} · DISTANCE ${this.distance.toFixed(0)}`;}
   }
   dispose(){this.disposed=true;this.resizeObserver?.disconnect();this.terrain.dispose();this.weather.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
 }
