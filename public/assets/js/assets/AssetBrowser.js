@@ -2,6 +2,7 @@ import {GLBInspector} from './GLBInspector.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {AnimationMixer,PropertyBinding} from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js';
 
 const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
 const ANIMATION_LIBRARY_PREFIX = '/core-game-3/public/assets/animations/libraries/';
@@ -9,7 +10,7 @@ const ANIMATION_LIBRARY_PREFIX = '/core-game-3/public/assets/animations/librarie
 export class AssetBrowser {
  constructor({endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar}){
   Object.assign(this,{endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar});
-  this.assets=[];this.category='avatar';this.discoveryReports=new Map();this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;this.coreAnimationClips=null;this.processingPreflight=null;this.animationLibraryCompatibility=new Map();
+  this.assets=[];this.category='avatar';this.discoveryReports=new Map();this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;this.coreAnimationClips=null;this.processingPreflight=null;this.animationLibraryCompatibility=new Map();this.animationProcessor=new CandidateAnimationProcessor();
   this.onSearch=()=>this.render();this.onFilter=event=>{
    const button=event.target.closest('button[data-category]');if(!button)return;
    this.category=button.dataset.category;
@@ -233,7 +234,7 @@ export class AssetBrowser {
   if(!source)throw new Error('The approved CORE Humanoid GLB was not found in the avatar catalog.');
   const gltf=await new GLTFLoader().loadAsync(source.url);
   this.coreAnimationClips=(gltf.animations||[]).map((clip,index)=>({
-   name:clip.name||'Animation '+(index+1),duration:Number(clip.duration.toFixed(3)),tracks:clip.tracks.length
+   index,name:clip.name||'Animation '+(index+1),duration:Number(clip.duration.toFixed(3)),tracks:clip.tracks.length
   }));
   if(!this.coreAnimationClips.length)throw new Error('CORE Humanoid contains no embedded animation clips.');
   return this.coreAnimationClips;
@@ -299,7 +300,7 @@ export class AssetBrowser {
     this.animationLibraryCompatibility.set(library.id,summary);
     if(result.compatible){
      const clips=(result.sourceGltf.animations||[]).map((clip,index)=>({
-      name:clip.name||'Animation '+(index+1),duration:Number(clip.duration.toFixed(3)),tracks:clip.tracks.length
+      index,name:clip.name||'Animation '+(index+1),duration:Number(clip.duration.toFixed(3)),tracks:clip.tracks.length
      }));
      if(clips.length)return {selected:{...summary,clips},results};
     }
@@ -335,10 +336,12 @@ export class AssetBrowser {
   const choices=document.createElement('div');choices.className='candidate-animation-choices';
   const rigPanel=document.createElement('div');rigPanel.className='candidate-animation-rig-report';
   rigPanel.textContent='Evaluating animation-library skeletons against this candidate…';
+  let prepareState=()=>{};
   const updateSelection=()=>{
    const inputs=[...choices.querySelectorAll('input[type="checkbox"]')];
    const selected=inputs.filter(input=>input.checked).length;
    selectionCount.textContent=selected+' of '+inputs.length+' animations selected';
+   prepareState();
   };
   selectAll.addEventListener('click',()=>{choices.querySelectorAll('input[type="checkbox"]').forEach(input=>input.checked=true);updateSelection();});
   selectNone.addEventListener('click',()=>{choices.querySelectorAll('input[type="checkbox"]').forEach(input=>input.checked=false);updateSelection();});
@@ -348,7 +351,28 @@ export class AssetBrowser {
   note.textContent='Checking server-side processing prerequisites…';
   const footer=document.createElement('div');footer.className='candidate-animation-footer';
   const prepare=document.createElement('button');prepare.type='button';prepare.className='candidate-animation-prepare';prepare.textContent='Prepare Selected Animations';prepare.disabled=true;
-  prepare.title='Processing is not configured.';
+  prepare.title='Waiting for animation compatibility and server checks.';
+  let selectedSource=null,clipsReady=false,serverReady=false,isPreparing=false;
+  prepareState=()=>{
+   const hasSelection=[...choices.querySelectorAll('input[type="checkbox"]')].some(input=>input.checked);
+   prepare.disabled=!(clipsReady&&serverReady&&hasSelection&&!isPreparing);
+   prepare.title=prepare.disabled?'Select at least one clip and wait for all checks to pass.':'Retarget and export the selected clips into a separate candidate GLB.';
+  };
+  prepare.addEventListener('click',async()=>{
+   if(prepare.disabled||!selectedSource)return;
+   const clipIndexes=[...choices.querySelectorAll('input[type="checkbox"]:checked')].map(input=>Number(input.value));
+   isPreparing=true;prepareState();close.disabled=true;
+   try{
+    const result=await this.animationProcessor.process({candidate:asset,source:selectedSource,clipIndexes,onProgress:message=>{note.textContent=message;}});
+    note.textContent='Processed candidate saved: '+result.filename+' · '+result.clipCount+' animations · '+result.matchedBones+'/'+result.boneCount+' bones mapped · '+this.formatSize(result.bytes)+'. Original candidate was not changed.';
+    source.textContent='Processed output: '+result.url;
+    await this.load();
+   }catch(error){
+    note.textContent='Processing failed: '+error.message+' The original candidate was not modified.';
+   }finally{
+    isPreparing=false;close.disabled=false;prepareState();
+   }
+  });
   const close=document.createElement('button');close.type='button';close.className='candidate-animation-close';close.textContent='Close';
   close.addEventListener('click',()=>{backdrop.remove();if(this.animationModal===backdrop)this.animationModal=null;});
   backdrop.addEventListener('click',event=>{if(event.target===backdrop)close.click();});
@@ -372,13 +396,13 @@ export class AssetBrowser {
    choices.replaceChildren();
    for(const clip of chosen.clips){
     const label=document.createElement('label'),input=document.createElement('input');
-    input.type='checkbox';input.value=clip.name;input.checked=true;
+    input.type='checkbox';input.value=String(clip.index);input.checked=true;
     input.dataset.sourceId=chosen.asset?.id||'core-humanoid';
     const text=document.createElement('span');text.textContent=clip.name;
     const meta=document.createElement('small');meta.textContent=clip.duration+'s · '+clip.tracks+' tracks';
     label.append(input,text,meta);choices.append(label);
    }
-   updateSelection();
+   selectedSource=chosen.asset;clipsReady=true;updateSelection();
    rigPanel.replaceChildren();
    const heading=document.createElement('strong');
    heading.textContent=chosen.fallback?'Library compatibility · no match':'Library compatibility · '+chosen.asset.name+' PASSED';
@@ -401,19 +425,22 @@ export class AssetBrowser {
    }
   })().catch(error=>{
    if(this.animationModal!==backdrop)return;
+   clipsReady=false;selectedSource=null;
    source.textContent='Animation source selection failed.';
    note.textContent=error.message+' No files have been modified.';
+   prepareState();
   });
   const preflightTask=this.loadProcessingPreflight().then(preflight=>{
    if(this.animationModal!==backdrop)return;
    this.processingPreflight=preflight;
-   note.textContent=preflight.blockers.join(' ')||'Server checks passed, but the retarget/export worker is not implemented.';
-   prepare.disabled=true;
-   prepare.title='The secure retarget/export worker has not been implemented yet.';
+   serverReady=preflight.can_process===true;
+   note.textContent=preflight.blockers.join(' ')||(serverReady?'Server checks passed. Select animations and prepare a separate processed candidate.':'Server is not ready to save processed candidates.');
+   prepareState();
   }).catch(error=>{
    if(this.animationModal!==backdrop)return;
+   serverReady=false;
    note.textContent='Server processing checks could not be read: '+error.message+' Animation clips can still be reviewed; no files have been modified.';
-   prepare.disabled=true;
+   prepareState();
   });
   await Promise.allSettled([clipTask,preflightTask]);
  }
