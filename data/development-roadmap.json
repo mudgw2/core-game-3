@@ -86,6 +86,22 @@
         "Record relevant commits and test notes when available.",
         "Do not mark a task complete until verified."
       ]
+    },
+    {
+      "id": "candidate-management",
+      "title": "Candidate file management",
+      "area": "Asset Browser",
+      "status": "needs_testing",
+      "priority": "medium",
+      "description": "Allow users to safely remove unwanted unapproved candidate GLBs from the workbench.",
+      "acceptance": [
+        "Delete action is available only for candidate assets.",
+        "Require explicit confirmation before permanent deletion.",
+        "Server validates same-origin request and confines deletion to the configured candidate directory.",
+        "Refresh candidate list and selection state after deletion.",
+        "Approved avatars, animation libraries, and discovery files cannot be deleted through this endpoint."
+      ],
+      "notes": "Delete button and server endpoint are implemented; verify against a test candidate on the Apache server before marking complete."
     }
   ]
 }
