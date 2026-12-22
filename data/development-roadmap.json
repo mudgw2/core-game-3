@@ -9,7 +9,7 @@
       "title": "Authoritative UWP and hierarchical seed integration",
       "area": "Environment / World Generation",
       "phase": "Phase 1 — World data foundation",
-      "status": "blocked",
+      "status": "in_progress",
       "priority": "critical",
       "blocksEnvironment": true,
       "description": "Connect the Three.js Environment Workbench to PHP-owned world identity, validated UWP profiles, deterministic seed resolution, and generated-baseline data. Do not duplicate domain generation in the browser.",
@@ -23,7 +23,7 @@
         "Ensure Three.js consumes the authoritative payload and does not invent UWP values or seed derivation.",
         "Verify baseline regeneration never overwrites persistent gameplay changes."
       ],
-      "notes": "Blocked on specification decisions explicitly left open in docs/obsidian/CORE - Data Architecture/CORE - Seeds and UWP.md and DEC-006. The current Environment Workbench is a local terrain sandbox, not an authoritative CORE world generator. See docs/environment-world-data-integration.md.",
+      "notes": "The first server-owned integration slice is implemented in app/Http/EnvironmentWorldDataController.php. It ports CORE legacy universe/system/world seed derivation, Traveller-style UWP generation, and the shared atmosphere/hydrographics eligibility rules into a read-only JSON endpoint. The workbench now requests this payload and displays the resolved identity/UWP. Remaining: parity tests against legacy CORE fixtures, complete physical/moon profile parity, persistent geography/terrain/climate generation, and replacement of the current renderer preview with the authoritative spherical terrain definitions. Persistent gameplay state is not yet part of this dev endpoint.",
       "section": "environment"
     },
     {
