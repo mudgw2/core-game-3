@@ -79,6 +79,19 @@ function remapAnimationTracks(clip,sourceByName,targetBySourceName){
  }
  return {tracks,unresolved};
 }
+function normalizeExporterTrackBindings(clip,targetBones){
+ const boneByName=new Map(targetBones.map(bone=>[bone.name,bone]));
+ let converted=0;
+ for(const track of clip.tracks){
+  const match=track.name.match(/^\\.bones\\[([^\\]]+)\\]\\.(position|quaternion|rotation|scale)(?:\\[(\\d+)\\])?$/);
+  if(!match)continue;
+  const bone=boneByName.get(match[1]);
+  if(!bone)throw new Error('Retargeted animation track references missing candidate bone "'+match[1]+'".');
+  track.name=bone.name+'.'+match[2]+(match[3]!==undefined?'['+match[3]+']':'');
+  converted++;
+ }
+ return converted;
+}
 function validateClipTargets(root,clip,stage='Retargeted'){
  if(!clip.tracks.length)throw new Error(stage+' clip "'+clip.name+'" contains no tracks.');
  for(const track of clip.tracks){
@@ -189,6 +202,10 @@ export class CandidateAnimationProcessor{
      const sample=original.tracks.slice(0,8).map(track=>track.name).join(', ');
      throw new Error('Animation "'+(original.name||index)+'" produced no retargeted tracks. Source clip has '+original.tracks.length+' tracks; '+fallback.unresolved.length+' could not be mapped to candidate bones. Sample source tracks: '+(sample||'(none)')+'. The clip may target a separate armature or use non-bone node names.');
     }
+   }
+   const exporterBindings=normalizeExporterTrackBindings(clip,targetBones);
+   if(exporterBindings===0&&clip.tracks.some(track=>/^\\.bones\\[/.test(track.name))){
+    throw new Error('Animation "'+(original.name||index)+'" still contains non-exportable skeleton.bones track bindings.');
    }
    clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/]/g,' ').replace(/[\\x00-\\x1f]/g,' ').trim()||'Animation '+(index+1);
    validateClipTargets(targetRoot,clip);
