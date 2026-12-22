@@ -46,7 +46,7 @@ The legacy generation modules are now connected end-to-end through the developme
 3. Apply terrain parameters such as spherical domain warping, elevation scale, ocean depth, mountain/hill thresholds, and deterministic spawn-land placement in the renderer.
 4. Add the persistent baseline/persistent-state boundary before any regeneration or save operation.
 
-The visible mesh is still a local planar preview, not the generated spherical terrain. It now receives the authoritative terrain seed and selected terrain parameters, but the browser has not yet implemented the legacy spherical terrain model. Do not mark terrain parity complete.
+The Environment Workbench now renders a spherical Three.js planetary mesh. The renderer uses the server-provided terrain seed and parameter set, projects the authoritative geography grid onto latitude/longitude cells, applies water/land classification, and creates a separate ocean shell. Fully hydrographic worlds use the server-defined deterministic starter-island location. This is a deterministic spherical rendering implementation of the authoritative generation records; it is not a baked legacy heightmap. Fixed-fixture parity, coastline refinement, biome integration, and persistence remain outstanding.
 
 ## Authority and boundaries
 
