@@ -87,7 +87,8 @@ export class AssetBrowser {
     remove.textContent='Delete';remove.setAttribute('aria-label','Delete candidate '+asset.name);
     remove.disabled=this.busyId===asset.id;remove.addEventListener('click',event=>{event.stopPropagation();this.deleteCandidate(asset,remove);});
     row.append(remove);
-    if(/-processed-[a-f0-9]{8,}/i.test(asset.name)){
+    const candidatePath=decodeURIComponent(new URL(asset.url,window.location.origin).pathname);
+    if(/-processed-[a-f0-9]{8,}/i.test(asset.name+' '+candidatePath)){
      const diagnose=document.createElement('button');diagnose.type='button';diagnose.className='candidate-animation-action';
      diagnose.textContent='Analyze Retargeting';diagnose.setAttribute('aria-label','Analyze retargeted animation data for '+asset.name);
      diagnose.addEventListener('click',event=>{event.stopPropagation();this.diagnoseProcessedCandidate(asset,diagnose);});
