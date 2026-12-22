@@ -388,7 +388,9 @@ function retargetClipRelativeToRestPose(clip,sourceRoot,targetRoot,sourceBones,t
       const index=(keyIndex*slots+slot)*3;
       vector.set(values[index],values[index+1],values[index+2]);
       if(!cubic||slot===1)vector.sub(sourceBone.position);
-      // Root translations are already expressed in the source scene's root frame;\n      // both source and target roots have no bone parent-frame conversion.\n      vector.applyQuaternion(new Quaternion());
+      // Root translations are already expressed in the source scene's root frame;
+      // both source and target roots have no bone parent-frame conversion.
+      vector.applyQuaternion(new Quaternion());
       if(!cubic||slot===1)vector.add(targetBone.position);
       vector.toArray(values,index);
      }
@@ -410,7 +412,8 @@ function retargetClipRelativeToRestPose(clip,sourceRoot,targetRoot,sourceBones,t
  if(mappedBoneTracks<8||coverage<0.95){
   throw new Error('Animation "'+(clip.name||'unnamed')+'" failed rest-relative retargeting: '+mappedBoneTracks+'/'+clip.tracks.length+' tracks mapped ('+Math.round(coverage*100)+'%). Unresolved tracks: '+unresolved.slice(0,8).join(', ')+'. No processed GLB was saved.');
  }
- tracks.push(...rotationTracks);\n const result=clip.clone();result.tracks=tracks;
+ tracks.push(...rotationTracks);
+ const result=clip.clone();result.tracks=tracks;
  return {clip:result,mappedBoneTracks,sourceTrackCount:clip.tracks.length};
 }
 function normalizeExporterTrackBindings(clip,targetBones){
