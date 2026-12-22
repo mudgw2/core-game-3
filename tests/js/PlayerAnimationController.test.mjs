@@ -77,3 +77,28 @@ test('does not restart the same animation every frame',()=>{
  controller.setState('walk');
  assert.equal(action.playCount,plays);
 });
+
+
+test('maps UAL1 Standard library clip names to player movement states',()=>{
+ const libraryClips=[
+  'Idle_Loop','Walk_Loop','Walk_Formal_Loop','Sprint_Loop','Jump_Start',
+  'Jump_Loop','Jump_Land','Crouch_Idle_Loop','Crouch_Fwd_Loop'
+ ].map(name=>({name,duration:1}));
+ const mixer=new FakeMixer();
+ const controller=new PlayerAnimationController(mixer,libraryClips,{record(){}},2200,2201);
+ assert.equal(controller.currentAction.clip.name,'Idle_Loop');
+ controller.setState('walk');
+ assert.equal(controller.currentAction.clip.name,'Walk_Loop');
+ controller.setState('run');
+ assert.equal(controller.currentAction.clip.name,'Sprint_Loop');
+ controller.setState('jump_start');
+ assert.equal(controller.currentAction.clip.name,'Jump_Start');
+ mixer.finishCurrent();
+ assert.equal(controller.currentAction.clip.name,'Jump_Loop');
+ controller.setState('crouch_idle');
+ assert.equal(controller.currentAction.clip.name,'Crouch_Idle_Loop');
+ controller.setState('crouch_walk');
+ assert.equal(controller.currentAction.clip.name,'Crouch_Fwd_Loop');
+ controller.setState('crawl');
+ assert.equal(controller.currentAction.clip.name,'Crouch_Fwd_Loop');
+});
