@@ -1,6 +1,6 @@
 {
   "title": "CORE 3.0 Development Roadmap",
-  "updated": "2026-12-21",
+  "updated": "2026-12-22",
   "items": [
     {
       "id": "avatar-core-humanoid",
@@ -15,7 +15,7 @@
         "Validate skeleton hierarchy, bone orientation, skin weights, and mesh binding.",
         "Pass the game's animation-state controller and movement tests."
       ],
-      "notes": "Current retargeting can produce animated GLBs, but that alone does not establish full CORE Humanoid compatibility."
+      "notes": "A strict CORE Humanoid reference gate now checks candidate bone coverage, parent hierarchy, and neutral local bone orientation before animation export. This prevents incompatible candidates from being labeled usable; it does not yet convert a mismatched candidate into the reference rest pose. Geometry-preserving rest-pose adaptation and end-to-end game validation remain outstanding."
     },
     {
       "id": "avatar-neutral-pose",
@@ -28,7 +28,8 @@
         "Neutral pose matches the reference rest pose.",
         "No unintended pose offset when no animation is playing.",
         "Verify after exporting and reloading the processed GLB."
-      ]
+      ],
+      "notes": "The processor now rejects rest-orientation mismatches against the approved CORE Humanoid reference. The next stage must safely adapt supported candidates while preserving their geometry and skinning, then verify the exported neutral pose."
     },
     {
       "id": "avatar-skeleton",
