@@ -62,7 +62,6 @@ function collectBindDiagnostics(root,label){
  root.updateMatrixWorld(true);
  return skinnedMeshes(root).map((mesh,index)=>{
   mesh.updateMatrixWorld(true);
-  const box=mesh.geometry?new (mesh.geometry.boundingBox?.constructor||Object)( ):null;
   if(mesh.geometry&&!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
   const bounds=mesh.geometry?.boundingBox;
   return {
