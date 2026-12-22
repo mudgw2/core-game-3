@@ -385,7 +385,7 @@ export class AssetBrowser {
    const detail=document.createElement('p');
    detail.textContent=chosen.fallback
     ?libraryCheck.results.length+' imported libraries checked; none met the rig-name, mapped-track and hierarchy thresholds.'
-    :'Mapped '+chosen.mapped+'/'+chosen.totalTracks+' animation tracks ('+Math.round(chosen.trackCoverage*100)+'%); '+chosen.matched+'/'+chosen.targetCount+' candidate bones matched ('+Math.round(chosen.targetCoverage*100)+'%).';
+    :'Mapped '+chosen.mappedTracks+'/'+chosen.totalTracks+' animation tracks ('+Math.round(chosen.trackCoverage*100)+'%); '+chosen.matched+'/'+chosen.targetCount+' candidate bones matched ('+Math.round(chosen.targetCoverage*100)+'%).';
    rigPanel.append(heading,detail);
    if(libraryCheck.results.length){
     const details=document.createElement('details'),summary=document.createElement('summary');
