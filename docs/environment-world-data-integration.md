@@ -41,12 +41,21 @@ Implemented:
 
 The legacy generation modules are now connected end-to-end through the development endpoint. Remaining work:
 
+Implemented in this slice:
+- A dedicated `SphericalTerrainGenerator` creates a deterministic Three.js sphere from the server terrain seed.
+- The renderer maps the returned geography cells onto a spherical latitude/longitude surface and applies their authoritative water/land classification.
+- A separate ocean shell provides a consistent sea level while land relief rises above it.
+- Terrain elevation, ocean depth, domain warping, mountain/hill thresholds, and detail frequency are read from the server terrain definition.
+- Fully hydrographic worlds receive the server-defined deterministic starter island.
+- The workbench reports spherical mesh metrics and geographic pointer coordinates.
+
+Remaining work:
 1. Add fixed-fixture parity tests against the exact legacy generator version and settings (including Universe seed `1337` → System 01 → World 01-5).
-2. Replace the current planar Three.js demonstration height field with a spherical renderer that consumes the authoritative geography and terrain definition.
-3. Apply terrain parameters such as spherical domain warping, elevation scale, ocean depth, mountain/hill thresholds, and deterministic spawn-land placement in the renderer.
+2. Refine coastlines and spherical projection so geographic cell boundaries are smooth and globally area-consistent.
+3. Integrate climate and UWP eligibility into biome/material selection, vegetation, and weather.
 4. Add the persistent baseline/persistent-state boundary before any regeneration or save operation.
 
-The Environment Workbench now renders a spherical Three.js planetary mesh. The renderer uses the server-provided terrain seed and parameter set, projects the authoritative geography grid onto latitude/longitude cells, applies water/land classification, and creates a separate ocean shell. Fully hydrographic worlds use the server-defined deterministic starter-island location. This is a deterministic spherical rendering implementation of the authoritative generation records; it is not a baked legacy heightmap. Fixed-fixture parity, coastline refinement, biome integration, and persistence remain outstanding.
+This is the first spherical renderer consuming authoritative generation records; it is not a baked legacy heightmap or final terrain parity. Browser visual acceptance and further coastline/biome refinement remain outstanding.
 
 ## Authority and boundaries
 
@@ -89,4 +98,4 @@ CORE 3.0 now includes the legacy CORE generator implementations under `app/Modul
 - `PlanetaryTerrainGenerator.php` — persistent terrain-generation definition, including deterministic terrain seed and fully-hydrographic starter-island rule.
 - `PlanetaryClimateGenerator.php` — independent climate baseline and moisture seed.
 
-The universe and world generators are direct ports from `mudgw2/Core-Game`; the geography, terrain, and climate modules are also ported from that source. The endpoint now calls these modules and returns their generated records. The endpoint regression test verifies deterministic payload shape, world physical/moon data, geography dimensions, and seed continuity. The renderer consumes the terrain seed and selected terrain parameters, but remains a planar preview; spherical rendering and fixed-fixture parity remain outstanding.
+The universe and world generators are direct ports from `mudgw2/Core-Game`; the geography, terrain, and climate modules are also ported from that source. The endpoint now calls these modules and returns their generated records. The endpoint regression test verifies deterministic payload shape, world physical/moon data, geography dimensions, and seed continuity. Node tests verify deterministic spherical geometry, geography-driven water coverage, and starter-island placement. The spherical renderer is implemented, while fixed-fixture parity and browser visual acceptance remain outstanding.
