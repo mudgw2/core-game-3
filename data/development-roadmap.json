@@ -1,107 +1,161 @@
 {
   "title": "CORE 3.0 Development Roadmap",
   "updated": "2026-12-22",
+  "focus": "Environment development",
+  "decision": "Avatar retargeting is no longer a prerequisite for environment work. Use the existing approved CORE Humanoid GLB as the temporary environment-test actor. Keep its own compatible clips when available; do not block terrain, camera, movement, ground contact, or collision work on cross-rig conversion.",
   "items": [
     {
-      "id": "avatar-core-humanoid",
-      "title": "CORE Humanoid avatar compatibility",
-      "area": "Avatar Processing",
+      "id": "environment-integrated-proof",
+      "title": "Integrated environment development page",
+      "area": "Environment / Runtime",
+      "phase": "Phase 1 — Active",
       "status": "in_progress",
       "priority": "critical",
-      "description": "Make processed candidates behave like the approved CORE Humanoid reference avatar and meet the game's runtime requirements.",
+      "blocksEnvironment": true,
+      "description": "Move the workbench from a flat model-test floor toward the first navigable CORE environment proof.",
       "acceptance": [
-        "Preserve the candidate's appearance and geometry.",
-        "Match the CORE Humanoid neutral/rest-pose expectations.",
-        "Validate skeleton hierarchy, bone orientation, skin weights, and mesh binding.",
-        "Pass the game's animation-state controller and movement tests."
+        "Render a real GLB avatar at a consistent, measured world scale.",
+        "Add visible ground/terrain, sky or atmosphere, and intentional scene lighting.",
+        "Place the avatar correctly relative to the ground and maintain ground contact.",
+        "Provide usable camera and input controls in the integrated scene.",
+        "Demonstrate movement and basic collision/navigation constraints.",
+        "Verify initialization, resize, reload, cleanup, and useful diagnostics in the actual browser."
       ],
-      "notes": "A geometry-preserving rest-pose adaptation stage now maps candidate bones to CORE Humanoid local transforms and compensates inverse bind matrices to preserve the candidate's existing rest-pose skinning. The processor then revalidates orientation and hierarchy before retargeting. This is an initial adapter and still requires real GLB testing, exported skin-pose comparison, and in-game animation verification."
+      "notes": "This is now the primary milestone. Build the environment independently of cross-rig animation retargeting."
     },
     {
-      "id": "avatar-neutral-pose",
-      "title": "Preserve neutral T-pose / rest pose",
-      "area": "Avatar Processing",
-      "status": "needs_work",
-      "priority": "critical",
-      "description": "Ensure processing does not replace or corrupt the candidate's neutral pose while adding animation clips.",
-      "acceptance": [
-        "Neutral pose matches the reference rest pose.",
-        "No unintended pose offset when no animation is playing.",
-        "Verify after exporting and reloading the processed GLB."
-      ],
-      "notes": "The processor now attempts reference rest-transform adaptation with inverse-bind compensation before the strict neutral-pose validation. Export/reload skin deformation and game runtime verification remain outstanding."
-    },
-    {
-      "id": "avatar-skeleton",
-      "title": "Skeleton and skin-binding validation",
-      "area": "Avatar Processing",
+      "id": "environment-terrain-foundation",
+      "title": "Terrain and world foundation",
+      "area": "Environment / World",
+      "phase": "Phase 1 — Active",
       "status": "planned",
       "priority": "high",
-      "description": "Validate one coherent compatible skeleton mapping and correct mesh skinning before saving a processed candidate.",
+      "blocksEnvironment": true,
+      "description": "Replace the measurement-only floor with a modular environment foundation that can support terrain iteration.",
       "acceptance": [
-        "Validate bone names, hierarchy, parent relationships, and rest transforms.",
-        "Validate skin indices and weights.",
-        "Reject unsupported independent skeletons with actionable diagnostics."
+        "Keep terrain/world construction in dedicated modules, separate from page composition.",
+        "Provide a stable ground surface and a height-query interface for player placement.",
+        "Support lighting, sky/atmosphere, and surrounding environment elements.",
+        "Dispose of generated geometries, materials, and other owned resources cleanly."
       ]
     },
     {
-      "id": "avatar-animation-states",
-      "title": "CORE movement animation coverage",
-      "area": "Animation Runtime",
+      "id": "environment-player-navigation",
+      "title": "Player ground contact and navigation",
+      "area": "Player / Physics",
+      "phase": "Phase 1 — Active",
+      "status": "planned",
+      "priority": "high",
+      "blocksEnvironment": true,
+      "description": "Make the player move reliably through the environment before adding advanced world systems.",
+      "acceptance": [
+        "Movement remains relative to the character's facing direction.",
+        "The player remains grounded on the current test terrain.",
+        "Basic collision prevents movement through the ground and configured blockers.",
+        "Camera orbit and zoom remain independent of player movement.",
+        "Movement behavior is checked in the integrated browser scene."
+      ]
+    },
+    {
+      "id": "environment-runtime-acceptance",
+      "title": "Environment runtime acceptance",
+      "area": "Testing / Diagnostics",
+      "phase": "Phase 1 — Active",
+      "status": "planned",
+      "priority": "high",
+      "blocksEnvironment": true,
+      "description": "Establish a repeatable browser acceptance gate for the first integrated environment.",
+      "acceptance": [
+        "Record the tested build/commit and browser/runtime details.",
+        "Verify startup, model loading, movement, resize, reload, and cleanup.",
+        "Inspect browser errors and private server diagnostics.",
+        "Record observed defects separately from untested assumptions."
+      ]
+    },
+    {
+      "id": "avatar-temporary-baseline",
+      "title": "Use approved CORE Humanoid as environment test actor",
+      "area": "Avatar / Runtime",
+      "phase": "Phase 1 — Support",
       "status": "needs_testing",
       "priority": "high",
-      "description": "Confirm processed avatars support the animation states used by the game.",
+      "blocksEnvironment": true,
+      "description": "Use the existing approved CORE Humanoid asset as the stable player visual while environment work proceeds.",
       "acceptance": [
-        "Idle and locomotion transitions work.",
-        "Walk and run work in their expected directions.",
-        "Jump start, airborne, and landing work.",
-        "Crouch idle, crouch movement, and crawl work.",
-        "No missing clips or broken transitions."
-      ]
+        "Load public/assets/models/avatars/core-humanoid.glb through the approved-avatar path.",
+        "Verify visible scale, orientation, materials, and ground placement in the integrated scene.",
+        "Use only animation clips already compatible with this asset; a full retargeted animation set is not required for the environment milestone.",
+        "Keep candidate GLBs separate and unapproved."
+      ],
+      "notes": "The asset exists in the approved avatar directory, but actual browser acceptance is still outstanding. If its clips are absent or unsuitable, keep the actor unanimated while validating environment movement."
     },
     {
-      "id": "avatar-end-to-end",
-      "title": "End-to-end processed avatar verification",
-      "area": "Testing",
-      "status": "planned",
-      "priority": "high",
-      "description": "Test a newly processed candidate in the actual CORE workbench/game runtime before treating it as usable.",
+      "id": "avatar-retargeting-deferred",
+      "title": "Cross-rig animation retargeting",
+      "area": "Avatar Processing",
+      "phase": "Deferred — Revisit after environment proof",
+      "status": "deferred",
+      "priority": "low",
+      "blocksEnvironment": false,
+      "description": "Automatically convert animation libraries from unrelated rigs onto CORE Humanoid-compatible candidate avatars.",
       "acceptance": [
-        "Reload exported GLB successfully.",
-        "Run neutral-pose and animation playback checks.",
-        "Exercise movement controls in-game.",
-        "Keep original candidate unchanged on failure.",
-        "Only mark compatible after all checks pass."
-      ]
+        "Reopen only when there is a concrete avatar/library pair and a reproducible test case.",
+        "Require a repeatable visual acceptance test, not only quaternion or bind-pose diagnostics.",
+        "Keep the source candidate unchanged and save converted output separately.",
+        "Do not make this capability a prerequisite for environment development."
+      ],
+      "notes": "Paused after repeated distorted output despite multiple retargeting approaches. Preserve the current processor and diagnostics as experimental tooling; stop spending the environment milestone on further speculative conversion patches."
     },
     {
-      "id": "roadmap-maintenance",
-      "title": "Keep roadmap current with development",
-      "area": "Project Management",
-      "status": "in_progress",
-      "priority": "medium",
-      "description": "Use this page as the shared checklist for remaining patches, planned additions, and verification.",
+      "id": "avatar-candidate-compatibility-deferred",
+      "title": "Candidate neutral-pose and skeleton compatibility",
+      "area": "Avatar Processing",
+      "phase": "Deferred — Revisit with retargeting",
+      "status": "deferred",
+      "priority": "low",
+      "blocksEnvironment": false,
+      "description": "Validate and adapt arbitrary candidate GLB rest poses, skeleton hierarchy, skin binding, and inverse bind matrices for CORE Humanoid.",
       "acceptance": [
-        "Update status when work starts or finishes.",
-        "Record relevant commits and test notes when available.",
-        "Do not mark a task complete until verified."
-      ]
+        "Reopen alongside a specific candidate conversion effort.",
+        "Verify actual skinned geometry and joint behavior in the browser.",
+        "Do not promote candidates to approved avatars based only on heuristic or static diagnostics."
+      ],
+      "notes": "Not required while the approved CORE Humanoid asset is used as the temporary environment actor."
+    },
+    {
+      "id": "avatar-animation-coverage-deferred",
+      "title": "Full CORE animation-state coverage",
+      "area": "Animation Runtime",
+      "phase": "Deferred — Revisit after environment proof",
+      "status": "deferred",
+      "priority": "low",
+      "blocksEnvironment": false,
+      "description": "Complete idle, walk, run, jump, crouch, crawl, and transition coverage across multiple avatar rigs.",
+      "acceptance": [
+        "First establish the environment movement and ground-contact baseline.",
+        "Prefer each avatar's own compatible clips when available.",
+        "Treat cross-rig conversion as a separate optional pipeline.",
+        "Verify each supported state visually in the actual runtime."
+      ],
+      "notes": "Basic environment navigation can be developed without completing every animation state."
     },
     {
       "id": "candidate-management",
       "title": "Candidate file management",
       "area": "Asset Browser",
+      "phase": "Maintenance",
       "status": "needs_testing",
       "priority": "medium",
-      "description": "Allow users to safely remove unwanted unapproved candidate GLBs from the workbench.",
+      "blocksEnvironment": false,
+      "description": "Safely remove unwanted unapproved candidate GLBs from the workbench.",
       "acceptance": [
         "Delete action is available only for candidate assets.",
         "Require explicit confirmation before permanent deletion.",
-        "Server validates same-origin request and confines deletion to the configured candidate directory.",
+        "Server validates same-origin request and confines deletion to the candidate directory.",
         "Refresh candidate list and selection state after deletion.",
         "Approved avatars, animation libraries, and discovery files cannot be deleted through this endpoint."
       ],
-      "notes": "Delete button and server endpoint are implemented; verify against a test candidate on the Apache server before marking complete."
+      "notes": "Delete button and endpoint are implemented. Verify against a disposable test candidate; this does not block environment development."
     }
   ]
 }
