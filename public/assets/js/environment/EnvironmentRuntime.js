@@ -110,29 +110,20 @@ export class EnvironmentRuntime {
     const beacon=this.terrain.referenceGroup;
     if(!beacon){
       this.target.set(0,0,0);
-      this.yaw=.42;
-      this.pitch=.92;
-      this.setZoom(285);
+      this.yaw=0;
+      this.pitch=0;
+      this.setZoom(300);
       return;
     }
 
-    // Start with a true orbital overview, not a camera grazing the horizon.
-    // The camera is deliberately well outside the planet and offset sideways
-    // so the beacon, its surrounding terrain, and the planetary curvature fit.
-    const radial=beacon.position.clone().normalize();
-    const tangent=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),radial);
-    if(tangent.lengthSq()<1e-6)tangent.set(1,0,0);
-    tangent.normalize();
-
-    this.target.copy(beacon.position).addScaledVector(radial,2.5);
-    const cameraPosition=radial.clone().multiplyScalar(265).addScaledVector(tangent,105);
-    const offset=cameraPosition.sub(this.target);
-    const distance=offset.length();
-    const direction=offset.normalize();
-
-    this.yaw=Math.atan2(direction.x,direction.z);
-    this.pitch=Math.asin(THREE.MathUtils.clamp(direction.y,-1,1));
-    this.setZoom(distance);
+    // Frame the planet itself first. Looking at a surface point from a
+    // guessed tangent position can put the camera's sightline above the
+    // horizon; aiming at the planetary centre guarantees the globe is in view.
+    const viewDirection=beacon.position.clone().normalize();
+    this.target.set(0,0,0);
+    this.yaw=Math.atan2(viewDirection.x,viewDirection.z);
+    this.pitch=Math.asin(THREE.MathUtils.clamp(viewDirection.y,-1,1));
+    this.setZoom(300);
   }
   setZoom(distance){
     this.distance=THREE.MathUtils.clamp(Number(distance)||26,8,900);
