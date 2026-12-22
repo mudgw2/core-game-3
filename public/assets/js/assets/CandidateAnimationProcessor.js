@@ -19,44 +19,39 @@ function skeletonSignature(skeleton){
  }).sort().join('|');
 }
 function consolidateDuplicateSkeletons(meshes,label){
- const groups=new Map();
- for(const mesh of meshes){
-  const signature=skeletonSignature(mesh.skeleton);
-  if(!groups.has(signature))groups.set(signature,[]);
-  groups.get(signature).push(mesh);
- }
- if(groups.size===1)return meshes[0].skeleton;
- const signatures=[...groups.keys()];
- const canonicalMeshes=groups.get(signatures[0]);
- const canonical=canonicalMeshes[0].skeleton;
- const canonicalIndex=new Map(canonical.bones.map((bone,index)=>[normalizeBoneName(bone.name),index]));
- for(const signature of signatures.slice(1)){
-  const group=groups.get(signature);
-  for(const mesh of group){
-   const oldSkeleton=mesh.skeleton;
-   const oldBones=oldSkeleton.bones;
-   if(oldBones.length!==canonical.bones.length)
-    throw new Error(label+' contains genuinely different skeleton hierarchies; automatic consolidation is unsafe.');
-   const remap=oldBones.map(bone=>canonicalIndex.get(normalizeBoneName(bone.name)));
-   if(remap.some(index=>!Number.isInteger(index)))
-    throw new Error(label+' contains skeletons with different bone sets; automatic consolidation is unsafe.');
-   const skinIndex=mesh.geometry?.getAttribute('skinIndex');
-   if(!skinIndex)throw new Error(label+' has a skinned mesh without a skinIndex attribute.');
-   const remapped=skinIndex.clone();
-   for(let vertex=0;vertex<skinIndex.count;vertex++){
-    for(let component=0;component<skinIndex.itemSize;component++){
-     const oldIndex=skinIndex.getComponent(vertex,component);
-     const nextIndex=remap[oldIndex];
-     if(!Number.isInteger(nextIndex))throw new Error(label+' contains an invalid skin index during skeleton consolidation.');
-     remapped.setComponent(vertex,component,nextIndex);
-    }
+ const canonical=meshes[0].skeleton;
+ const signature=skeletonSignature(canonical);
+ const canonicalIndex=new Map();
+ canonical.bones.forEach((bone,index)=>{
+  const key=normalizeBoneName(bone.name);
+  if(!key||canonicalIndex.has(key))throw new Error(label+' has duplicate or unnamed bones; safe skeleton consolidation is not possible.');
+  canonicalIndex.set(key,index);
+ });
+ for(const mesh of meshes.slice(1)){
+  const oldSkeleton=mesh.skeleton;
+  if(oldSkeleton===canonical)continue;
+  if(skeletonSignature(oldSkeleton)!==signature||oldSkeleton.bones.length!==canonical.bones.length)
+   throw new Error(label+' contains genuinely different skeleton hierarchies; automatic consolidation is unsafe.');
+  const remap=oldSkeleton.bones.map(bone=>canonicalIndex.get(normalizeBoneName(bone.name)));
+  if(remap.some(index=>!Number.isInteger(index)))
+   throw new Error(label+' contains skeletons with different bone sets; automatic consolidation is unsafe.');
+  const skinIndex=mesh.geometry?.getAttribute('skinIndex');
+  if(!skinIndex)throw new Error(label+' has a skinned mesh without a skinIndex attribute.');
+  const remapped=skinIndex.clone();
+  for(let vertex=0;vertex<skinIndex.count;vertex++){
+   for(let component=0;component<skinIndex.itemSize;component++){
+    const oldIndex=skinIndex.getComponent(vertex,component);
+    const nextIndex=remap[oldIndex];
+    if(!Number.isInteger(nextIndex))throw new Error(label+' contains an invalid skin index during skeleton consolidation.');
+    remapped.setComponent(vertex,component,nextIndex);
    }
-   mesh.geometry.setAttribute('skinIndex',remapped);
-   mesh.bind(canonical,mesh.bindMatrix);
   }
+  mesh.geometry.setAttribute('skinIndex',remapped);
+  mesh.bind(canonical,mesh.bindMatrix);
  }
  return canonical;
 }
+
 function assertFiniteRig(root,label){
  root.updateMatrixWorld(true);
  const bones=[];
