@@ -15,7 +15,7 @@
         "Validate skeleton hierarchy, bone orientation, skin weights, and mesh binding.",
         "Pass the game's animation-state controller and movement tests."
       ],
-      "notes": "A strict CORE Humanoid reference gate now checks candidate bone coverage, parent hierarchy, and neutral local bone orientation before animation export. This prevents incompatible candidates from being labeled usable; it does not yet convert a mismatched candidate into the reference rest pose. Geometry-preserving rest-pose adaptation and end-to-end game validation remain outstanding."
+      "notes": "A geometry-preserving rest-pose adaptation stage now maps candidate bones to CORE Humanoid local transforms and compensates inverse bind matrices to preserve the candidate's existing rest-pose skinning. The processor then revalidates orientation and hierarchy before retargeting. This is an initial adapter and still requires real GLB testing, exported skin-pose comparison, and in-game animation verification."
     },
     {
       "id": "avatar-neutral-pose",
@@ -29,7 +29,7 @@
         "No unintended pose offset when no animation is playing.",
         "Verify after exporting and reloading the processed GLB."
       ],
-      "notes": "The processor now rejects rest-orientation mismatches against the approved CORE Humanoid reference. The next stage must safely adapt supported candidates while preserving their geometry and skinning, then verify the exported neutral pose."
+      "notes": "The processor now attempts reference rest-transform adaptation with inverse-bind compensation before the strict neutral-pose validation. Export/reload skin deformation and game runtime verification remain outstanding."
     },
     {
       "id": "avatar-skeleton",
