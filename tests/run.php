@@ -30,7 +30,7 @@ $jsFiles=[
  '/public/assets/js/assets/AssetBrowser.js','/public/assets/js/assets/CandidateAnimationProcessor.js','/public/assets/js/assets/GLBInspector.js',
  '/public/assets/js/assets/ObjectPreviewLoader.js','/public/assets/js/player/PlayerController.js',
  '/public/assets/js/player/PlayerAnimationController.js','/public/assets/js/camera/FollowCamera.js',
- '/public/assets/js/environment/SphericalTerrain.js'
+ '/public/assets/js/environment/SphericalTerrain.js','/public/assets/js/environment/EnvironmentRuntime.js'
 ];
 foreach($jsFiles as $file){$out=[];$status=0;exec('node --check '.escapeshellarg($root.$file).' 2>&1',$out,$status);
  if($status!==0)$failed[]=$file.': '.implode("\n",$out);}
