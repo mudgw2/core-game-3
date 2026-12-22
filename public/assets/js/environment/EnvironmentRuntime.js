@@ -107,23 +107,19 @@ export class EnvironmentRuntime {
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
   }
   focusBeacon(){
-    const beacon=this.terrain.referenceGroup;
-    if(!beacon){
-      this.target.set(0,0,0);
-      this.yaw=0;
-      this.pitch=0;
-      this.setZoom(300);
-      return;
-    }
-
-    // Frame the planet itself first. Looking at a surface point from a
-    // guessed tangent position can put the camera's sightline above the
-    // horizon; aiming at the planetary centre guarantees the globe is in view.
-    const viewDirection=beacon.position.clone().normalize();
+    // Use a deliberately axis-aligned, known-good camera pose. The world
+    // generator places the planet at the origin with a 100-unit radius.
+    // A camera at (0, 0, 300), looking at (0, 0, 0), must see the globe;
+    // no beacon-derived yaw, pitch, tangent, or spherical offset is involved.
+    this.setSurfaceMode(false);
     this.target.set(0,0,0);
-    this.yaw=Math.atan2(viewDirection.x,viewDirection.z);
-    this.pitch=Math.asin(THREE.MathUtils.clamp(viewDirection.y,-1,1));
+    this.yaw=0;
+    this.pitch=0;
+    this.camera.up.set(0,1,0);
+    this.camera.position.set(0,0,300);
+    this.camera.lookAt(0,0,0);
     this.setZoom(300);
+    this.camera.updateMatrixWorld(true);
   }
   setZoom(distance){
     this.distance=THREE.MathUtils.clamp(Number(distance)||26,8,900);
