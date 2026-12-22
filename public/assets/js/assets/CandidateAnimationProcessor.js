@@ -1,4 +1,4 @@
-import {AnimationMixer,Matrix4,PropertyBinding,Quaternion,Scene,Vector3} from 'three';
+import {AnimationMixer,Matrix4,PropertyBinding,Quaternion,QuaternionKeyframeTrack,Scene,Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -270,9 +270,73 @@ function assertFiniteRig(root,label){
   }
  }
 }
-function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
+function buildHierarchyAwareRotationTracks(clip,sourceRoot,targetRoot,sourceBones,targetBones){
  const sourceByName=new Map(sourceBones.map(bone=>[normalizeBoneName(bone.name),bone]));
  const targetByName=new Map(targetBones.map(bone=>[normalizeBoneName(bone.name),bone]));
+ const sourceRestWorld=new Map(),targetRestWorld=new Map(),targetRestLocal=new Map();
+ for(const [key,bone] of sourceByName)sourceRestWorld.set(key,bone.getWorldQuaternion(new Quaternion()).normalize());
+ for(const [key,bone] of targetByName){
+  targetRestWorld.set(key,bone.getWorldQuaternion(new Quaternion()).normalize());
+  targetRestLocal.set(key,bone.quaternion.clone());
+ }
+ const times=new Set([0,clip.duration]);
+ for(const track of clip.tracks)for(const time of track.times)if(Number.isFinite(time))times.add(Number(time));
+ const sampleTimes=[...times].sort((a,b)=>a-b);
+ if(sampleTimes.length<2)throw new Error('Animation "'+(clip.name||'unnamed')+'" has insufficient keyframe times for hierarchy-aware retargeting.');
+ const animatedSourceRoot=SkeletonUtils.clone(sourceRoot);
+ animatedSourceRoot.updateMatrixWorld(true);
+ const animatedSourceBones=[];
+ animatedSourceRoot.traverse(object=>{if(object.isBone)animatedSourceBones.push(object);});
+ const animatedSourceByName=new Map(animatedSourceBones.map(bone=>[normalizeBoneName(bone.name),bone]));
+ const depth=bone=>{let value=0;for(let parent=bone.parent;parent;parent=parent.parent)value++;return value;};
+ const orderedTargetBones=[...targetBones].sort((a,b)=>depth(a)-depth(b));
+ const mixer=new AnimationMixer(animatedSourceRoot);
+ mixer.clipAction(clip).play();
+ const valuesByBone=new Map(orderedTargetBones.map(bone=>[normalizeBoneName(bone.name),[]]));
+ const inverse=new Quaternion(),delta=new Quaternion(),desiredWorld=new Quaternion(),parentWorld=new Quaternion(),local=new Quaternion();
+ for(const time of sampleTimes){
+  mixer.setTime(time);
+  animatedSourceRoot.updateMatrixWorld(true);
+  targetRoot.updateMatrixWorld(true);
+  for(const targetBone of orderedTargetBones){
+   const key=normalizeBoneName(targetBone.name);
+   const sourceBone=animatedSourceByName.get(key),sourceRest=sourceRestWorld.get(key),targetRest=targetRestWorld.get(key);
+   if(!sourceBone||!sourceRest||!targetRest)throw new Error('Hierarchy-aware retargeting could not resolve the rest frame for '+targetBone.name+'.');
+   const sourceAnimatedWorld=sourceBone.getWorldQuaternion(new Quaternion()).normalize();
+   inverse.copy(sourceRest).invert();
+   delta.copy(inverse).multiply(sourceAnimatedWorld).normalize();
+   desiredWorld.copy(targetRest).multiply(delta).normalize();
+   if(targetBone.parent)targetBone.parent.getWorldQuaternion(parentWorld).normalize();else parentWorld.identity();
+   inverse.copy(parentWorld).invert();
+   local.copy(inverse).multiply(desiredWorld).normalize();
+   const previous=valuesByBone.get(key);
+   if(previous.length>=4){
+    const dot=local.x*previous[previous.length-4]+local.y*previous[previous.length-3]+local.z*previous[previous.length-2]+local.w*previous[previous.length-1];
+    if(dot<0)local.set(-local.x,-local.y,-local.z,-local.w);
+   }
+   previous.push(local.x,local.y,local.z,local.w);
+   targetBone.quaternion.copy(local);
+   targetBone.updateMatrix();
+   targetBone.updateMatrixWorld(true);
+  }
+ }
+ mixer.stopAllAction();
+ const rotationTracks=orderedTargetBones.map(bone=>new QuaternionKeyframeTrack(
+  bone.name+'.quaternion',sampleTimes,valuesByBone.get(normalizeBoneName(bone.name))
+ ));
+ for(const bone of targetBones){
+  const rest=targetRestLocal.get(normalizeBoneName(bone.name));
+  if(rest)bone.quaternion.copy(rest);
+  bone.updateMatrix();
+ }
+ targetRoot.updateMatrixWorld(true);
+ return rotationTracks;
+}
+
+function retargetClipRelativeToRestPose(clip,sourceRoot,targetRoot,sourceBones,targetBones){
+ const sourceByName=new Map(sourceBones.map(bone=>[normalizeBoneName(bone.name),bone]));
+ const targetByName=new Map(targetBones.map(bone=>[normalizeBoneName(bone.name),bone]));
+ const rotationTracks=buildHierarchyAwareRotationTracks(clip,sourceRoot,targetRoot,sourceBones,targetBones);
  const tracks=[],unresolved=[];
  let mappedBoneTracks=0;
  for(const sourceTrack of clip.tracks){
@@ -304,18 +368,8 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
   if(!cubic&&values.length!==track.times.length*valueSize)
    throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unsupported keyframe layout on '+sourceBone.name+'.');
   if(property==='quaternion'){
-   const value=new Quaternion(),slots=cubic?3:1;
-   for(let keyIndex=0;keyIndex<track.times.length;keyIndex++){
-    for(let slot=0;slot<slots;slot++){
-     const offset=(keyIndex*slots+slot)*4;
-     value.set(values[offset],values[offset+1],values[offset+2],values[offset+3]);
-     transformRotation(value).toArray(values,offset);
-     if(!cubic||slot===1){
-      value.set(values[offset],values[offset+1],values[offset+2],values[offset+3]).normalize();
-      value.toArray(values,offset);
-     }
-    }
-   }
+   mappedBoneTracks++;
+   continue;
   }else if(property==='position'){
    const slots=cubic?3:1,vector=new Vector3();
    if(sourceBone.parent?.isBone&&targetBone.parent?.isBone){
@@ -365,7 +419,7 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
  if(mappedBoneTracks<8||coverage<0.95){
   throw new Error('Animation "'+(clip.name||'unnamed')+'" failed rest-relative retargeting: '+mappedBoneTracks+'/'+clip.tracks.length+' tracks mapped ('+Math.round(coverage*100)+'%). Unresolved tracks: '+unresolved.slice(0,8).join(', ')+'. No processed GLB was saved.');
  }
- const result=clip.clone();result.tracks=tracks;
+ tracks.push(...rotationTracks);\n const result=clip.clone();result.tracks=tracks;
  return {clip:result,mappedBoneTracks,sourceTrackCount:clip.tracks.length};
 }
 function normalizeExporterTrackBindings(clip,targetBones){
@@ -487,7 +541,7 @@ export class CandidateAnimationProcessor{
    onProgress('Retargeting '+(position+1)+' of '+selected.length+': '+(original.name||'Animation '+(index+1))+'…');
    // Apply source animation deltas to the target's CORE Humanoid rest pose.
    // Absolute source local rotations are never copied directly.
-   const converted=retargetClipRelativeToRestPose(original,sourceBones,targetBones);
+   const converted=retargetClipRelativeToRestPose(original,sourceData.gltf.scene,targetRoot,sourceBones,targetBones);
    const clip=converted.clip;
    clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/]/g,' ').replace(/[\x00-\x1f]/g,' ').trim()||'Animation '+(index+1);
    validateClipTargets(targetRoot,clip);
