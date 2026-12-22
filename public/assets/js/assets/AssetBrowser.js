@@ -408,7 +408,27 @@ export class AssetBrowser {
     const summary=document.createElement('summary');summary.textContent='CORE Humanoid bind-pose diagnostic · '+error.coreDiagnostic.bones.length+' bones';
     const pre=document.createElement('pre');pre.textContent=JSON.stringify(error.coreDiagnostic,null,2);
     const copy=document.createElement('button');copy.type='button';copy.textContent='Copy diagnostic JSON';
-    copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pre.textContent);copy.textContent='Copied';}catch(copyError){copy.textContent='Copy unavailable';}});
+    copy.addEventListener('click',async()=>{
+     const text=pre.textContent;
+     try{
+      if(navigator.clipboard?.writeText&&window.isSecureContext){
+       await navigator.clipboard.writeText(text);
+      }else{
+       const field=document.createElement('textarea');
+       field.value=text;field.setAttribute('readonly','');
+       field.style.position='fixed';field.style.left='-9999px';field.style.top='0';
+       document.body.append(field);field.focus();field.select();field.setSelectionRange(0,field.value.length);
+       const copied=document.execCommand('copy');field.remove();
+       if(!copied)throw new Error('Browser denied clipboard access.');
+      }
+      copy.textContent='Copied';
+     }catch(copyError){
+      copy.textContent='Select JSON to copy';
+      pre.focus?.();
+      const range=document.createRange();range.selectNodeContents(pre);
+      const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+     }
+    });
     details.append(summary,copy,pre);details.open=true;rigPanel.replaceChildren(details);
    }
    }finally{
