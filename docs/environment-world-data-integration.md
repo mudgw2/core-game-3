@@ -1,92 +1,83 @@
-# Environment World-Data Integration Contract
+# Environment World-Data Integration
 
-**Status:** Specification gate — implementation must not guess missing domain rules  
+**Status:** First authoritative data slice implemented; terrain parity remains in progress  
 **Date:** 2026-12-22
 
 ## Purpose
 
-Connect the Three.js Environment Workbench to CORE's authoritative world-generation output. The browser renderer must consume a resolved world profile and generated environment parameters; it must not become a second UWP or universe generator.
+Connect the Three.js Environment Workbench to the established CORE world-generation rules. The browser must consume server-resolved world identity, hierarchical seeds, UWP, and environmental eligibility. It must not invent universe or world identity.
+
+## Existing CORE source of truth
+
+The established implementation is in the legacy CORE repository, `mudgw2/Core-Game`, under `app/Modules/Universe/`:
+
+- `UniverseGenerator.php` — normalized universe seed, deterministic universe identity, Universe → Constellation → System hierarchy, default generation settings, and deterministic constellation/system child seeds.
+- `WorldGenerator.php` — system-seed/world-slot derivation, world seed, world ID, Traveller-style eight-character UWP, world type, physical estimates, and moon records.
+- `WorldEnvironmentProfile.php` — shared UWP atmosphere/hydrographics interpretation and surface-water/ordinary-vegetation eligibility.
+- `PlanetaryGeographyGenerator.php` — deterministic UWP-informed planetary geography, hydrographics fraction, stable geographic cells, population centers, and spaceports.
+- `PlanetaryTerrainGenerator.php` — persistent spherical fractal terrain parameters and UWP-derived water/atmosphere constraints.
+- `PlanetaryClimateGenerator.php` — independent climate baseline derived from the world seed and shared environmental profile.
+
+These are existing rules, not proposals. CORE 3.0 should port or reuse them deliberately and preserve their deterministic outputs.
+
+## First integration slice in CORE 3.0
+
+Implemented:
+
+- `app/Http/EnvironmentWorldDataController.php` exposes a read-only JSON endpoint at `/environment-world.php`.
+- The endpoint resolves the universe/system/world hierarchy using the existing CORE derivation labels and SHA-256 seed derivation inputs.
+- It generates the Traveller-style UWP using the existing profile roll positions and hexadecimal encoding.
+- It applies the shared environmental policy:
+  - A solid surface excludes gas giants and asteroids.
+  - Surface water requires a solid body, non-zero atmosphere, and non-zero hydrographics.
+  - Hydrographics fraction is UWP hydrographics divided by ten when surface water is allowed.
+  - Ordinary vegetation requires a solid body, atmosphere code 4–9, and non-zero hydrographics.
+- The Environment Workbench now requests the server payload and displays the universe/system/world IDs, hierarchical seeds, UWP, and environmental eligibility.
+- The preview's terrain style and relief are now selected from the server-returned world profile rather than a user-entered demo profile.
+
+The endpoint currently uses the legacy generator's default universe settings. It is a development read path, not yet the persistent world-generation service.
+
+## Explicit remaining gaps
+
+This is not yet full legacy-generator parity:
+
+1. Port the full universe generation settings and classification behavior, including all returned system metadata.
+2. Port complete world profile output, including physical estimates and moon records.
+3. Port the authoritative planetary geography generator and its deterministic geographic records.
+4. Port persistent terrain definitions and climate baselines as separate generation domains.
+5. Add parity tests using fixed legacy fixtures (including Universe seed `1337` → System 01 → World 01-5).
+6. Add the persistent baseline/persistent-state boundary before any regeneration or save operation.
+7. Replace the current Three.js demonstration height field with a renderer that consumes the authoritative spherical terrain/geography payload.
+
+Until item 7 is complete, the visible terrain mesh is still a renderer preview. It uses the authoritative world seed as an input and UWP-derived profile constraints, but it is not the legacy CORE spherical geography/terrain output. Do not mark terrain parity complete.
 
 ## Authority and boundaries
 
-- PHP owns seed normalization/resolution, generator identity/version, UWP validation, world resolution, and persistence.
-- The browser receives a validated, read-only environment payload and renders it.
-- Three.js must not derive or mutate universe identity, world identity, UWP, or authoritative seed values.
-- A seed is a deterministic generation input, not an entity ID.
+- PHP owns seed normalization, universe/system/world resolution, UWP generation, environmental policy, generator versions, and persistence.
+- The browser receives a read-only versioned payload and renders it.
+- Seed values are generation inputs; entity IDs remain distinct and stable.
 - UWP is a structured world profile, not a seed.
-- Generated baseline and persistent gameplay state remain separate. Rebuilding a baseline must not overwrite persistent changes.
-- Independent generation domains must use the approved CORE seed-derivation rules once those rules are specified. Do not invent child-seed names, numeric formats, hash algorithms, or derivation order.
+- Geography, terrain, and climate remain separate generation domains.
+- Generated baseline and persistent gameplay state must remain separate. Regeneration must never overwrite persistent changes.
 
-## Source-of-truth notes
+## Endpoint
 
-The current accepted direction is documented in:
-- `docs/obsidian/CORE - Data Architecture/CORE - Seeds and UWP.md`
-- `docs/obsidian/CORE - System Architecture/CORE - System Architecture 3.0.md`
-- `DECISIONS.md` (DEC-006)
+`GET /core-game-3/environment-world.php?seed=1337&system=1&world=5`
 
-The Seeds and UWP note explicitly leaves the exact profile schema and encoding to a detailed world-generation specification. The current repository does not yet define an authoritative UWP schema, field encoding, seed hierarchy/derivation algorithm, world repository, or PHP world-generation service. Therefore, no production UWP mapping or seed resolver can safely be implemented yet.
+Parameters:
+- `seed`: required after trimming, 1–120 characters.
+- `system`: 1-based generated system ordinal.
+- `world`: 1-based orbital slot within the selected system.
 
-## Required specification decisions before backend integration
+The response includes schema version, universe identity, constellation identity/seed, system identity/seed, world identity/seed/UWP, and the shared environmental eligibility flags. Invalid inputs or unavailable system/world slots return HTTP 400 with a JSON error.
 
-1. **UWP schema:** select the exact Traveller-compatible profile version/encoding; define mandatory fields, extensions, valid ranges, and validation errors.
-2. **World types:** define representation for terrestrial worlds, gas giants, asteroid belts, moons, artificial habitats, and any unsupported types.
-3. **Seed hierarchy:** specify exact parent/child levels, canonical field names, accepted seed format, normalization, derivation algorithm, and stable test vectors. Do not assume that a proposed hierarchy such as universe/constellation/system/world is already accepted.
-4. **Generator identity:** define generator names, versions, configuration versioning, and compatibility behavior.
-5. **UWP authority:** decide whether UWP is generated from seed, selected by an administrator, or editable through game systems; define how changes are versioned.
-6. **Environmental mapping:** document deterministic mappings from physical UWP fields to planetary scale, atmospheric parameters, hydrographic coverage, climate constraints, and allowed environmental ranges. Do not map social fields directly to terrain.
-7. **Baseline and persistence:** define world IDs, generated-baseline storage/cache, persistent-state overlay, and regeneration behavior.
-8. **API contract:** define the PHP service/controller response, error states, authorization boundary, and browser payload schema.
+## Verification target
 
-## Target data flow
+Use the established fixture:
 
-1. Resolve a persistent world ID through the PHP world/universe domain.
-2. Resolve its authoritative generation identity: normalized seed, parent context, generator/version, and relevant configuration.
-3. Load or deterministically resolve the validated UWP under the selected profile rules.
-4. Derive documented physical environment parameters using a versioned deterministic mapping.
-5. Produce or load the generated baseline without mutating persistent gameplay state.
-6. Return a versioned, validated render payload to the Environment Workbench.
-7. Let Three.js render that payload. The renderer does not invent missing profile values or silently substitute a local random world.
+- Universe seed: `1337`
+- Constellation: `01`
+- System: `01`
+- World: `01-5`
 
-## Planned browser payload (illustrative shape only)
-
-This is a responsibility outline, **not an approved schema**:
-
-- contract/schema version
-- persistent world ID
-- generation identity (seed reference/value under the approved exposure policy, generator name/version, configuration version)
-- UWP profile and profile version
-- world type and physical dimensions
-- derived atmosphere/hydrographics/climate parameters
-- terrain/geology generation parameters
-- deterministic subsystem seed references
-- baseline revision and persistent-state revision
-
-Exact field names, types, units, exposure rules, and required/optional status must be approved before implementation.
-
-## Current workbench behavior
-
-The current Environment Workbench's `CORE-ALPHA-001` input and terrain-profile/elevation controls are **temporary sandbox controls**. Its JavaScript terrain generator hashes a user-entered string locally and generates a bounded demonstration mesh. It does not resolve a CORE universe, consume an authoritative seed hierarchy, load a UWP, or represent a persistent planetary baseline.
-
-Keep this mode clearly labelled as sandbox/demo until the backend contract and domain services exist. Do not present its output as a CORE-generated planet.
-
-## Acceptance tests for the integration milestone
-
-- Invalid or unsupported UWP profiles are rejected by PHP with actionable validation errors.
-- The same approved world identity, normalized seed, generator version, configuration, and UWP rules reproduce the same baseline.
-- A different seed can produce a different but valid baseline.
-- World ID remains stable and is distinct from seed values.
-- Changing one subsystem's derived seed does not alter unrelated subsystem outputs, according to the approved derivation specification.
-- Generator-version/configuration changes are explicit and reproducible.
-- Browser rendering uses only the server-provided validated payload.
-- Regenerating a baseline does not erase persistent gameplay state.
-- Browser and server diagnostics identify the world/generation revision without exposing sharing secrets or credentials.
-- Browser visual acceptance confirms the generated planet is consistent with its UWP constraints.
-
-## Implementation sequence
-
-1. Complete the decisions above in the authoritative Obsidian specification and reconcile the accepted CORE 3.0 notes.
-2. Implement PHP domain value objects/validators and deterministic seed services with test vectors.
-3. Implement the world-generation application service and persistence boundary.
-4. Expose a validated environment payload through a PHP endpoint.
-5. Add a browser data client and adapt the Three.js generator to consume that payload.
-6. Retain sandbox generation only as an explicitly separate development mode.
+Compare the CORE 3.0 endpoint output with the legacy CORE generator before claiming deterministic parity. Browser visual acceptance is separate from data parity.
