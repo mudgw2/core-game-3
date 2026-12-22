@@ -156,8 +156,8 @@ export class SphericalTerrainGenerator {
         const peak=Math.max(0,mountain-mountainThreshold)*elevationScale*3.2;
         elevation=Math.max(elevationScale*.08,
           base+hill+peak+
-          mediumNoise*elevationScale*(.025+detailStrength*.075)+
-          detailNoise*elevationScale*(.015+detailStrength*.14));
+          mediumNoise*elevationScale*(.04+detailStrength*.18)+
+          detailNoise*elevationScale*(.025+detailStrength*.42));
         if(isSpawn){elevation=Math.max(elevation,elevationScale*.12);type='starter_island';elevationByType.starter_island++;}
         else if(mountain>mountainThreshold){type='mountains';color.setHex(0x85877e);elevationByType.mountains++;}
         else if(mountain>hillThreshold){type='hills';color.setHex(0x8c8666);elevationByType.hills++;}
@@ -213,7 +213,7 @@ export class SphericalTerrainGenerator {
       vertices:total,triangles:segments*segments*4,minElevation,maxElevation,
       waterVertexFraction:waterVertices/total,landVertexFraction:landVertices/total,
       waterVertices,landVertices,segments,detailLevel,detailStrength,seed:seedText,planetRadiusKm,
-      elevationByType,renderRadius:radius,referenceMarkerHeight:5.4,detailReliefAmplitude:.04+detailStrength*.215
+      elevationByType,renderRadius:radius,referenceMarkerHeight:5.4,detailReliefAmplitude:.065+detailStrength*.6
     };
     return this.metrics;
   }
