@@ -12,6 +12,51 @@ function skinnedMeshes(root){
  const meshes=[];root.traverse(object=>{if(object.isSkinnedMesh&&object.skeleton)meshes.push(object);});
  return meshes;
 }
+function skeletonSignature(skeleton){
+ return skeleton.bones.map(bone=>{
+  const parent=bone.parent?.isBone?normalizeBoneName(bone.parent.name):'';
+  return normalizeBoneName(bone.name)+'>'+parent;
+ }).sort().join('|');
+}
+function consolidateDuplicateSkeletons(meshes,label){
+ const groups=new Map();
+ for(const mesh of meshes){
+  const signature=skeletonSignature(mesh.skeleton);
+  if(!groups.has(signature))groups.set(signature,[]);
+  groups.get(signature).push(mesh);
+ }
+ if(groups.size===1)return meshes[0].skeleton;
+ const signatures=[...groups.keys()];
+ const canonicalMeshes=groups.get(signatures[0]);
+ const canonical=canonicalMeshes[0].skeleton;
+ const canonicalIndex=new Map(canonical.bones.map((bone,index)=>[normalizeBoneName(bone.name),index]));
+ for(const signature of signatures.slice(1)){
+  const group=groups.get(signature);
+  for(const mesh of group){
+   const oldSkeleton=mesh.skeleton;
+   const oldBones=oldSkeleton.bones;
+   if(oldBones.length!==canonical.bones.length)
+    throw new Error(label+' contains genuinely different skeleton hierarchies; automatic consolidation is unsafe.');
+   const remap=oldBones.map(bone=>canonicalIndex.get(normalizeBoneName(bone.name)));
+   if(remap.some(index=>!Number.isInteger(index)))
+    throw new Error(label+' contains skeletons with different bone sets; automatic consolidation is unsafe.');
+   const skinIndex=mesh.geometry?.getAttribute('skinIndex');
+   if(!skinIndex)throw new Error(label+' has a skinned mesh without a skinIndex attribute.');
+   const remapped=skinIndex.clone();
+   for(let vertex=0;vertex<skinIndex.count;vertex++){
+    for(let component=0;component<skinIndex.itemSize;component++){
+     const oldIndex=skinIndex.getComponent(vertex,component);
+     const nextIndex=remap[oldIndex];
+     if(!Number.isInteger(nextIndex))throw new Error(label+' contains an invalid skin index during skeleton consolidation.');
+     remapped.setComponent(vertex,component,nextIndex);
+    }
+   }
+   mesh.geometry.setAttribute('skinIndex',remapped);
+   mesh.bind(canonical,mesh.bindMatrix);
+  }
+ }
+ return canonical;
+}
 function assertFiniteRig(root,label){
  root.updateMatrixWorld(true);
  const bones=[];
@@ -76,9 +121,11 @@ export class CandidateAnimationProcessor{
   const targetMeshes=skinnedMeshes(targetRoot),sourceMeshes=skinnedMeshes(sourceData.gltf.scene);
   if(!targetMeshes.length)throw new Error('Candidate GLB has no usable skinned mesh.');
   if(!sourceMeshes.length)throw new Error('Animation source GLB has no usable skinned mesh.');
-  if(new Set(targetMeshes.map(mesh=>mesh.skeleton)).size!==1)throw new Error('Candidate uses multiple independent skeletons; this processor currently supports one shared avatar skeleton.');
-  if(new Set(sourceMeshes.map(mesh=>mesh.skeleton)).size!==1)throw new Error('Animation source uses multiple independent skeletons; this processor currently supports one shared source skeleton.');
+  const targetSkeleton=consolidateDuplicateSkeletons(targetMeshes,'Candidate');
+  const sourceSkeleton=consolidateDuplicateSkeletons(sourceMeshes,'Animation source');
   const targetMesh=targetMeshes[0],sourceMesh=sourceMeshes[0];
+  targetMesh.skeleton=targetSkeleton;
+  sourceMesh.skeleton=sourceSkeleton;
   const sourceBones=sourceMesh.skeleton.bones,targetBones=targetMesh.skeleton.bones;
   const sourceByName=new Map();
   for(const bone of sourceBones){
