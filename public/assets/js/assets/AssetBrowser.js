@@ -5,7 +5,7 @@ const APPROVED_AVATAR_PREFIX = '/core-game-3/public/assets/models/avatars/';
 export class AssetBrowser {
  constructor({endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar}){
   Object.assign(this,{endpoint,list,status,search,filters,selectionStatus,reportElement,onSelectAvatar,onSelectObject,onSelectCandidate,defaultAvatar});
-  this.assets=[];this.category='avatar';this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;
+  this.assets=[];this.category='avatar';this.selectedAvatarUrl=defaultAvatar;this.selectedObjectId=null;this.busyId=null;this.candidateReports=new Map();this.animationModal=null;
   this.onSearch=()=>this.render();this.onFilter=event=>{
    const button=event.target.closest('button[data-category]');if(!button)return;
    this.category=button.dataset.category;
@@ -69,6 +69,16 @@ export class AssetBrowser {
    const source=document.createElement('span');source.className='asset-item-source';source.textContent=asset.source+' · '+this.formatSize(asset.size_bytes);
    copy.append(name,source);button.append(icon,copy);
    button.addEventListener('click',()=>this.select(asset));
+   if(asset.category==='candidate'){
+    const report=this.candidateReports.get(asset.id);
+    if(report&&!this.hasValidAnimations(report)){
+     const action=document.createElement('button');action.type='button';
+     action.className='candidate-animation-action';action.textContent='+ Animations';
+     action.setAttribute('aria-label','Prepare animations for '+asset.name);
+     action.addEventListener('click',event=>{event.stopPropagation();this.openAnimationModal(asset,report);});
+     button.append(action);
+    }
+   }
    this.list.append(button);
   }
  }
@@ -77,6 +87,7 @@ export class AssetBrowser {
   try{
    if(asset.category==='candidate'){
     const report=await GLBInspector.inspect(asset.url,window.CORE_DIAGNOSTICS);
+    this.candidateReports.set(asset.id,report);
     this.renderReport(report,asset.name);
     await this.onSelectCandidate(asset,report);
     this.selectedObjectId=asset.id;
@@ -97,6 +108,37 @@ export class AssetBrowser {
   }finally{
    this.busyId=null;this.render();
   }
+ }
+ hasValidAnimations(report){
+  return Array.isArray(report.animations)&&report.animations.length>0
+   &&report.animations.every(clip=>Number(clip.tracks)>0&&Number(clip.unresolved)===0);
+ }
+ openAnimationModal(asset,report){
+  this.animationModal?.remove();
+  const backdrop=document.createElement('div');backdrop.className='candidate-animation-backdrop';
+  const dialog=document.createElement('section');dialog.className='candidate-animation-modal';
+  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
+  dialog.setAttribute('aria-labelledby','candidate-animation-title');
+  const title=document.createElement('h2');title.id='candidate-animation-title';
+  title.textContent='Prepare animations · '+asset.name;
+  const intro=document.createElement('p');
+  intro.textContent='This candidate has no valid embedded animation clips. CORE Humanoid is the required animation and rig standard.';
+  const source=document.createElement('div');source.className='candidate-animation-source';
+  source.textContent='Source: approved CORE Humanoid avatar';
+  const choices=document.createElement('div');choices.className='candidate-animation-choices';
+  for(const name of ['Idle','Walk','Run','Jump','Attack','Damage','Death']){
+   const label=document.createElement('label'),input=document.createElement('input');
+   input.type='checkbox';input.value=name.toLowerCase();input.checked=['Idle','Walk','Run'].includes(name);
+   const text=document.createElement('span');text.textContent=name;label.append(input,text);choices.append(label);
+  }
+  const note=document.createElement('p');note.className='candidate-animation-note';
+  note.textContent='Blender retargeting and export are not connected yet. This step does not modify either GLB. The next patch will add the processing backend.';
+  const footer=document.createElement('div');footer.className='candidate-animation-footer';
+  const close=document.createElement('button');close.type='button';close.className='candidate-animation-close';close.textContent='Close';
+  close.addEventListener('click',()=>{backdrop.remove();this.animationModal=null;});
+  backdrop.addEventListener('click',event=>{if(event.target===backdrop)close.click();});
+  footer.append(close);dialog.append(title,intro,source,choices,note,footer);backdrop.append(dialog);
+  document.body.append(backdrop);this.animationModal=backdrop;close.focus();
  }
  renderReport(report,name){
   if(!this.reportElement)return;
