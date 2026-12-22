@@ -126,6 +126,15 @@ export class AssetBrowser {
   if(!this.coreAnimationClips.length)throw new Error('CORE Humanoid contains no embedded animation clips.');
   return this.coreAnimationClips;
  }
+ async loadProcessingPreflight(){
+  const endpoint=new URL('/core-game-3/avatar-processing.php',window.location.origin);
+  const response=await fetch(endpoint,{headers:{Accept:'application/json'},cache:'no-store'});
+  if(!response.ok)throw new Error('Processing preflight request failed ('+response.status+').');
+  const payload=await response.json();
+  if(!payload||typeof payload.can_process!=='boolean'||!Array.isArray(payload.blockers))
+   throw new Error('Processing preflight returned an invalid response.');
+  return payload;
+ }
  async openAnimationModal(asset,report){
   this.animationModal?.remove();
   const backdrop=document.createElement('div');backdrop.className='candidate-animation-backdrop';
