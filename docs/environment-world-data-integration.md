@@ -81,3 +81,15 @@ Use the established legacy fixture only when the matching generator version and 
 - World: `01-5`
 
 The current endpoint uses the current legacy generator's default settings; a fixture created by an earlier generator version or a saved universe with non-default settings may have different system IDs/ordinals or world counts. Compare against the exact legacy generator version and settings that produced the fixture. The automated endpoint test currently verifies repeatability, seed/UWP shape, environmental eligibility, and invalid-input handling; it does not yet prove full legacy fixture parity. Browser visual acceptance is separate from data parity.
+
+
+## Ported planetary generator modules
+
+The next integration slice now includes the legacy CORE generator implementations under `app/Modules/Universe/`:
+
+- `WorldEnvironmentProfile.php` — shared UWP environmental policy.
+- `PlanetaryGeographyGenerator.php` — deterministic 20×16 default geography and location records.
+- `PlanetaryTerrainGenerator.php` — persistent terrain-generation definition, including deterministic terrain seed and fully-hydrographic starter-island rule.
+- `PlanetaryClimateGenerator.php` — independent climate baseline and moisture seed.
+
+These files are ported from the legacy `mudgw2/Core-Game` source without replacing their generation algorithms. They are loaded by the application bootstrap and covered by `tests/php/PlanetaryGenerationTest.php`. This patch establishes and tests the domain layer; the HTTP payload and Three.js renderer are not yet switched to consume these records. That is the following integration step, and no terrain-parity completion is claimed here.
