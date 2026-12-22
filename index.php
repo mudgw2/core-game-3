@@ -10,5 +10,6 @@ require_once __DIR__ . '/app/Http/AnimationLibraryImportController.php';
 require_once __DIR__ . '/app/Http/CandidateAnimationSaveController.php';
 require_once __DIR__ . '/app/Http/CandidateDeleteController.php';
 require_once __DIR__ . '/app/Http/RoadmapController.php';
+require_once __DIR__ . '/app/Http/EnvironmentWorldDataController.php';
 require_once __DIR__ . '/app/Http/GameController.php';
 \Core\Core\Bootstrap::run(__DIR__);
