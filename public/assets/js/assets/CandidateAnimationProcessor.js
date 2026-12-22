@@ -288,30 +288,15 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
   }
   const track=sourceTrack.clone(),values=track.values,valueSize=track.getValueSize();
   if(sourceTrack.createInterpolant)track.createInterpolant=sourceTrack.createInterpolant;
-  // Convert the source local rest-relative rotation delta into the target
-  // parent's rest coordinate frame. A delta expressed in source-parent axes
-  // must be conjugated by inverse(targetParentWorld) * sourceParentWorld;
-  // copying the same local quaternion directly is only valid when both rigs'
-  // parent frames have identical orientations.
+  // Preserve the source animation's local rest-relative rotation delta,
+  // then apply that delta to the target CORE Humanoid rest orientation.
+  // Parent-frame conjugation introduced large local errors and compounded
+  // those errors down the bone hierarchy, so it is deliberately not applied.
   const sourceRestInverse=sourceBone.quaternion.clone().normalize().invert();
   const targetRest=targetBone.quaternion.clone().normalize();
-  const sourceParentWorld=new Quaternion();
-  const targetParentWorld=new Quaternion();
-  if(sourceBone.parent) {
-   sourceBone.parent.updateWorldMatrix(true,false);
-   sourceBone.parent.getWorldQuaternion(sourceParentWorld).normalize();
-  }
-  if(targetBone.parent) {
-   targetBone.parent.updateWorldMatrix(true,false);
-   targetBone.parent.getWorldQuaternion(targetParentWorld).normalize();
-  }
-  const parentFrameConversion=targetParentWorld.clone().invert().multiply(sourceParentWorld).normalize();
-  const parentFrameInverse=parentFrameConversion.clone().invert();
   const transformRotation=(rotation)=>targetRest.clone()
-   .multiply(parentFrameConversion)
    .multiply(sourceRestInverse)
    .multiply(rotation)
-   .multiply(parentFrameInverse)
    .normalize();
   if(!Number.isInteger(valueSize)||valueSize!==(property==='quaternion'?4:3))
    throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unexpected '+property+' track width on '+sourceBone.name+'.');
