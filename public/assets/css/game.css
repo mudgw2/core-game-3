@@ -115,3 +115,22 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-rig
 @media(max-width:760px){.roadmap-nav-link{display:none}}
 
 .candidate-delete-action{align-self:center;margin-left:5px;padding:5px 8px;border:1px solid rgba(239,105,105,.5);border-radius:4px;background:rgba(130,35,35,.2);color:#f0b2b2;font:10px ui-monospace,monospace;cursor:pointer}.candidate-delete-action:hover:not(:disabled){background:rgba(180,45,45,.32);border-color:#ef7777;color:#fff}.candidate-delete-action:disabled{opacity:.45;cursor:wait}
+
+
+/* Right-side workbench controls: remove browser-default white button outlines. */
+#asset-panel button,
+.candidate-animation-modal button{
+ border:0;
+ box-shadow:none;
+}
+#asset-panel button:focus-visible,
+.candidate-animation-modal button:focus-visible{
+ outline:2px solid rgba(174,199,184,.72);
+ outline-offset:2px;
+}
+#asset-panel .candidate-delete-action{
+ border:0;
+}
+#asset-panel .candidate-delete-action:hover:not(:disabled){
+ border:0;
+}
