@@ -21,8 +21,8 @@ function fixture() {
 test('spherical terrain is deterministic for identical authoritative world data',()=>{
   const sceneA=new THREE.Scene(),sceneB=new THREE.Scene();
   const a=new SphericalTerrainGenerator(sceneA),b=new SphericalTerrainGenerator(sceneB);
-  const metricsA=a.generate({worldData:fixture(),detail:1});
-  const metricsB=b.generate({worldData:fixture(),detail:1});
+  const metricsA=a.generate({worldData:fixture(),detail:2});
+  const metricsB=b.generate({worldData:fixture(),detail:2});
   const positionsA=a.terrainGeometry.getAttribute('position').array;
   const positionsB=b.terrainGeometry.getAttribute('position').array;
   assert.equal(metricsA.vertices,metricsB.vertices);
@@ -38,12 +38,27 @@ test('spherical terrain uses authoritative geographic water cells and creates a 
   assert.ok(metrics.landVertexFraction>.35&&metrics.landVertexFraction<.65);
   assert.ok(generator.mesh.getObjectByName('CORE_Planetary_Ocean'));
   assert.ok(generator.mesh.getObjectByName('CORE_Spherical_Terrain'));
+  assert.ok(generator.scene.getObjectByName('CORE_Scale_Reference_Beacon'));
   const positions=generator.terrainGeometry.getAttribute('position');
   for(let i=0;i<positions.count;i+=97){
     const radius=Math.hypot(positions.getX(i),positions.getY(i),positions.getZ(i));
     assert.ok(radius>96&&radius<108);
   }
   generator.dispose();
+});
+
+test('terrain detail setting changes both mesh density and visible relief',()=>{
+  const low=new SphericalTerrainGenerator(new THREE.Scene());
+  const high=new SphericalTerrainGenerator(new THREE.Scene());
+  const lowMetrics=low.generate({worldData:fixture(),detail:2});
+  const highMetrics=high.generate({worldData:fixture(),detail:8});
+  assert.ok(highMetrics.vertices>lowMetrics.vertices);
+  assert.ok(highMetrics.maxElevation-lowMetrics.maxElevation>0.1);
+  assert.notDeepEqual(
+    Array.from(low.terrainGeometry.getAttribute('position').array),
+    Array.from(high.terrainGeometry.getAttribute('position').array)
+  );
+  low.dispose();high.dispose();
 });
 
 test('fully hydrographic world gets deterministic generated starter land',()=>{
