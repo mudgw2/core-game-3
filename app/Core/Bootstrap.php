@@ -9,6 +9,7 @@ use Core\Http\CandidateAnimationSaveController;
 use Core\Http\AnimationLibraryImportController;
 use Core\Http\DiagnosticsController;
 use Core\Http\GameController;
+use Core\Http\RoadmapController;
 
 final class Bootstrap
 {
@@ -44,6 +45,8 @@ final class Bootstrap
         try {
             if ($method === 'GET' && $path === '/') {
                 (new GameController($config))->show();
+            } elseif ($method === 'GET' && $path === '/roadmap') {
+                (new RoadmapController($root))->show();
             } elseif ($method === 'GET' && $path === '/assets.php') {
                 (new AssetCatalogController($config['asset_sources']))->show();
             } elseif ($method === 'POST' && $path === '/animation-library-import.php') {
