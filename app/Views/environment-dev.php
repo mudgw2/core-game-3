@@ -9,12 +9,11 @@ $version = htmlspecialchars($config['three_version'], ENT_QUOTES, 'UTF-8');
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Environment Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@<?= $version ?>/build/three.module.js"}}</script>
-<script type="module" src="/core-game-3/public/assets/js/environment/EnvironmentRuntime.js?v=20261222-01"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261222-02"></script>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
 <header class="stage-header"><a class="core-mark" href="/core-game-3/">CORE <span>3.0</span></a><div class="stage-meta"><span>ENVIRONMENT DEVELOPMENT</span><span>BUILD <?= $build ?></span><span>THREE r<?= substr($version, 2) ?></span></div></header>
-<div class="stage-readout" aria-live="polite"><span id="world-status">GENERATING WORLD</span><span id="terrain-readout">Terrain: awaiting generation</span><span id="pointer-readout">Move pointer over terrain to inspect elevation</span></div>
+<div class="stage-readout" aria-live="polite"><span id="world-status">INITIALIZING ENGINE</span><span id="engine-readout">ENGINE: WAITING FOR LOCAL BUNDLE</span><span id="terrain-readout">Terrain: awaiting generation</span><span id="pointer-readout">Move pointer over terrain to inspect elevation</span></div>
 <div id="environment-error" role="alert" hidden></div></section>
 <aside class="environment-controls"><header class="controls-heading"><p class="eyebrow">CORE / WORLD SYSTEMS</p><h1>Environment Lab</h1><p>Isolated world generation and environment-effects testing. No avatars, objects, or player systems are loaded.</p></header>
 <section class="control-section"><div class="section-title"><h2>World generation</h2><span>01</span></div>
