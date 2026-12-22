@@ -5,6 +5,28 @@
   "decision": "Avatar retargeting is no longer a prerequisite for environment work. Use the existing approved CORE Humanoid GLB as the temporary environment-test actor. Keep its own compatible clips when available; do not block terrain, camera, movement, ground contact, or collision work on cross-rig conversion.",
   "items": [
     {
+      "id": "environment-uwp-seed-integration",
+      "title": "Authoritative UWP and hierarchical seed integration",
+      "area": "Environment / World Generation",
+      "phase": "Phase 1 — World data foundation",
+      "status": "blocked",
+      "priority": "critical",
+      "blocksEnvironment": true,
+      "description": "Connect the Three.js Environment Workbench to PHP-owned world identity, validated UWP profiles, deterministic seed resolution, and generated-baseline data. Do not duplicate domain generation in the browser.",
+      "acceptance": [
+        "Specify and approve the exact UWP encoding, fields, validation rules, and supported world types.",
+        "Specify the authoritative seed hierarchy, canonical field names, normalization, derivation algorithm, and deterministic test vectors.",
+        "Define generator identity/version and generation-configuration versioning.",
+        "Define whether UWP is generated, administratively selected, or editable, and how profile revisions interact with persistent world state.",
+        "Implement PHP-owned validation, seed resolution, and world-generation services with reproducibility tests.",
+        "Expose a versioned, validated environment payload for the browser renderer.",
+        "Ensure Three.js consumes the authoritative payload and does not invent UWP values or seed derivation.",
+        "Verify baseline regeneration never overwrites persistent gameplay changes."
+      ],
+      "notes": "Blocked on specification decisions explicitly left open in docs/obsidian/CORE - Data Architecture/CORE - Seeds and UWP.md and DEC-006. The current Environment Workbench is a local terrain sandbox, not an authoritative CORE world generator. See docs/environment-world-data-integration.md.",
+      "section": "environment"
+    },
+    {
       "id": "environment-integrated-proof",
       "title": "Integrated environment development page",
       "area": "Environment / Runtime",
