@@ -34,7 +34,7 @@ export class EnvironmentRuntime {
   constructor({physics=null,worldData=null}={}) {
     this.physics=physics;
     this.worldData=worldData;
-    this.host=document.getElementById('environment-canvas');this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(52,1,.1,900);
+    this.host=document.getElementById('environment-canvas');this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(52,1,.1,2000);
     this.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1;
@@ -200,7 +200,14 @@ export class EnvironmentRuntime {
       this.camera.up.set(0,1,0);this.camera.lookAt(this.target);
     }this.weather.update(delta);this.renderer.render(this.scene,this.camera);
     const cameraReadout=document.getElementById('camera-readout');
-    if(cameraReadout){const altitude=Math.max(0,this.camera.position.length()-100);cameraReadout.textContent=this.surfaceMode?'CAMERA: SURFACE · WASD / DRAG':`CAMERA: ORBIT · ALTITUDE ${altitude.toFixed(1)} · DISTANCE ${this.distance.toFixed(0)}`;}
+    if(cameraReadout){
+      const forward=this.camera.getWorldDirection(new THREE.Vector3());
+      const altitude=Math.max(0,this.camera.position.length()-100);
+      const mesh=this.terrain.mesh;
+      const terrain=mesh?mesh.getObjectByName('CORE_Spherical_Terrain'):null;
+      const ocean=mesh?mesh.getObjectByName('CORE_Planetary_Ocean'):null;
+      cameraReadout.textContent=`CAM ${this.camera.position.x.toFixed(0)},${this.camera.position.y.toFixed(0)},${this.camera.position.z.toFixed(0)} · LOOK ${forward.x.toFixed(2)},${forward.y.toFixed(2)},${forward.z.toFixed(2)} · WORLD ${mesh?.visible?'ON':'OFF'} · LAND ${terrain?.visible?'ON':'OFF'} · OCEAN ${ocean?.visible?'ON':'OFF'} · DRAW ${this.renderer.info.render.calls}`;
+    }
   }
   dispose(){this.disposed=true;this.resizeObserver?.disconnect();this.terrain.dispose();this.weather.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
 }
