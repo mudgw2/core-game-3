@@ -314,7 +314,13 @@ function retargetClipRelativeToRestPose(clip,sourceBones,targetBones){
    for(let keyIndex=0;keyIndex<track.times.length;keyIndex++){
     for(let slot=0;slot<slots;slot++){
      const index=(keyIndex*slots+slot)*3;
-     vector.set(values[index],values[index+1],values[index+2]).applyQuaternion(restRotationCorrection);
+     vector.set(values[index],values[index+1],values[index+2]);
+     // Position keys are absolute local transforms, not displacement vectors.
+     // Convert the source key to a delta from its own rest position first;
+     // rotate that delta into target bone space, then add target rest position.
+     // Cubic-spline in/out tangents are already deltas, so never offset them.
+     if(!cubic||slot===1)vector.sub(sourceBone.position);
+     vector.applyQuaternion(restRotationCorrection);
      if(!cubic||slot===1)vector.add(targetBone.position);
      vector.toArray(values,index);
     }
