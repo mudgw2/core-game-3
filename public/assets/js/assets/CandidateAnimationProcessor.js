@@ -511,6 +511,16 @@ export class CandidateAnimationProcessor{
   assertFiniteRig(targetRoot,'Retargeted candidate');
   onProgress('Exporting processed GLB…');
   const exportScene=new Scene();exportScene.name='CORE Processed Candidate';exportScene.add(targetRoot);
+  // Preserve exact animation-source provenance inside the GLB scene extras so later
+  // diagnostics can load the same source library and exact source clip indexes.
+  exportScene.userData.coreAnimationProvenance={
+   schema:'core-animation-provenance-v1',
+   source:{id:source.id||null,name:source.name||'',category:source.category||'',url:source.url},
+   clips:selected.map((sourceClipIndex,outputClipIndex)=>({
+    outputClipIndex,outputClipName:retargeted[outputClipIndex]?.name||'',sourceClipIndex,
+    sourceClipName:sourceData.gltf.animations[sourceClipIndex]?.name||''
+   }))
+  };
   const exported=await new GLTFExporter().parseAsync(exportScene,{binary:true,animations:retargeted,trs:true});
   if(!(exported instanceof ArrayBuffer)||exported.byteLength<20||exported.byteLength>MAX_GLB_BYTES)
    throw new Error('GLB exporter returned an invalid or oversized result.');
