@@ -78,7 +78,35 @@ final class AnimationLibraryImportController
         foreach (glob(rtrim($manifestDirectory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . '*.json') ?: [] as $manifestPath) {
             $existing = json_decode((string) file_get_contents($manifestPath), true);
             if (is_array($existing) && hash_equals((string) ($existing['sha256'] ?? ''), $hash)) {
-                $this->respond(409, ['success' => false, 'error' => 'This exact GLB is already imported.', 'existing' => $existing['filename'] ?? basename($manifestPath)]);
+                $existingFilename = $existing['filename'] ?? '';
+                $existingPath = is_string($existingFilename) && basename($existingFilename) === $existingFilename
+                    ? realpath(rtrim($libraryDirectory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $existingFilename)
+                    : false;
+                $libraryRoot = realpath($libraryDirectory);
+                $existingIsVerified = $libraryRoot !== false && $existingPath !== false
+                    && dirname($existingPath) === $libraryRoot
+                    && is_file($existingPath) && is_readable($existingPath)
+                    && hash_equals($hash, (string) hash_file('sha256', $existingPath));
+
+                if (!$existingIsVerified) {
+                    $this->respond(409, [
+                        'success' => false,
+                        'error' => 'A matching manifest exists, but its stored GLB could not be verified. Discovery source was retained.',
+                        'existing' => is_string($existingFilename) ? $existingFilename : basename($manifestPath),
+                        'source_removed' => false,
+                    ]);
+                    return;
+                }
+
+                $sourceRemoved = @unlink($source);
+                $this->respond(200, [
+                    'success' => true,
+                    'already_imported' => true,
+                    'message' => 'This exact GLB is already safely stored in the animation library.',
+                    'existing' => $existingFilename,
+                    'sha256' => $hash,
+                    'source_removed' => $sourceRemoved,
+                ]);
                 return;
             }
         }
