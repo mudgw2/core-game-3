@@ -21,7 +21,8 @@
         "Demonstrate movement and basic collision/navigation constraints.",
         "Verify initialization, resize, reload, cleanup, and useful diagnostics in the actual browser."
       ],
-      "notes": "This is now the primary milestone. Build the environment independently of cross-rig animation retargeting."
+      "notes": "This is now the primary milestone. Build the environment independently of cross-rig animation retargeting.",
+      "section": "environment"
     },
     {
       "id": "environment-terrain-foundation",
@@ -37,7 +38,8 @@
         "Provide a stable ground surface and a height-query interface for player placement.",
         "Support lighting, sky/atmosphere, and surrounding environment elements.",
         "Dispose of generated geometries, materials, and other owned resources cleanly."
-      ]
+      ],
+      "section": "environment"
     },
     {
       "id": "environment-player-navigation",
@@ -54,7 +56,8 @@
         "Basic collision prevents movement through the ground and configured blockers.",
         "Camera orbit and zoom remain independent of player movement.",
         "Movement behavior is checked in the integrated browser scene."
-      ]
+      ],
+      "section": "environment"
     },
     {
       "id": "environment-runtime-acceptance",
@@ -70,7 +73,8 @@
         "Verify startup, model loading, movement, resize, reload, and cleanup.",
         "Inspect browser errors and private server diagnostics.",
         "Record observed defects separately from untested assumptions."
-      ]
+      ],
+      "section": "environment"
     },
     {
       "id": "avatar-temporary-baseline",
@@ -87,7 +91,8 @@
         "Use only animation clips already compatible with this asset; a full retargeted animation set is not required for the environment milestone.",
         "Keep candidate GLBs separate and unapproved."
       ],
-      "notes": "The asset exists in the approved avatar directory, but actual browser acceptance is still outstanding. If its clips are absent or unsuitable, keep the actor unanimated while validating environment movement."
+      "notes": "The asset exists in the approved avatar directory, but actual browser acceptance is still outstanding. If its clips are absent or unsuitable, keep the actor unanimated while validating environment movement.",
+      "section": "environment"
     },
     {
       "id": "avatar-retargeting-deferred",
@@ -104,7 +109,8 @@
         "Keep the source candidate unchanged and save converted output separately.",
         "Do not make this capability a prerequisite for environment development."
       ],
-      "notes": "Paused after repeated distorted output despite multiple retargeting approaches. Preserve the current processor and diagnostics as experimental tooling; stop spending the environment milestone on further speculative conversion patches."
+      "notes": "Paused after repeated distorted output despite multiple retargeting approaches. Preserve the current processor and diagnostics as experimental tooling; stop spending the environment milestone on further speculative conversion patches.",
+      "section": "avatar"
     },
     {
       "id": "avatar-candidate-compatibility-deferred",
@@ -120,7 +126,8 @@
         "Verify actual skinned geometry and joint behavior in the browser.",
         "Do not promote candidates to approved avatars based only on heuristic or static diagnostics."
       ],
-      "notes": "Not required while the approved CORE Humanoid asset is used as the temporary environment actor."
+      "notes": "Not required while the approved CORE Humanoid asset is used as the temporary environment actor.",
+      "section": "avatar"
     },
     {
       "id": "avatar-animation-coverage-deferred",
@@ -137,7 +144,8 @@
         "Treat cross-rig conversion as a separate optional pipeline.",
         "Verify each supported state visually in the actual runtime."
       ],
-      "notes": "Basic environment navigation can be developed without completing every animation state."
+      "notes": "Basic environment navigation can be developed without completing every animation state.",
+      "section": "avatar"
     },
     {
       "id": "candidate-management",
@@ -155,7 +163,116 @@
         "Refresh candidate list and selection state after deletion.",
         "Approved avatars, animation libraries, and discovery files cannot be deleted through this endpoint."
       ],
-      "notes": "Delete button and endpoint are implemented. Verify against a disposable test candidate; this does not block environment development."
+      "notes": "Delete button and endpoint are implemented. Verify against a disposable test candidate; this does not block environment development.",
+      "section": "maintenance"
+    },
+    {
+      "id": "avatar-core-humanoid",
+      "section": "avatar",
+      "title": "CORE Humanoid avatar compatibility",
+      "area": "Avatar Processing",
+      "phase": "Avatar pipeline",
+      "status": "in_progress",
+      "priority": "critical",
+      "blocksEnvironment": false,
+      "description": "Make processed candidate avatars behave like the approved CORE Humanoid reference while preserving their appearance and geometry.",
+      "acceptance": [
+        "Preserve candidate appearance and geometry through processing.",
+        "Match CORE Humanoid neutral/rest-pose expectations without damaging the source skinning.",
+        "Validate skeleton hierarchy, bone orientation, skin weights, and mesh binding.",
+        "Verify the exported GLB in the actual runtime before treating it as compatible."
+      ],
+      "notes": "The geometry-preserving rest-pose adapter and retargeting pipeline remain experimental. Recent outputs still show severe deformation; this item is retained as active avatar work but is not an environment prerequisite."
+    },
+    {
+      "id": "avatar-neutral-pose",
+      "section": "avatar",
+      "title": "Preserve neutral T-pose / rest pose",
+      "area": "Avatar Processing",
+      "phase": "Avatar pipeline",
+      "status": "needs_work",
+      "priority": "critical",
+      "blocksEnvironment": false,
+      "description": "Ensure processing does not replace or corrupt a candidate's neutral pose while adding animation clips.",
+      "acceptance": [
+        "Neutral pose matches the reference rest pose.",
+        "No unintended pose offset when no animation is playing.",
+        "Verify after exporting and reloading the processed GLB.",
+        "Compare visible mesh deformation, not only bone transforms or bind-pose diagnostics."
+      ],
+      "notes": "Export/reload skin deformation and game-runtime verification remain outstanding."
+    },
+    {
+      "id": "avatar-skeleton",
+      "section": "avatar",
+      "title": "Skeleton and skin-binding validation",
+      "area": "Avatar Processing",
+      "phase": "Avatar pipeline",
+      "status": "planned",
+      "priority": "high",
+      "blocksEnvironment": false,
+      "description": "Validate one coherent compatible skeleton mapping and correct mesh skinning before saving a processed candidate.",
+      "acceptance": [
+        "Validate bone names, hierarchy, parent relationships, and rest transforms.",
+        "Validate skin indices, weights, and inverse bind matrices.",
+        "Reject unsupported independent skeletons with actionable diagnostics.",
+        "Confirm hands, fingers, knees, and major joints deform correctly in-browser."
+      ]
+    },
+    {
+      "id": "avatar-animation-states",
+      "section": "avatar",
+      "title": "CORE movement animation coverage",
+      "area": "Animation Runtime",
+      "phase": "Avatar runtime",
+      "status": "needs_testing",
+      "priority": "high",
+      "blocksEnvironment": false,
+      "description": "Confirm compatible avatars support the animation states used by CORE. This is a separate avatar milestone from basic environment navigation.",
+      "acceptance": [
+        "Idle and locomotion transitions work.",
+        "Walk and run work in their expected directions.",
+        "Jump start, airborne, and landing work.",
+        "Crouch idle, crouch movement, and crawl work.",
+        "No missing clips, severe joint distortion, or broken transitions."
+      ],
+      "notes": "Use native clips for an avatar where available. Cross-rig retargeting remains deferred and is not required to build the environment."
+    },
+    {
+      "id": "avatar-end-to-end",
+      "section": "avatar",
+      "title": "End-to-end processed avatar verification",
+      "area": "Testing / Avatar Runtime",
+      "phase": "Avatar acceptance",
+      "status": "planned",
+      "priority": "high",
+      "blocksEnvironment": false,
+      "description": "Test a newly processed candidate in the actual CORE workbench/game runtime before treating it as usable or approved.",
+      "acceptance": [
+        "Reload exported GLB successfully.",
+        "Run neutral-pose and animation playback checks.",
+        "Exercise movement controls in-game.",
+        "Inspect hands, fingers, knees, limb proportions, and ground contact.",
+        "Keep original candidate unchanged on failure.",
+        "Only mark compatible after all visual and runtime checks pass."
+      ]
+    },
+    {
+      "id": "roadmap-maintenance",
+      "section": "maintenance",
+      "title": "Keep roadmap current with development",
+      "area": "Project Management",
+      "phase": "Ongoing",
+      "status": "in_progress",
+      "priority": "medium",
+      "blocksEnvironment": false,
+      "description": "Use this page as the shared checklist for remaining patches, planned additions, and verification.",
+      "acceptance": [
+        "Keep Environment, Avatar, and Maintenance work visible as separate roadmap sections.",
+        "Update status when work starts or finishes.",
+        "Record relevant commits and browser test notes when available.",
+        "Do not mark a task complete until verified."
+      ]
     }
   ]
 }
