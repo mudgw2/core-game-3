@@ -1,0 +1,143 @@
+import {AnimationMixer,PropertyBinding,Scene} from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const MAX_GLB_BYTES=536870912;
+
+function normalizeBoneName(name){
+ return String(name||'').toLowerCase().replace(/^mixamorig[:_ -]?/,'').replace(/[^a-z0-9]/g,'');
+}
+function skinnedMeshes(root){
+ const meshes=[];root.traverse(object=>{if(object.isSkinnedMesh&&object.skeleton)meshes.push(object);});
+ return meshes;
+}
+function assertFiniteRig(root,label){
+ root.updateMatrixWorld(true);
+ const bones=[];
+ root.traverse(object=>{if(object.isBone)bones.push(object);});
+ if(!bones.length)throw new Error(label+' has no bones after processing.');
+ for(const bone of bones){
+  for(const value of [...bone.position.toArray(),...bone.quaternion.toArray(),...bone.scale.toArray()]){
+   if(!Number.isFinite(value))throw new Error(label+' produced a non-finite transform on '+(bone.name||'unnamed bone')+'.');
+  }
+ }
+}
+function validateClipTargets(root,clip){
+ if(!clip.tracks.length)throw new Error('Retargeted clip "'+clip.name+'" contains no tracks.');
+ for(const track of clip.tracks){
+  for(const value of track.values)if(!Number.isFinite(value))throw new Error('Clip "'+clip.name+'" contains a non-finite keyframe value.');
+  const parsed=PropertyBinding.parseTrackName(track.name);
+  if(!PropertyBinding.findNode(root,parsed.nodeName))throw new Error('Clip "'+clip.name+'" references missing target "'+parsed.nodeName+'".');
+ }
+}
+function testPlayback(root,clip){
+ const testRoot=SkeletonUtils.clone(root);
+ const mixer=new AnimationMixer(testRoot);
+ try{
+  const action=mixer.clipAction(clip);action.play();
+  const duration=Math.max(0,clip.duration);
+  for(const time of [0,duration*0.5,duration]){
+   mixer.setTime(time);
+   assertFiniteRig(testRoot,'Playback test for "'+clip.name+'"');
+  }
+ }finally{
+  mixer.stopAllAction();
+  mixer.uncacheRoot(testRoot);
+ }
+}
+async function loadGlb(url,label){
+ const response=await fetch(url,{credentials:'same-origin',cache:'no-store'});
+ if(!response.ok)throw new Error(label+' download failed ('+response.status+').');
+ const buffer=await response.arrayBuffer();
+ if(buffer.byteLength<20||buffer.byteLength>MAX_GLB_BYTES)throw new Error(label+' GLB size is outside the supported 20-byte to 512-MB range.');
+ const view=new DataView(buffer);
+ if(view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||view.getUint32(8,true)!==buffer.byteLength)
+  throw new Error(label+' is not a structurally valid GLB 2.0 file.');
+ const baseUrl=new URL(url,window.location.origin).href;
+ const gltf=await new GLTFLoader().parseAsync(buffer,baseUrl);
+ return {buffer,gltf};
+}
+
+export class CandidateAnimationProcessor{
+ async process({candidate,source,clipIndexes,onProgress=()=>{}}){
+  if(!candidate?.url||candidate.category!=='candidate')throw new Error('The target must be an unapproved candidate GLB.');
+  if(!source?.url)throw new Error('An animation source is required.');
+  if(!Array.isArray(clipIndexes)||!clipIndexes.length)throw new Error('Select at least one animation.');
+  onProgress('Loading candidate and animation source GLBs…');
+  const [candidateData,sourceData]=await Promise.all([
+   loadGlb(candidate.url,'Candidate'),
+   loadGlb(source.url,'Animation source')
+  ]);
+  const targetRoot=SkeletonUtils.clone(candidateData.gltf.scene);
+  targetRoot.name=targetRoot.name||'ProcessedCandidate';
+  targetRoot.updateMatrixWorld(true);
+  sourceData.gltf.scene.updateMatrixWorld(true);
+  const targetMeshes=skinnedMeshes(targetRoot),sourceMeshes=skinnedMeshes(sourceData.gltf.scene);
+  if(!targetMeshes.length)throw new Error('Candidate GLB has no usable skinned mesh.');
+  if(!sourceMeshes.length)throw new Error('Animation source GLB has no usable skinned mesh.');
+  if(new Set(targetMeshes.map(mesh=>mesh.skeleton)).size!==1)throw new Error('Candidate uses multiple independent skeletons; this processor currently supports one shared avatar skeleton.');
+  if(new Set(sourceMeshes.map(mesh=>mesh.skeleton)).size!==1)throw new Error('Animation source uses multiple independent skeletons; this processor currently supports one shared source skeleton.');
+  const targetMesh=targetMeshes[0],sourceMesh=sourceMeshes[0];
+  const sourceBones=sourceMesh.skeleton.bones,targetBones=targetMesh.skeleton.bones;
+  const sourceByName=new Map();
+  for(const bone of sourceBones){
+   const key=normalizeBoneName(bone.name);
+   if(key&&!sourceByName.has(key))sourceByName.set(key,bone);
+  }
+  const names={},matched=[];let parentMismatches=0;
+  for(const bone of targetBones){
+   const sourceBone=sourceByName.get(normalizeBoneName(bone.name));
+   if(sourceBone){
+    names[bone.name]=sourceBone.name;matched.push(bone);
+    const sourceParent=sourceBone.parent?.isBone?normalizeBoneName(sourceBone.parent.name):'';
+    const targetParent=bone.parent?.isBone?normalizeBoneName(bone.parent.name):'';
+    if(sourceParent!==targetParent)parentMismatches++;
+   }
+  }
+  const coverage=targetBones.length?matched.length/targetBones.length:0;
+  if(matched.length<8||coverage<0.65)throw new Error('Retarget safety check failed: only '+matched.length+'/'+targetBones.length+' candidate bones map ('+Math.round(coverage*100)+'%).');
+  if(parentMismatches/Math.max(1,matched.length)>0.35)throw new Error('Retarget safety check failed: '+parentMismatches+'/'+matched.length+' mapped bones have different parent relationships.');
+  if(sourceData.gltf.animations.length===0)throw new Error('Animation source contains no animation clips.');
+  const selected=[...new Set(clipIndexes.map(Number))].filter(index=>Number.isInteger(index)&&index>=0&&index<sourceData.gltf.animations.length);
+  if(!selected.length)throw new Error('None of the selected animation indexes exist in the source GLB.');
+  const retargeted=[];
+  for(let position=0;position<selected.length;position++){
+   const index=selected[position],original=sourceData.gltf.animations[index];
+   if(!Number.isFinite(original.duration)||original.duration<=0)throw new Error('Selected clip "'+(original.name||index)+'" has an invalid duration.');
+   onProgress('Retargeting '+(position+1)+' of '+selected.length+': '+(original.name||'Animation '+(index+1))+'…');
+   const clip=SkeletonUtils.retargetClip(targetMesh,sourceMesh.skeleton,original,{
+    names,preserveBoneMatrix:true,preserveBonePositions:true
+   });
+   clip.name=(original.name||'Animation '+(index+1)).replace(/[\\/]/g,' ').replace(/[\x00-\x1f]/g,' ').trim()||'Animation '+(index+1);
+   validateClipTargets(targetRoot,clip);
+   testPlayback(targetRoot,clip);
+   retargeted.push(clip);
+  }
+  assertFiniteRig(targetRoot,'Retargeted candidate');
+  onProgress('Exporting processed GLB…');
+  const exportScene=new Scene();exportScene.name='CORE Processed Candidate';exportScene.add(targetRoot);
+  const exported=await new GLTFExporter().parseAsync(exportScene,{binary:true,animations:retargeted,trs:true});
+  if(!(exported instanceof ArrayBuffer)||exported.byteLength<20||exported.byteLength>MAX_GLB_BYTES)
+   throw new Error('GLB exporter returned an invalid or oversized result.');
+  const reloaded=await new GLTFLoader().parseAsync(exported,'');
+  const reloadedMeshes=skinnedMeshes(reloaded.scene);
+  if(!reloadedMeshes.length||reloaded.animations.length!==retargeted.length)
+   throw new Error('Export verification failed: the reloaded GLB is missing its skeleton or selected animations.');
+  for(const clip of reloaded.animations)validateClipTargets(reloaded.scene,clip);
+  testPlayback(reloaded.scene,reloaded.animations[0]);
+  onProgress('Saving verified output as a separate candidate…');
+  const sourceFilename=decodeURIComponent(new URL(candidate.url,window.location.origin).pathname.split('/').pop());
+  const response=await fetch('/core-game-3/avatar-processing-save.php',{
+   method:'POST',credentials:'same-origin',headers:{
+    'Content-Type':'application/octet-stream',
+    'X-CORE-Source-Filename':encodeURIComponent(sourceFilename),
+    'X-CORE-Clip-Count':String(retargeted.length)
+   },body:exported
+  });
+  let payload;
+  try{payload=await response.json();}catch(error){throw new Error('Save endpoint returned an unreadable response ('+response.status+').');}
+  if(!response.ok||!payload?.success)throw new Error(payload?.error||'Could not save processed candidate ('+response.status+').');
+  return {filename:payload.filename,url:payload.url,clipCount:retargeted.length,boneCount:targetBones.length,matchedBones:matched.length,bytes:exported.byteLength,alreadyExists:payload.already_exists===true};
+ }
+}
