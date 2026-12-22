@@ -1,6 +1,6 @@
 import {GLBInspector} from './GLBInspector.js?v=20261222-1';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {AnimationMixer,Box3,PropertyBinding,Vector3} from 'three';
+import {AnimationMixer,Box3,PropertyBinding,Quaternion,Vector3} from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {CandidateAnimationProcessor} from './CandidateAnimationProcessor.js?v=20261222-15';
 
@@ -164,6 +164,7 @@ export class AssetBrowser {
     for(const bone of cloneSkeleton.bones){
      const base=rest.get(bone.name),current=bone.quaternion.clone().normalize();
      const dot=Math.min(1,Math.abs(base.quaternion.clone().normalize().dot(current)));
+     const deltaQuaternion=base.quaternion.clone().normalize().invert().multiply(current).normalize();
      const world=worldPosition(bone),parent=bone.parent?.isBone?worldPosition(bone.parent):null;
      const localDelta=bone.position.clone().sub(base.position);
      result.push({bone:bone.name,
@@ -174,10 +175,16 @@ export class AssetBrowser {
       worldPosition:world.toArray().map(v=>Number(v.toFixed(5))),
       parentDistance:parent?Number(world.distanceTo(parent).toFixed(5)):null,
       quaternion:current.toArray().map(v=>Number(v.toFixed(6))),
+      deltaQuaternion:deltaQuaternion.toArray().map(v=>Number(v.toFixed(7))),
       rotationDeltaDegrees:Number((2*Math.acos(dot)*180/Math.PI).toFixed(2))
      });
     }
     return result;
+   };
+   const normalizeBone=name=>String(name||'').toLowerCase().replace(/^mixamorig[:_ -]?/,'').replace(/[^a-z0-9]/g,'');
+   const quaternionError=(a,b)=>{
+    const qa=new Quaternion().fromArray(a).normalize(),qb=new Quaternion().fromArray(b).normalize();
+    return Number((2*Math.acos(Math.min(1,Math.abs(qa.dot(qb))))*180/Math.PI).toFixed(3));
    };
    const analysis=[],sampleFractions=[0,0.25,0.5,0.75,1];
    for(const clip of processed.animations){
@@ -185,25 +192,56 @@ export class AssetBrowser {
     if(!cloneSkeleton)continue;
     const rest=new Map(cloneSkeleton.bones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()}]));
     const mixer=new AnimationMixer(clone),action=mixer.clipAction(clip);action.play();
+    const sourceClip=(core.animations||[]).find(item=>item.name===clip.name)||null;
+    let sourceClone=null,sourceSkeleton=null,sourceMixer=null,sourceRest=null,sourceBonesByName=null;
+    if(sourceClip){
+     sourceClone=SkeletonUtils.clone(core.scene);
+     sourceSkeleton=meshes(sourceClone)[0]?.skeleton||null;
+     if(sourceSkeleton){
+      sourceRest=new Map(sourceSkeleton.bones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()}]));
+      sourceBonesByName=new Map(sourceSkeleton.bones.map(bone=>[normalizeBone(bone.name),bone]));
+      sourceMixer=new AnimationMixer(sourceClone);sourceMixer.clipAction(sourceClip).play();
+     }else sourceClip=null;
+    }
     const samples=[];
     for(const fraction of sampleFractions){
-     mixer.setTime(Math.max(0,clip.duration*fraction));clone.updateMatrixWorld(true);
+     const sampleTime=Math.max(0,clip.duration*fraction);
+     mixer.setTime(sampleTime);clone.updateMatrixWorld(true);
      const transforms=captureTransforms(cloneSkeleton,rest);
      const rotations=transforms.map(item=>({bone:item.bone,q:item.quaternion,deltaDegrees:item.rotationDeltaDegrees}));
+     let sourceComparison=null;
+     if(sourceClip&&sourceMixer&&sourceClone&&sourceSkeleton){
+      sourceMixer.setTime(Math.max(0,sourceClip.duration*fraction));sourceClone.updateMatrixWorld(true);
+      const sourceTransforms=captureTransforms(sourceSkeleton,sourceRest);
+      const sourceByName=new Map(sourceTransforms.map(item=>[normalizeBone(item.bone),item]));
+      const comparisons=[];
+      for(const target of transforms){
+       const sourceBone=sourceByName.get(normalizeBone(target.bone));
+       if(!sourceBone)continue;
+       comparisons.push({bone:target.bone,sourceDelta:sourceBone.deltaQuaternion,processedDelta:target.deltaQuaternion,
+        errorDegrees:quaternionError(sourceBone.deltaQuaternion,target.deltaQuaternion)});
+      }
+      const errors=comparisons.map(item=>item.errorDegrees).sort((x,y)=>x-y);
+      sourceComparison={sourceClip:sourceClip.name,sourceTrackCount:sourceClip.tracks.length,comparedBoneCount:comparisons.length,
+       maxErrorDegrees:errors.length?errors[errors.length-1]:null,
+       meanErrorDegrees:errors.length?Number((errors.reduce((sum,value)=>sum+value,0)/errors.length).toFixed(3)):null,
+       worstBones:comparisons.slice().sort((x,y)=>y.errorDegrees-x.errorDegrees).slice(0,12),comparisons};
+     }
      const distances=transforms.filter(item=>item.parentDistance!==null).map(item=>item.parentDistance);
      samples.push({fraction,animatedBoneCount:rotations.filter(item=>item.deltaDegrees>0.5).length,
       maxDeltaDegrees:Math.max(0,...rotations.map(item=>item.deltaDegrees)),
       maxLocalPositionDelta:Math.max(0,...transforms.map(item=>Math.hypot(...item.positionDelta))),
       minJointDistance:distances.length?Number(Math.min(...distances).toFixed(5)):null,
       maxJointDistance:distances.length?Number(Math.max(...distances).toFixed(5)):null,
-      avatarBounds:bounds(clone),rotations,transforms});
+      avatarBounds:bounds(clone),rotations,transforms,sourceComparison});
     }
     analysis.push({name:clip.name,duration:Number(clip.duration.toFixed(5)),trackCount:clip.tracks.length,
-     trackNames:clip.tracks.map(track=>track.name),samples});
+     trackNames:clip.tracks.map(track=>track.name),sourceClipMatched:!!sourceClip,samples});
     mixer.stopAllAction();mixer.uncacheRoot(clone);
+    if(sourceMixer&&sourceClone){sourceMixer.stopAllAction();sourceMixer.uncacheRoot(sourceClone);}
    }
    const diagnostic={
-    schema:'core-humanoid-bind-diagnostic-v2',createdAt:new Date().toISOString(),
+    schema:'core-humanoid-bind-diagnostic-v3',createdAt:new Date().toISOString(),
     coordinateConvention:'Three.js local positions/scales; world positions and joint distances in scene coordinates; quaternion XYZW; sample fractions normalized to clip duration.',
     bones,
     restMetrics:{processed:boneRestMetrics(processed.scene),original:boneRestMetrics(source.scene),coreHumanoid:boneRestMetrics(core.scene)},
@@ -219,7 +257,7 @@ export class AssetBrowser {
    });
    const payload=await response.json();
    if(!response.ok||payload?.success!==true)throw new Error(payload?.error||'Diagnostic log service returned HTTP '+response.status+'.');
-   this.status.textContent='Retarget analysis saved: '+payload.filename+' · '+analysis.length+' clips · '+bones.length+' bones · positions, scales, joint lengths and bounds captured · '+this.formatSize(payload.bytes)+'.';
+   this.status.textContent='Retarget analysis saved: '+payload.filename+' · '+analysis.length+' clips · '+bones.length+' bones · source-vs-processed rotation deltas, positions, joint lengths and bounds captured · '+this.formatSize(payload.bytes)+'.';
    button.textContent='Analysis Saved';
   }catch(error){
    this.status.textContent='Retarget analysis failed: '+error.message;
