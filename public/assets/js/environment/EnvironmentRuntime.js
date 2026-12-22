@@ -133,7 +133,7 @@ export class EnvironmentRuntime {
   bindControls(){
     const bind=(id,event,fn)=>document.getElementById(id).addEventListener(event,fn);
     bind('generate-world','click',()=>window.CORE_ENVIRONMENT?.resolveWorld?.());
-    for(const [id,out,format] of [['elevation','elevation-value',v=>v],['detail','detail-value',v=>v],['time-of-day','time-value',v=>String(v).padStart(2,'0')+':00'],['fog-distance','fog-value',v=>v],['wind-strength','wind-value',v=>v+'%']]){
+    for(const [id,out,format] of [['detail','detail-value',v=>v],['time-of-day','time-value',v=>String(v).padStart(2,'0')+':00'],['fog-distance','fog-value',v=>v],['wind-strength','wind-value',v=>v+'%']]){
       bind(id,'input',e=>{document.getElementById(out).textContent=format(e.target.value);if(id==='time-of-day')this.applyTimeOfDay();if(id==='fog-distance')this.applyFog();if(id==='wind-strength')this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24);});
     }
     bind('detail','change',()=>this.generate());bind('wireframe-enabled','change',e=>this.terrain.setWireframe(e.target.checked));
