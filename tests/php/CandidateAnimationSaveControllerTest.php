@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use Core\\Http\\CandidateAnimationSaveController;
+use Core\Http\CandidateAnimationSaveController;
 
 require dirname(__DIR__, 2) . '/app/Http/CandidateAnimationSaveController.php';
 
@@ -22,4 +22,4 @@ if (CandidateAnimationSaveController::isValidGlbHeader('glTF', 20)) {
     throw new RuntimeException('A truncated GLB header must be rejected.');
 }
 
-echo "Candidate animation save GLB-header tests passed.\\n";
+echo "Candidate animation save GLB-header tests passed.\n";
