@@ -352,16 +352,7 @@ function retargetClipRelativeToRestPose(clip,sourceRoot,targetRoot,sourceBones,t
   }
   const track=sourceTrack.clone(),values=track.values,valueSize=track.getValueSize();
   if(sourceTrack.createInterpolant)track.createInterpolant=sourceTrack.createInterpolant;
-  // Preserve the source animation's local rest-relative rotation delta,
-  // then apply that delta to the target CORE Humanoid rest orientation.
-  // Parent-frame conjugation introduced large local errors and compounded
-  // those errors down the bone hierarchy, so it is deliberately not applied.
-  const sourceRestInverse=sourceBone.quaternion.clone().normalize().invert();
-  const targetRest=targetBone.quaternion.clone().normalize();
-  const transformRotation=(rotation)=>targetRest.clone()
-   .multiply(sourceRestInverse)
-   .multiply(rotation)
-   .normalize();
+  // Bone rotations are baked separately from source and target world-space rest frames.
   if(!Number.isInteger(valueSize)||valueSize!==(property==='quaternion'?4:3))
    throw new Error('Animation "'+(clip.name||'unnamed')+'" has an unexpected '+property+' track width on '+sourceBone.name+'.');
   const cubic=values.length===track.times.length*valueSize*3;
