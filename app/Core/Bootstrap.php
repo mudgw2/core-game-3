@@ -10,6 +10,7 @@ use Core\Http\CandidateAnimationSaveController;
 use Core\Http\CandidateDeleteController;
 use Core\Http\AnimationLibraryImportController;
 use Core\Http\DiagnosticsController;
+use Core\Http\EnvironmentWorldDataController;
 use Core\Http\GameController;
 use Core\Http\RoadmapController;
 
@@ -60,6 +61,8 @@ final class Bootstrap
             } elseif ($method === 'GET' && $path === '/dev/environment') {
                 header('Content-Type: text/html; charset=utf-8');
                 require $root . '/app/Views/environment-dev.php';
+            } elseif ($method === 'GET' && $path === '/environment-world.php') {
+                (new EnvironmentWorldDataController())->show();
             } elseif ($method === 'GET' && $path === '/roadmap') {
                 (new RoadmapController($root))->show();
             } elseif ($method === 'GET' && $path === '/assets.php') {
