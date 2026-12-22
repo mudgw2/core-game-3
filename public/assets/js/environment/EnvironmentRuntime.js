@@ -47,7 +47,7 @@ export class EnvironmentRuntime {
     this.camera.position.set(0,0,this.distance);this.camera.lookAt(this.target);
     this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.timer=new THREE.Timer();this.drag=null;this.disposed=false;this.surfaceMode=false;this.surfacePosition=new THREE.Vector3();this.surfaceUp=new THREE.Vector3(0,1,0);this.keys=new Set();this.surfaceYaw=0;this.surfacePitch=0;
     this.bindControls();this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.host);
-    this.generate();this.applyTimeOfDay();this.applyFog();this.weather.set('clear',0);this.resize();this.applyFog();this.animate();
+    this.generate();this.focusBeacon();this.applyTimeOfDay();this.applyFog();this.weather.set('clear',0);this.resize();this.applyFog();this.animate();
   }
   value(id){return document.getElementById(id).value;}
   generate(){
@@ -87,7 +87,7 @@ export class EnvironmentRuntime {
       bind(id,'input',e=>{document.getElementById(out).textContent=format(e.target.value);if(id==='time-of-day')this.applyTimeOfDay();if(id==='fog-distance')this.applyFog();if(id==='wind-strength')this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24);});
     }
     bind('detail','change',()=>this.generate());
-    bind('reset-view','click',()=>{this.setSurfaceMode(false);this.yaw=.42;this.pitch=.92;this.setZoom(285);this.target.set(0,0,0);});
+    bind('reset-view','click',()=>{this.setSurfaceMode(false);this.focusBeacon();});
     bind('zoom-distance','input',e=>this.setZoom(Number(e.target.value)));
     bind('zoom-in','click',()=>this.setZoom(this.distance*.82));
     bind('zoom-out','click',()=>this.setZoom(this.distance*1.22));
@@ -106,8 +106,9 @@ export class EnvironmentRuntime {
     window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code)){this.keys.add(e.code);if(this.surfaceMode)e.preventDefault();}});
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
   }
+  focusBeacon(){const beacon=this.terrain.referenceGroup;if(!beacon){this.target.set(0,0,0);this.yaw=.42;this.pitch=.92;this.setZoom(285);return;}const radial=beacon.position.clone().normalize();const tangent=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),radial);if(tangent.lengthSq()<1e-6)tangent.set(1,0,0);else tangent.normalize();this.target.copy(beacon.position).addScaledVector(radial,2.4);const cameraPosition=this.target.clone().addScaledVector(tangent,26);const direction=cameraPosition.clone().sub(this.target).normalize();this.yaw=Math.atan2(direction.x,direction.z);this.pitch=Math.asin(THREE.MathUtils.clamp(direction.y,-1,1));this.setZoom(26);}
   setZoom(distance){
-    this.distance=THREE.MathUtils.clamp(Number(distance)||285,105,900);
+    this.distance=THREE.MathUtils.clamp(Number(distance)||26,8,900);
     const slider=document.getElementById('zoom-distance');
     if(slider)slider.value=String(Math.round(this.distance));
     const output=document.getElementById('zoom-value');
