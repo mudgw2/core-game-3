@@ -6,6 +6,7 @@ require_once dirname(__DIR__, 2) . '/app/Http/EnvironmentWorldDataController.php
 function environmentWorldRequest(array $query): array
 {
     $_GET = $query;
+    http_response_code(200);
     ob_start();
     (new \Core\Http\EnvironmentWorldDataController())->show();
     $body = (string)ob_get_clean();
