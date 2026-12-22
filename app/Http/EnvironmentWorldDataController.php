@@ -59,7 +59,9 @@ final class EnvironmentWorldDataController
                 $sid = 'sys_' . substr($sh, 0, 16);
                 $ss = 'SYS-' . strtoupper(substr(hash('sha256', "CORE-SYSTEM-SEED-V2\n" . $cs . "\n" . $sid), 0, 24));
                 $class = ['O','B','A','F','G','K','M'][hexdec(substr($sh, 12, 2)) % 7];
-                $systems[] = ['id'=>$sid,'seed'=>$ss,'name'=>'System '.str_pad((string)($ordinal+1),2,'0',STR_PAD_LEFT),'constellation_id'=>$cid,'constellation_seed'=>$cs,'star'=>['id'=>'star_'.substr(hash('sha256',$sid.':primary-star'),0,16),'spectral_class'=>$class,'is_binary'=>false]];
+                $roll = hexdec(substr($sh, 8, 2)) % 100;
+                $classification = $roll < 25 ? 'anomalous' : ($roll < 60 ? 'nebula-adjacent' : ($roll < 90 ? 'binary' : 'ordinary'));
+                $systems[] = ['id'=>$sid,'seed'=>$ss,'name'=>'System '.str_pad((string)($ordinal+1),2,'0',STR_PAD_LEFT),'constellation_id'=>$cid,'constellation_seed'=>$cs,'classification'=>$classification,'star'=>['id'=>'star_'.substr(hash('sha256',$sid.':primary-star'),0,16),'spectral_class'=>$class,'is_binary'=>$classification==='binary']];
                 $ordinal++;
             }
         }
