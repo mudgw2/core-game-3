@@ -97,7 +97,7 @@ final class AssetCatalogController
                         break 2;
                     }
                 }
-            } catch (\\UnexpectedValueException $exception) {
+            } catch (\UnexpectedValueException $exception) {
                 error_log('CORE asset catalog scan failed: ' . $exception->getMessage());
             }
         }
