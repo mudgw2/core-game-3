@@ -14,16 +14,16 @@
       "blocksEnvironment": true,
       "description": "Connect the Three.js Environment Workbench to PHP-owned world identity, validated UWP profiles, deterministic seed resolution, and generated-baseline data. Do not duplicate domain generation in the browser.",
       "acceptance": [
-        "Specify and approve the exact UWP encoding, fields, validation rules, and supported world types.",
-        "Specify the authoritative seed hierarchy, canonical field names, normalization, derivation algorithm, and deterministic test vectors.",
-        "Define generator identity/version and generation-configuration versioning.",
-        "Define whether UWP is generated, administratively selected, or editable, and how profile revisions interact with persistent world state.",
-        "Implement PHP-owned validation, seed resolution, and world-generation services with reproducibility tests.",
+        "Preserve the established UWP encoding, world types, and environmental eligibility rules.",
+        "Use the authoritative legacy UniverseGenerator and WorldGenerator for universe, system, and world identity and deterministic seed derivation.",
+        "Return complete world profiles, including physical estimates and moon records.",
+        "Generate and return authoritative geography, terrain-definition, and climate records as separate domains.",
         "Expose a versioned, validated environment payload for the browser renderer.",
-        "Ensure Three.js consumes the authoritative payload and does not invent UWP values or seed derivation.",
-        "Verify baseline regeneration never overwrites persistent gameplay changes."
+        "Verify identical inputs return identical universe, world, geography, terrain, and climate records.",
+        "Implement spherical terrain rendering from the authoritative terrain/geography payload.",
+        "Ensure baseline regeneration never overwrites persistent gameplay changes."
       ],
-      "notes": "The first server-owned integration slice is implemented in app/Http/EnvironmentWorldDataController.php. It ports CORE legacy universe/system/world seed derivation, Traveller-style UWP generation, and the shared atmosphere/hydrographics eligibility rules into a read-only JSON endpoint. The workbench now requests this payload and displays the resolved identity/UWP. Remaining: parity tests against legacy CORE fixtures, complete physical/moon profile parity, persistent geography/terrain/climate generation, and replacement of the current renderer preview with the authoritative spherical terrain definitions. Persistent gameplay state is not yet part of this dev endpoint.",
+      "notes": "The read-only world endpoint now calls the ported legacy UniverseGenerator and WorldGenerator directly, returning complete world profiles including physical estimates and moons. It also calls the ported geography, terrain-definition, and climate generators and returns those records with UWP environmental eligibility. The workbench consumes the server terrain seed and selected parameters and reports geography/climate diagnostics. Remaining: fixed legacy fixture parity, spherical renderer implementation using the terrain/geography payload, and persistent baseline/gameplay-state separation. The current visible mesh is still a planar preview.",
       "section": "environment"
     },
     {
