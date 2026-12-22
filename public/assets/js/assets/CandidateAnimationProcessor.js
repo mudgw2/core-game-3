@@ -459,11 +459,9 @@ export class CandidateAnimationProcessor{
    testPlayback(targetRoot,clip);
    retargeted.push(clip);
    onProgress('Validated '+clip.name+' using rest-relative transform conversion ('+converted.mappedBoneTracks+'/'+converted.sourceTrackCount+' tracks).');
-   onProgress('Validated '+clip.name+' using '+retargetMethod+'.');
   }
-  // SkeletonUtils.retargetClip samples poses directly onto the target skeleton
-  // and leaves it at the final sampled frame. Restore every shared skeleton to
-  // its adapted neutral bind pose before exporting the candidate.
+  // Restore every shared target skeleton to its adapted neutral bind pose
+  // before exporting the candidate.
   const restoredSkeletons=new Set();
   for(const mesh of targetMeshes){
    if(mesh.skeleton&&!restoredSkeletons.has(mesh.skeleton)){
