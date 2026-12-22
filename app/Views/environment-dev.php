@@ -3,18 +3,26 @@ declare(strict_types=1);
 $config = require dirname(__DIR__, 2) . '/config/app.php';
 $build = htmlspecialchars($config['build'], ENT_QUOTES, 'UTF-8');
 $version = htmlspecialchars($config['three_version'], ENT_QUOTES, 'UTF-8');
+$bundlePath = dirname(__DIR__, 2) . '/public/assets/build/environment/environment.js';
+$bundleReady = is_file($bundlePath);
 ?>
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Environment Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
+<?php if ($bundleReady): ?>
 <script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261222-02"></script>
+<?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
 <header class="stage-header"><a class="core-mark" href="/core-game-3/">CORE <span>3.0</span></a><div class="stage-meta"><span>ENVIRONMENT DEVELOPMENT</span><span>BUILD <?= $build ?></span><span>THREE r<?= substr($version, 2) ?></span></div></header>
 <div class="stage-readout" aria-live="polite"><span id="world-status">INITIALIZING ENGINE</span><span id="engine-readout">ENGINE: WAITING FOR LOCAL BUNDLE</span><span id="terrain-readout">Terrain: awaiting generation</span><span id="pointer-readout">Move pointer over terrain to inspect elevation</span></div>
-<div id="environment-error" role="alert" hidden></div></section>
+<?php if (!$bundleReady): ?>
+<div id="environment-error" role="alert">Local engine bundle is not built yet. From the project root, run <code>npm install</code> and then <code>npm run build</code>.</div>
+<?php else: ?>
+<div id="environment-error" role="alert" hidden></div>
+<?php endif; ?></section>
 <aside class="environment-controls"><header class="controls-heading"><p class="eyebrow">CORE / WORLD SYSTEMS</p><h1>Environment Lab</h1><p>Isolated world generation and environment-effects testing. No avatars, objects, or player systems are loaded.</p></header>
 <section class="control-section"><div class="section-title"><h2>World generation</h2><span>01</span></div>
 <label>World seed<input id="world-seed" type="text" value="CORE-ALPHA-001" maxlength="48"></label>
