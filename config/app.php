@@ -20,6 +20,8 @@ return [
     'build' => '0.3.0-dev',
     'environment' => 'development',
     'log_directory' => getenv('CORE_LOG_DIRECTORY') ?: '/var/lib/core-game-3/logs',
+    // Private application diagnostics stay inside the project and are excluded by .gitignore.
+    'avatar_bind_diagnostic_directory' => $projectRoot . '/storage/logs/avatar-bind-diagnostics',
     // Only approved assets in this directory can be selected as the default avatar.
     // There is deliberately no candidate or cross-project fallback.
     'avatar_asset' => $defaultAvatar,
