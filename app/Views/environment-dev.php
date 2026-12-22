@@ -12,12 +12,12 @@ $bundleReady = is_file($bundlePath);
 <title>CORE 3.0 — Environment Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261222-04"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261222-05"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
 <header class="stage-header"><a class="core-mark" href="/core-game-3/">CORE <span>3.0</span></a><div class="stage-meta"><span>ENVIRONMENT DEVELOPMENT</span><span>BUILD <?= $build ?></span><span>THREE r<?= substr($version, 2) ?></span></div></header>
-<div class="stage-readout" aria-live="polite"><span id="world-status">RESOLVING CORE WORLD</span><span id="engine-readout">ENGINE: WAITING FOR LOCAL BUNDLE</span><span id="world-source-readout">WORLD DATA: SERVER AUTHORITATIVE · CORE UWP</span><span id="terrain-readout">Terrain: awaiting generation</span><span id="pointer-readout">Move pointer over terrain to inspect elevation</span></div>
+<div class="stage-readout" aria-live="polite"><span id="world-status">RESOLVING CORE WORLD</span><span id="engine-readout">ENGINE: WAITING FOR LOCAL BUNDLE</span><span id="world-source-readout">WORLD DATA: SERVER AUTHORITATIVE · CORE UWP</span><span id="terrain-readout">Terrain: awaiting generation</span><span id="scale-readout">REFERENCE BEACON · SCALE MARKER</span><span id="pointer-readout">Move pointer over terrain to inspect elevation</span></div>
 <?php if (!$bundleReady): ?>
 <div id="environment-error" role="alert">Local engine bundle is not built yet. From the project root, run <code>npm install</code> and then <code>npm run build</code>.</div>
 <?php else: ?>
@@ -28,7 +28,8 @@ $bundleReady = is_file($bundlePath);
 <label>Universe seed<input id="world-seed" type="text" value="1337" maxlength="120"></label>
 <label>Star system<input id="system-number" type="number" min="1" max="100" value="1"></label>
 <label>World orbital slot<input id="world-slot" type="number" min="1" max="32" value="1"></label>
-<label>Mesh detail <output id="detail-value">5</output><input id="detail" type="range" min="2" max="8" value="5"></label>
+<label>Terrain detail <output id="detail-value">5 / 8</output><input id="detail" type="range" min="2" max="8" value="5"></label>
+<button id="reset-view" class="secondary-action" type="button">Reset camera</button>
 <button id="generate-world" class="primary-action" type="button">Resolve CORE world</button>
 <div id="uwp-summary" class="world-data-summary">Awaiting authoritative UWP profile.</div></section>
 <section class="control-section"><div class="section-title"><h2>Atmosphere & lighting</h2><span>02</span></div>
