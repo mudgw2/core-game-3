@@ -135,6 +135,7 @@ export class AssetBrowser {
     }
    }
    const meshes=root=>{const list=[];root.traverse(object=>{if(object.isSkinnedMesh&&object.skeleton)list.push(object);});return list;};
+   const bonesIn=root=>{const list=[];root.traverse(object=>{if(object.isBone)list.push(object);});return list;};
    const bounds=root=>{
     root.updateMatrixWorld(true);
     const box=new Box3().setFromObject(root),size=new Vector3();
@@ -173,9 +174,9 @@ export class AssetBrowser {
     originalRestLocalScale:sourceMap.get(bone.name)?.scale.toArray().map(v=>Number(v.toFixed(6)))||null,
     coreRestLocalScale:coreMap.get(bone.name)?.scale.toArray().map(v=>Number(v.toFixed(6)))||null
    }));
-   const captureTransforms=(cloneSkeleton,rest)=>{
+   const captureTransforms=(boneList,rest)=>{
     const result=[];
-    for(const bone of cloneSkeleton.bones){
+    for(const bone of boneList){
      const base=rest.get(bone.name),current=bone.quaternion.clone().normalize();
      const dot=Math.min(1,Math.abs(base.quaternion.clone().normalize().dot(current)));
      const deltaQuaternion=base.quaternion.clone().normalize().invert().multiply(current).normalize();
@@ -202,21 +203,21 @@ export class AssetBrowser {
    };
    const analysis=[],sampleFractions=[0,0.25,0.5,0.75,1];
    for(const clip of processed.animations){
-    const clone=SkeletonUtils.clone(processed.scene),cloneMeshes=meshes(clone),cloneSkeleton=cloneMeshes[0]?.skeleton;
-    if(!cloneSkeleton)continue;
-    const rest=new Map(cloneSkeleton.bones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()}]));
+    const clone=SkeletonUtils.clone(processed.scene),cloneBones=bonesIn(clone);
+    if(!cloneBones.length)continue;
+    const rest=new Map(cloneBones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()}]));
     const mixer=new AnimationMixer(clone),action=mixer.clipAction(clip);action.play();
     const outputClipIndex=processed.animations.indexOf(clip);
     const clipSource=provenance?.clips?.find(item=>Number(item.outputClipIndex)===outputClipIndex)||null;
     const sourceClipIndex=Number(clipSource?.sourceClipIndex);
     const sourceClip=Number.isInteger(sourceClipIndex)&&sourceClipIndex>=0
      ?animationSourceGltf?.animations?.[sourceClipIndex]||null:null;
-    let sourceClone=null,sourceSkeleton=null,sourceMixer=null,sourceRest=null;
+    let sourceClone=null,sourceBones=[],sourceMixer=null,sourceRest=null;
     if(sourceClip&&animationSourceGltf){
      sourceClone=SkeletonUtils.clone(animationSourceGltf.scene);
-     sourceSkeleton=meshes(sourceClone)[0]?.skeleton||null;
-     if(sourceSkeleton){
-      sourceRest=new Map(sourceSkeleton.bones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()}]));
+     sourceBones=bonesIn(sourceClone);
+     if(sourceBones.length>=8){
+      sourceRest=new Map(sourceBones.map(bone=>[bone.name,{position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()}]));
       sourceMixer=new AnimationMixer(sourceClone);sourceMixer.clipAction(sourceClip).play();
      }else sourceClone=null;
     }
@@ -224,12 +225,12 @@ export class AssetBrowser {
     for(const fraction of sampleFractions){
      const sampleTime=Math.max(0,clip.duration*fraction);
      mixer.setTime(sampleTime);clone.updateMatrixWorld(true);
-     const transforms=captureTransforms(cloneSkeleton,rest);
+     const transforms=captureTransforms(cloneBones,rest);
      const rotations=transforms.map(item=>({bone:item.bone,q:item.quaternion,deltaDegrees:item.rotationDeltaDegrees}));
      let sourceComparison=null;
-     if(sourceClip&&sourceMixer&&sourceClone&&sourceSkeleton){
+     if(sourceClip&&sourceMixer&&sourceClone&&sourceBones.length){
       sourceMixer.setTime(Math.max(0,sourceClip.duration*fraction));sourceClone.updateMatrixWorld(true);
-      const sourceTransforms=captureTransforms(sourceSkeleton,sourceRest);
+      const sourceTransforms=captureTransforms(sourceBones,sourceRest);
       const sourceByName=new Map(sourceTransforms.map(item=>[normalizeBone(item.bone),item]));
       const comparisons=[];
       for(const target of transforms){
@@ -242,7 +243,7 @@ export class AssetBrowser {
       sourceComparison={sourceAsset:animationSourceAsset?.name||provenance?.source?.name||'',sourceClip:sourceClip.name,sourceClipIndex,sourceTrackCount:sourceClip.tracks.length,comparedBoneCount:comparisons.length,
        maxErrorDegrees:errors.length?errors[errors.length-1]:null,
        meanErrorDegrees:errors.length?Number((errors.reduce((sum,value)=>sum+value,0)/errors.length).toFixed(3)):null,
-       worstBones:comparisons.slice().sort((x,y)=>y.errorDegrees-x.errorDegrees).slice(0,12),comparisons};
+       worstBones:comparisons.slice().sort((x,y)=>y.errorDegrees-x.errorDegrees).slice(0,12)};
      }
      const distances=transforms.filter(item=>item.parentDistance!==null).map(item=>item.parentDistance);
      samples.push({fraction,animatedBoneCount:rotations.filter(item=>item.deltaDegrees>0.5).length,
@@ -259,9 +260,9 @@ export class AssetBrowser {
     if(sourceMixer&&sourceClone){sourceMixer.stopAllAction();sourceMixer.uncacheRoot(sourceClone);}
    }
    const diagnostic={
-    schema:'core-humanoid-bind-diagnostic-v4',createdAt:new Date().toISOString(),
+    schema:'core-humanoid-bind-diagnostic-v5',createdAt:new Date().toISOString(),
     animationSource:provenance?.source||null,
-    sourceComparisonStatus:animationSourceGltf?'exact-source-glb':'missing-or-unavailable-source-provenance',
+    sourceComparisonStatus:animationSourceGltf?'exact-source-glb-bone-hierarchy-sampled':'missing-or-unavailable-source-provenance',
     coordinateConvention:'Three.js local positions/scales; world positions and joint distances in scene coordinates; quaternion XYZW; sample fractions normalized to clip duration.',
     bones,
     restMetrics:{processed:boneRestMetrics(processed.scene),original:boneRestMetrics(source.scene),coreHumanoid:boneRestMetrics(core.scene)},
@@ -277,7 +278,8 @@ export class AssetBrowser {
    });
    const payload=await response.json();
    if(!response.ok||payload?.success!==true)throw new Error(payload?.error||'Diagnostic log service returned HTTP '+response.status+'.');
-   this.status.textContent='Retarget analysis saved: '+payload.filename+' · '+analysis.length+' clips · '+bones.length+' bones · '+(animationSourceGltf?'exact source GLB comparison':'source provenance unavailable; rotation comparison skipped')+' · positions, joint lengths and bounds captured · '+this.formatSize(payload.bytes)+'.';
+   const comparedSamples=analysis.reduce((total,clip)=>total+clip.samples.filter(sample=>sample.sourceComparison&&sample.sourceComparison.comparedBoneCount>=8).length,0);
+   this.status.textContent='Retarget analysis saved: '+payload.filename+' · '+analysis.length+' clips · '+bones.length+' bones · '+comparedSamples+' source-comparison samples · '+(comparedSamples?'exact source GLB sampled':'source bone hierarchy unavailable')+' · '+this.formatSize(payload.bytes)+'.';
    button.textContent='Analysis Saved';
   }catch(error){
    this.status.textContent='Retarget analysis failed: '+error.message;
