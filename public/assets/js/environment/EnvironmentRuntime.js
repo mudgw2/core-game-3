@@ -87,7 +87,10 @@ export class EnvironmentRuntime {
       bind(id,'input',e=>{document.getElementById(out).textContent=format(e.target.value);if(id==='time-of-day')this.applyTimeOfDay();if(id==='fog-distance')this.applyFog();if(id==='wind-strength')this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24);});
     }
     bind('detail','change',()=>this.generate());
-    bind('reset-view','click',()=>{this.setSurfaceMode(false);this.yaw=.42;this.pitch=.92;this.distance=285;this.target.set(0,0,0);});
+    bind('reset-view','click',()=>{this.setSurfaceMode(false);this.yaw=.42;this.pitch=.92;this.setZoom(285);this.target.set(0,0,0);});
+    bind('zoom-distance','input',e=>this.setZoom(Number(e.target.value)));
+    bind('zoom-in','click',()=>this.setZoom(this.distance*.82));
+    bind('zoom-out','click',()=>this.setZoom(this.distance*1.22));
     bind('surface-mode','click',()=>this.setSurfaceMode(!this.surfaceMode));
     bind('wireframe-enabled','change',e=>this.terrain.setWireframe(e.target.checked));
     bind('fog-enabled','change',()=>this.applyFog());bind('weather-type','change',()=>this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24));
@@ -99,9 +102,17 @@ export class EnvironmentRuntime {
       this.inspectPointer(e);
     });
     canvas.addEventListener('pointerup',()=>this.drag=null);canvas.addEventListener('pointercancel',()=>this.drag=null);
-    canvas.addEventListener('wheel',e=>{if(!this.surfaceMode)this.distance=THREE.MathUtils.clamp(this.distance+e.deltaY*.18,125,430);e.preventDefault();},{passive:false});
+    canvas.addEventListener('wheel',e=>{if(!this.surfaceMode)this.setZoom(this.distance*Math.exp(e.deltaY*.0012));e.preventDefault();},{passive:false});
     window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code)){this.keys.add(e.code);if(this.surfaceMode)e.preventDefault();}});
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
+  }
+  setZoom(distance){
+    this.distance=THREE.MathUtils.clamp(Number(distance)||285,105,900);
+    const slider=document.getElementById('zoom-distance');
+    if(slider)slider.value=String(Math.round(this.distance));
+    const output=document.getElementById('zoom-value');
+    if(output)output.textContent=`${Math.round(this.distance)} units`;
+    if(this.scene.fog&&document.getElementById('fog-enabled').checked)this.applyFog();
   }
   setSurfaceMode(enabled){
     if(enabled){
