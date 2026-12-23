@@ -342,6 +342,25 @@
         "Record relevant commits and browser test notes when available.",
         "Do not mark a task complete until verified."
       ]
+    },
+    {
+      "id": "environment-terrain-naturalism",
+      "section": "environment",
+      "title": "Improve procedural terrain naturalism",
+      "area": "Environment Generation",
+      "phase": "Terrain generation",
+      "status": "needs_testing",
+      "priority": "high",
+      "blocksEnvironment": false,
+      "description": "Improve the scale and distribution of procedural landforms while preserving deterministic world generation and existing coast/water behavior.",
+      "acceptance": [
+        "Restore 1,200 m full-resolution chunks and inspect geometric detail.",
+        "Verify regional hills contain secondary rolling variation rather than oversized smooth forms.",
+        "Verify small-scale terrain detail is visible without noisy or jagged artifacts.",
+        "Confirm coastlines, ocean depth, water rendering, camera, and distant horizon are unchanged.",
+        "Compare performance telemetry and verify no terrain task backlog."
+      ],
+      "notes": "Patch adds a secondary regional noise octave, slightly reduces broad relief dominance, and increases fine-detail amplitude. Browser visual acceptance pending."
     }
   ]
 }
