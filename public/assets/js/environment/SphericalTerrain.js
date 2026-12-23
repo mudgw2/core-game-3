@@ -707,20 +707,25 @@ export class SphericalTerrainGenerator {
           vDepth = depth; vWorld = world.xyz;
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
-      fragmentShader: `uniform float uUnderwater;
+        fragmentShader: `uniform float uUnderwater;
         uniform samplerCube uSkyReflection; uniform float uReflectionReady;
         varying float vDepth; varying vec3 vWorld; varying vec3 vNormal;
         void main() {
-          if (vDepth < 0.22) discard;
+          if (vDepth <= 0.02) discard;
+          // Fade water coverage through the first few metres below sea level,
+          // so the water edge meets the existing sandy beach band gradually.
+          float shorelineCoverage = smoothstep(0.05, 2.8, vDepth);
           float depthFactor = smoothstep(0.0, 42.0, vDepth);
-          vec3 absorption = mix(vec3(0.018, 0.055, 0.075), vec3(0.004, 0.012, 0.025), depthFactor);
+          vec3 shallowWater = vec3(0.026, 0.115, 0.125);
+          vec3 deepWater = vec3(0.004, 0.012, 0.025);
+          vec3 absorption = mix(shallowWater, deepWater, depthFactor);
           vec3 normal = normalize(vNormal);
           vec3 viewDirection = normalize(cameraPosition - vWorld);
           vec3 reflectedSky = textureCube(uSkyReflection, reflect(-viewDirection, normal)).rgb;
           float fresnel = 0.035 + 0.965 * pow(1.0 - max(dot(normal, viewDirection), 0.0), 5.0);
           vec3 waterColor = mix(absorption, reflectedSky, fresnel * uReflectionReady);
-          float opacity = mix(0.40, 0.86, depthFactor);
-          opacity = mix(opacity, 0.18, uUnderwater);
+          float opacity = mix(0.40, 0.86, depthFactor) * shorelineCoverage;
+          opacity = mix(opacity, 0.18 * shorelineCoverage, uUnderwater);
           waterColor = mix(waterColor, vec3(0.015, 0.045, 0.06), uUnderwater * 0.55);
           gl_FragColor = vec4(waterColor, opacity);
         }`
