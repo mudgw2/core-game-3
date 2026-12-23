@@ -125,9 +125,11 @@
         "Record the tested build/commit and browser/runtime details.",
         "Verify startup, model loading, movement, resize, reload, and cleanup.",
         "Inspect browser errors and private server diagnostics.",
-        "Record observed defects separately from untested assumptions."
+        "Record observed defects separately from untested assumptions.",
+        "Display live FPS, average and 95th-percentile frame time, draw calls, rendered triangles, geometry/texture counts, and last chunk-stream build time/chunk churn."
       ],
-      "section": "environment"
+      "section": "environment",
+      "notes": " Live performance telemetry added to the viewport. It reports rolling frame timing, renderer draw/triangle counts, renderer geometry/texture memory counts, and the duration/chunk churn of the most recent terrain stream update. Use it to distinguish sustained rendering cost from synchronous chunk-generation spikes; values require browser testing."
     },
     {
       "id": "avatar-temporary-baseline",
