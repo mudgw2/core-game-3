@@ -313,7 +313,7 @@ export class EnvironmentRuntime {
     if (this.keys.has('a') || this.keys.has('arrowleft')) direction.sub(right);
     if (direction.lengthSq() > 0) {
       direction.normalize();
-      const speed = 45 * (this.keys.has('shift') ? 3 : 1) * deltaSeconds;
+      const speed = 45 * (this.keys.has('shift') ? 30 : 1) * deltaSeconds;
       this.target.addScaledVector(direction, speed);
     }
     if (this.keys.has('e')) this.target.y += 45 * deltaSeconds;
