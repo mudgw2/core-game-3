@@ -52,7 +52,12 @@ test('terrain streams neighbouring chunks as the player travels', () => {
   assert.equal(generator.chunks.size, 9);
   assert.ok(![...initialKeys].every(key => generator.chunks.has(key)));
   assert.ok(generator.chunks.has('2,-1'));
-  assert.equal(generator.groundHeightAt(600, 0), generator.groundHeightAt(600, 0));
+  const leftChunk = generator.chunks.get('0,0').geometry.getAttribute('position');
+  const rightChunk = generator.chunks.get('1,0').geometry.getAttribute('position');
+  const row = Math.floor(generator.segments / 2);
+  const leftEdgeIndex = row * (generator.segments + 1) + generator.segments;
+  const rightEdgeIndex = row * (generator.segments + 1);
+  assert.equal(leftChunk.getY(leftEdgeIndex), rightChunk.getY(rightEdgeIndex));
   generator.dispose();
 });
 
