@@ -379,56 +379,72 @@ export class SphericalTerrainGenerator {
       const z = (low.z + high.z) * 0.5;
       return { x, z, height: this.sampleHeight(chunkX * width + x, chunkZ * width + z) };
     };
-    // Refine only triangles that cross sea level. Two local subdivision
-    // passes reduce shoreline edge length by 4x without multiplying the
-    // triangle count across the full water surface.
-    const addWaterTriangle = (triangle, refinement = 0) => {
-      const wetCount = triangle.reduce((count, vertex) => count + (vertex.height < 0 ? 1 : 0), 0);
-      if (wetCount === 0) return;
-      if (wetCount !== 3 && refinement < 3) {
-        const [a, b, c] = triangle;
-        const ab = sampleWaterVertex((a.x + b.x) * 0.5, (a.z + b.z) * 0.5);
-        const bc = sampleWaterVertex((b.x + c.x) * 0.5, (b.z + c.z) * 0.5);
-        const ca = sampleWaterVertex((c.x + a.x) * 0.5, (c.z + a.z) * 0.5);
-        addWaterTriangle([a, ab, ca], refinement + 1);
-        addWaterTriangle([ab, b, bc], refinement + 1);
-        addWaterTriangle([ca, bc, c], refinement + 1);
-        addWaterTriangle([ab, bc, ca], refinement + 1);
-        return;
-      }
-      const clipped = [];
-      for (let i = 0; i < triangle.length; i++) {
-        const current = triangle[i];
-        const next = triangle[(i + 1) % triangle.length];
-        const currentWet = current.height < 0;
-        const nextWet = next.height < 0;
-        if (currentWet) clipped.push(current);
-        if (currentWet !== nextWet) clipped.push(shorelineIntersection(current, next));
-      }
-      if (clipped.length < 3) return;
+    // Marching-squares water fill: classify each grid cell by its four
+    // corners, solve sea-level crossings on the cell edges, and triangulate
+    // wet polygons without imposing a fixed diagonal across the cell.
+    const addWaterPolygon = polygon => {
+      if (polygon.length < 3) return;
       const base = waterPositions.length / 3;
-      for (const vertex of clipped) {
+      for (const vertex of polygon) {
         const worldX = chunkX * width + vertex.x;
         const worldZ = chunkZ * width + vertex.z;
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
         waterPositions.push(vertex.x, -curvature + 0.12, vertex.z);
         waterDepths.push(Math.max(0, -vertex.height));
       }
-      for (let i = 1; i < clipped.length - 1; i++) {
+      for (let i = 1; i < polygon.length - 1; i++) {
         waterIndices.push(base, base + i, base + i + 1);
       }
     };
-    const grid = Array.from({ length: waterSide }, (_, row) =>
-      Array.from({ length: waterSide }, (_, col) =>
-        sampleWaterVertex(-half + col / waterSegments * width, -half + row / waterSegments * width)
-      )
-    );
+    const cellEdgeIntersection = (a, b) => shorelineIntersection(a, b);
+    const addMarchingSquaresCell = (a, b, d, e) => {
+      // Clockwise corner order: top-left, top-right, bottom-right, bottom-left.
+      const corners = [a, b, d, e];
+      const wet = corners.map(vertex => vertex.height < 0);
+      const wetCount = wet.filter(Boolean).length;
+      if (wetCount === 0) return;
+      if (wetCount === 4) {
+        addWaterPolygon(corners);
+        return;
+      }
+      const crossings = corners.map((corner, index) => {
+        const next = (index + 1) % 4;
+        return wet[index] !== wet[next] ? cellEdgeIntersection(corner, corners[next]) : null;
+      });
+      const center = sampleWaterVertex(
+        (a.x + d.x) * 0.5,
+        (a.z + d.z) * 0.5
+      );
+      // Walk each contiguous run of wet corners. Opposite-corner cases are
+      // disambiguated by the sampled cell centre, producing two regions that
+      // either remain separate or meet at the centre instead of a fixed
+      // triangle diagonal.
+      const starts = [];
+      for (let i = 0; i < 4; i++) {
+        if (wet[i] && !wet[(i + 3) % 4]) starts.push(i);
+      }
+      for (const first of starts) {
+        const run = [];
+        let index = first;
+        while (wet[index] && run.length < 4) {
+          run.push(corners[index]);
+          index = (index + 1) % 4;
+        }
+        const last = (first + run.length - 1) % 4;
+        const polygon = [...run];
+        const exitCrossing = crossings[last];
+        const entryCrossing = crossings[(first + 3) % 4];
+        if (exitCrossing) polygon.push(exitCrossing);
+        if (starts.length > 1 && center.height < 0) polygon.push(center);
+        if (entryCrossing) polygon.push(entryCrossing);
+        addWaterPolygon(polygon);
+      }
+    };
     for (let row = 0; row < waterSegments; row++) {
       for (let col = 0; col < waterSegments; col++) {
         const a = grid[row][col], b = grid[row][col + 1];
         const d = grid[row + 1][col + 1], e = grid[row + 1][col];
-        addWaterTriangle([a, e, b]);
-        addWaterTriangle([b, e, d]);
+        addMarchingSquaresCell(a, b, d, e);
       }
     }
     const waterVertexCount = waterDepths.length;
