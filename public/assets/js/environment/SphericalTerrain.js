@@ -459,7 +459,7 @@ export class SphericalTerrainGenerator {
         : 0;
       const islandLandSignal = p.hydro >= 1 ? spawnLandInfluence : 0;
       const blendedLandSignal = Math.max(landSignal, islandLandSignal);
-      if (p.waterAllowed && blendedLandSignal < 0.5) {
+      if (p.waterAllowed && signedCoast <= 0 && islandLandSignal < 0.5) {
         const depth = p.oceanDepthMetres * oceanSignal;
         const seabedVariation = region * 1.4 + detailNoise * 0.35;
         return Math.min(-0.05, -depth + seabedVariation * oceanSignal);
@@ -473,14 +473,15 @@ export class SphericalTerrainGenerator {
       // in the first two layers so valleys remain visible instead of forming
       // thresholded plateaus. Small detail is deliberately subordinate.
       const plains = broadRelief * p.hillHeightMetres * 0.48;
-      const hills = region * p.hillHeightMetres * 1.05 * blendedLandSignal
-        + hillSignal * p.hillHeightMetres * 0.30 * blendedLandSignal;
-      const mountains = mountainSignal * p.mountainHeightMetres * blendedLandSignal * atmosphereFactor;
-      const detail = detailNoise * Math.min(2.5, p.hillHeightMetres * 0.06) * blendedLandSignal;
+      const hills = region * p.hillHeightMetres * 1.05
+        + hillSignal * p.hillHeightMetres * 0.30;
+      const mountains = mountainSignal * p.mountainHeightMetres * atmosphereFactor;
+      const detail = detailNoise * Math.min(2.5, p.hillHeightMetres * 0.06);
       const coastalBase = p.hillHeightMetres * 0.42 * blendedLandSignal;
+      const landRelief = (plains + hills + mountains + detail) * blendedLandSignal;
       // Elevation approaches sea level smoothly at the shoreline instead of
       // snapping to a fixed-height land plateau.
-      return Math.max(0, coastalBase + (plains + hills + mountains + detail) * blendedLandSignal);
+      return Math.max(0, coastalBase + landRelief);
     };
     this.planetRadiusMetres = planetRadiusKm * 1000;
     this.groundHeightAt = (x, z) => this.surfaceHeightAt(Number(x) || 0, Number(z) || 0);
