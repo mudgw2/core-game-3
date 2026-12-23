@@ -247,9 +247,11 @@ export class SphericalTerrainGenerator {
         const depth = p.oceanDepthMetres * THREE.MathUtils.clamp((continental - waterThreshold) / Math.max(0.08, 1 - waterThreshold), 0.12, 1);
         return -depth + region * 1.5 + detailNoise * 0.6;
       }
-      const landSignal = p.hydro >= 1 && spawnLandInfluence > 0
-        ? Math.max(0.08, spawnLandInfluence)
-        : THREE.MathUtils.clamp((waterThreshold - continental) / Math.max(0.15, waterThreshold + 1), 0, 1);
+      const landSignal = !p.waterAllowed
+        ? 1
+        : (p.hydro >= 1 && spawnLandInfluence > 0
+          ? Math.max(0.08, spawnLandInfluence)
+          : THREE.MathUtils.clamp((waterThreshold - continental) / Math.max(0.15, waterThreshold + 1), 0, 1));
       const mountainSignal = THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.98);
       const hillSignal = THREE.MathUtils.smoothstep(Math.abs(region), p.hillThreshold, 0.98);
       const atmosphereFactor = p.atmosphere >= 10 ? 0.72 : (p.atmosphere <= 1 ? 1.18 : 1);
