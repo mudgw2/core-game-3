@@ -357,6 +357,7 @@ export class SphericalTerrainGenerator {
       });
     this.pendingDistantCenter = { x: centerX * this.chunkWidth, z: centerZ * this.chunkWidth };
     this.pendingDistantRings = [];
+    this.lodMetrics = { rings: 0, vertices: 0, triangles: 0, maximumDistanceMetres: 0 };
   }
 
   removeChunk(key) {
@@ -423,10 +424,14 @@ export class SphericalTerrainGenerator {
       }
       if (this.pendingDistantRings.length) {
         const ring = this.pendingDistantRings.shift();
-        this.createDistantRing(
+        const result = this.createDistantRing(
           this.lodCenterX, this.lodCenterZ,
           ring.inner, ring.outer, ring.segments, ring.name
         );
+        this.lodMetrics.rings++;
+        this.lodMetrics.vertices += result.vertices;
+        this.lodMetrics.triangles += result.triangles;
+        this.lodMetrics.maximumDistanceMetres = ring.outer;
         changed = true;
       }
       if (!this.pendingDistantRings.length) this.pendingDistantCenter = null;
@@ -439,8 +444,8 @@ export class SphericalTerrainGenerator {
       this.metrics.loadedWidthMetres = (this.chunkRadius * 2 + 1) * this.chunkWidth;
       this.metrics.vertices = chunks.length * (this.segments + 1) ** 2 + (this.lodMetrics?.vertices ?? 0);
       this.metrics.triangles = chunks.length * this.segments * this.segments * 2 + (this.lodMetrics?.triangles ?? 0);
-      this.metrics.distantRings = this.lodGroups.length;
-      this.metrics.horizonDistanceMetres = this.lodGroups.length ? 48000 : 0;
+      this.metrics.distantRings = this.lodMetrics?.rings ?? 0;
+      this.metrics.horizonDistanceMetres = this.lodMetrics?.maximumDistanceMetres ?? 0;
       if (chunks.length) {
         this.metrics.minElevation = Math.min(...chunks.map(chunk => chunk.minElevation));
         this.metrics.maxElevation = Math.max(...chunks.map(chunk => chunk.maxElevation));
@@ -673,8 +678,6 @@ export class SphericalTerrainGenerator {
       distantRings: 4, horizonDistanceMetres: 48000
     };
     this.updateStreaming(0, 0);
-    this.metrics.distantRings = this.lodMetrics.rings;
-    this.metrics.horizonDistanceMetres = this.lodMetrics.maximumDistanceMetres;
     return this.metrics;
   }
 
