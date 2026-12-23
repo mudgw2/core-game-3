@@ -19,11 +19,12 @@ function fixture(overrides = {}) {
   Object.assign(world, overrides.world || {});
   Object.assign(parameters, overrides.parameters || {});
   const terrainSeed = overrides.terrainSeed || 'a'.repeat(64);
+  const terrainWorldId = overrides.terrainWorldId || world.id;
   return {
     world,
     geography: { planet: { radius_km: 4000 } },
     terrain: {
-      world: { id: world.id, seed: world.seed, terrain_seed: terrainSeed, radius_km: 4000 },
+      world: { id: terrainWorldId, seed: world.seed, terrain_seed: terrainSeed, radius_km: 4000 },
       generator: { version: 3, model: 'spherical_domain_warped_fractal_noise', parameters }
     }
   };
@@ -76,7 +77,13 @@ test('UWP hydrographics changes ocean coverage and atmospheric profile changes r
   }), detail: 2 });
   const wetHeights = Array.from(wet.terrainGeometry.getAttribute('position').array);
   const dryHeights = Array.from(dry.terrainGeometry.getAttribute('position').array);
-  assert.ok(wetHeights.some((value, index) => index % 3 === 1 && value < 0));
+  let sampledOcean = false;
+  for (let z = -10000; z <= 10000 && !sampledOcean; z += 500) {
+    for (let x = -10000; x <= 10000; x += 500) {
+      if (wet.groundHeightAt(x, z) < 0) { sampledOcean = true; break; }
+    }
+  }
+  assert.ok(sampledOcean, '50% hydrographics should produce water in the sampled regional surface');
   assert.ok(dryHeights.every((value, index) => index % 3 !== 1 || value >= 0));
   assert.equal(dry.metrics.hydrographicsFraction, 0);
   wet.dispose(); dry.dispose();
@@ -133,7 +140,7 @@ test('generator rejects missing authoritative inputs and mismatched world identi
   const generator = new SphericalTerrainGenerator(new THREE.Scene());
   assert.throws(() => generator.generate({ worldData: {} }), /required/);
   assert.throws(() => generator.generate({
-    worldData: fixture({ world: { id: 'ANOTHER-WORLD' } })
+    worldData: fixture({ terrainWorldId: 'ANOTHER-WORLD' })
   }), /identity does not match/);
   generator.dispose();
 });
