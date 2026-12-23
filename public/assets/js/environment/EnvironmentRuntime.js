@@ -34,6 +34,15 @@ export class EnvironmentRuntime {
     this.scene.add(this.sun);
 
     this.createSky();
+    this.reflectionTarget = new THREE.WebGLCubeRenderTarget(256, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType
+    });
+    this.reflectionCamera = new THREE.CubeCamera(0.1, 300000, this.reflectionTarget);
+    this.reflectionElapsed = 0;
     this.dayTime = 14;
     this.underwater = false;
     this.target = new THREE.Vector3(0, 5, 0);
@@ -416,6 +425,27 @@ export class EnvironmentRuntime {
     if (this.keys.has('q')) this.target.y -= vertical;
   }
 
+  updateWaterReflection(deltaSeconds) {
+    const material = this.terrain?.waterMaterial;
+    if (!material?.uniforms?.uSkyReflection) return;
+    this.reflectionElapsed += deltaSeconds;
+    // A 256px cube map updated at 4 Hz captures the live sky, stars, sun and moons
+    // without paying the six-face render cost on every animation frame.
+    if (this.reflectionElapsed < 0.25 && material.uniforms.uReflectionReady.value > 0) return;
+    this.reflectionElapsed = 0;
+    const environment = this.terrain.environmentGroup;
+    const wasVisible = environment?.visible ?? false;
+    if (environment) environment.visible = false;
+    const previousBackground = this.scene.background;
+    this.scene.background = null;
+    this.reflectionCamera.position.copy(this.camera.position);
+    this.reflectionCamera.update(this.renderer, this.scene);
+    if (environment) environment.visible = wasVisible;
+    this.scene.background = previousBackground;
+    material.uniforms.uSkyReflection.value = this.reflectionTarget.texture;
+    material.uniforms.uReflectionReady.value = 1;
+  }
+
   animate() {
     if (this.disposed) return;
     requestAnimationFrame(() => this.animate());
@@ -439,6 +469,7 @@ export class EnvironmentRuntime {
     this.stars.position.copy(this.camera.position);
     this.moonGroup.position.copy(this.camera.position);
     this.terrain.update(this.timer.getElapsed());
+    this.updateWaterReflection(deltaSeconds);
     this.renderer.render(this.scene, this.camera);
     this.recordPerformance(now, frameElapsedMs);
     const position = this.camera.position;
@@ -535,6 +566,7 @@ export class EnvironmentRuntime {
     this.stars?.geometry.dispose(); this.stars?.material.dispose();
     this.moons?.forEach(moon => { moon.geometry.dispose(); moon.material.dispose(); });
     this.moonGroup?.clear();
+    this.reflectionTarget?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
