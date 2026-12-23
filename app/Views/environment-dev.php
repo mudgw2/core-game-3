@@ -12,7 +12,7 @@ $bundleReady = is_file($bundlePath);
 <title>CORE 3.0 — Environment Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261223-03"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261223-04"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -31,7 +31,7 @@ $bundleReady = is_file($bundlePath);
 <label>Terrain detail <output id="detail-value">5 / 8</output><input id="detail" type="range" min="2" max="8" value="5"></label>
 <label class="zoom-control">Camera zoom <output id="zoom-value">230 m</output><input id="zoom-distance" type="range" min="25" max="900" step="1" value="230"><span class="zoom-actions"><button id="zoom-in" class="secondary-action" type="button" aria-label="Zoom in">Zoom in +</button><button id="zoom-out" class="secondary-action" type="button" aria-label="Zoom out">Zoom out −</button><button id="reset-view" class="secondary-action" type="button">Reset camera</button></span></label>
 <button id="surface-mode" class="primary-action" type="button">Enter surface mode</button>
-<p class="control-hint">Orbit: left-drag rotate, right-drag pan, wheel zoom. Reset camera returns to the reference beacon.</p>
+<p class="control-hint">Move: W/S or ↑/↓ forward/back, A/D or ←/→ strafe, Q/E down/up; hold Shift to move faster. Mouse: left-drag orbit, right-drag pan, wheel zoom.</p>
 <button id="generate-world" class="primary-action" type="button">Resolve CORE world</button>
 <div id="uwp-summary" class="world-data-summary">Awaiting authoritative UWP profile.</div></section>
 <section class="control-section"><div class="section-title"><h2>Scene visibility</h2><span>02</span></div>
