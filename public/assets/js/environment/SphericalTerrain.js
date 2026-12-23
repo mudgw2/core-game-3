@@ -319,6 +319,7 @@ export class SphericalTerrainGenerator {
     // rather than linearly interpolating a coarse signed-depth attribute.
     // This makes the visible shoreline follow the terrain height field instead
     // of the straight edges of the water grid.
+    const waterSide = waterSegments + 1;
     const waterPositions = [];
     const waterDepths = [];
     const waterIndices = [];
@@ -378,9 +379,9 @@ export class SphericalTerrainGenerator {
     }
     const waterVertexCount = waterDepths.length;
     const waterGeometry = new THREE.BufferGeometry();
-    waterGeometry.setAttribute('position', new THREE.BufferAttribute(waterPositions, 3));
-    waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(waterAlphas, 1));
-    waterGeometry.setAttribute('depth', new THREE.BufferAttribute(waterDepths, 1));
+    waterGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(waterPositions), 3));
+    waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(waterDepths.length).fill(1), 1));
+    waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
     waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
     const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
