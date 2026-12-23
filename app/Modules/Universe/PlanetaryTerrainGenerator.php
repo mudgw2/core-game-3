@@ -60,7 +60,7 @@ final class PlanetaryTerrainGenerator
                     'continental_frequency' => 0.65,
                     'regional_frequency' => 4.0,
                     'mountain_frequency' => (int)$environment['atmosphere_code'] >= 10 ? 1.25 : 1.9,
-                    'detail_frequency' => 16.0,
+                    'detail_frequency' => 30.0,
                     'domain_warp_strength' => 0.22,
                     'mountain_threshold' => (int)$environment['atmosphere_code'] >= 10 ? 0.60 : 0.68,
                     'hill_threshold' => (int)$environment['atmosphere_code'] >= 10 ? 0.14 : 0.18,
