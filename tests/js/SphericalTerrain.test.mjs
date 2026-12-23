@@ -95,9 +95,10 @@ test('scene remains metre-scale and places the beacon on sampled ground', () => 
   const metrics = generator.generate({ worldData: fixture(), detail: 4 });
   assert.equal(metrics.unit, 'metre');
   assert.equal(metrics.chunkWidthMetres, 600);
-  assert.equal(metrics.playableWidthMetres, 1800);
-  assert.equal(metrics.loadedWidthMetres, 1800);
-  assert.equal(metrics.loadedChunks, 9);
+  assert.equal(metrics.playableWidthMetres, 4200);
+  assert.equal(metrics.loadedWidthMetres, 4200);
+  assert.equal(metrics.loadedChunks, 49);
+  assert.equal(generator.waterMeshes.size, 49);
   assert.equal(metrics.planetRadiusKm, 4000);
   assert.equal(metrics.terrainGeneratorVersion, 3);
   assert.ok(metrics.triangles > 10000);
