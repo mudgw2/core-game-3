@@ -206,6 +206,9 @@ export class SphericalTerrainGenerator {
   generate({ worldData, detail = 5, wireframe = false } = {}) {
     const world = worldData?.world, geography = worldData?.geography, definition = worldData?.terrain;
     if (!world || !geography || !definition) throw new Error('World, geography, and terrain records are required.');
+    if (Number(definition.generator?.version ?? 0) !== 3 || definition.generator?.parameters?.algorithm !== 'core_domain_warped_fractal_v3') {
+      throw new Error('Unsupported or mismatched CORE terrain generator version. Expected v3.');
+    }
     const seedText = String(definition.world?.terrain_seed ?? '');
     if (!seedText) throw new Error('Authoritative terrain seed is missing.');
     const planetRadiusKm = Number(definition.world?.radius_km ?? geography.planet?.radius_km ?? 0);
