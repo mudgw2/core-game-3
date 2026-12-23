@@ -55,6 +55,8 @@ export class SphericalTerrainGenerator {
     this.terrainGeometry = null;
     this.terrainMaterial = null;
     this.referenceGroup = null;
+    this.centerChunkX = null;
+    this.centerChunkZ = null;
   }
 
   createChunk(chunkX, chunkZ) {
