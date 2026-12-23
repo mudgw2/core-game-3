@@ -112,7 +112,7 @@ export class SphericalTerrainGenerator {
     geometry.computeVertexNormals();
 
     const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
-    terrain.name = 'CORE_Terrain_' + chunkX + '_' + chunkZ;
+    terrain.name = chunkX === 0 && chunkZ === 0 ? 'CORE_Terrain' : 'CORE_Terrain_' + chunkX + '_' + chunkZ;
     terrain.position.set(chunkX * width, 0, chunkZ * width);
     terrain.receiveShadow = true;
     terrain.castShadow = true;
