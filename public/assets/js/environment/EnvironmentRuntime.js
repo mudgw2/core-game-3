@@ -76,19 +76,70 @@ export class EnvironmentRuntime {
     this.scene.add(this.sunDisc);
     const starPositions = [];
     let state = 2463534242;
-    for (let i=0;i<900;i++) {
+    for (let i = 0; i < 2200; i++) {
       state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
-      const y = ((state >>> 0) / 4294967295) * 1.7 - 0.35;
+      const y = ((state >>> 0) / 4294967295) * 2 - 1;
       state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
       const a = ((state >>> 0) / 4294967295) * Math.PI * 2;
       const radius = 245000;
-      const horizontal = Math.sqrt(Math.max(0,1-y*y));
-      starPositions.push(Math.cos(a)*horizontal*radius, y*radius, Math.sin(a)*horizontal*radius);
+      const horizontal = Math.sqrt(Math.max(0, 1 - y * y));
+      starPositions.push(Math.cos(a) * horizontal * radius, y * radius, Math.sin(a) * horizontal * radius);
     }
     const starGeometry = new THREE.BufferGeometry();
-    starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions,3));
-    this.stars = new THREE.Points(starGeometry,new THREE.PointsMaterial({color:0xe5efff,size:13,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false}));
+    starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+    this.stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({
+      color: 0xe5efff, size: 2.4, sizeAttenuation: false,
+      transparent: true, opacity: 0, depthWrite: false, fog: false
+    }));
+    this.stars.name = 'CORE_Starfield';
     this.scene.add(this.stars);
+
+    // Render only deterministic moon records supplied by CORE's WorldGenerator.
+    this.moonGroup = new THREE.Group();
+    this.moonGroup.name = 'CORE_World_Moons';
+    this.moonRecords = Array.isArray(this.worldData?.world?.moons) ? this.worldData.world.moons : [];
+    this.moons = this.moonRecords.map((record, index) => {
+      const planetRadiusKm = Number(this.worldData?.world?.physical?.radius_km || 800);
+      const moonRadiusKm = Math.max(1, Number(record.diameter_km || 500) / 2);
+      const orbitRadiusKm = Math.max(1, Number(record.orbital_radius_planet_radii || 12) * planetRadiusKm);
+      const angularDiameter = THREE.MathUtils.clamp(
+        2 * Math.atan(moonRadiusKm / orbitRadiusKm),
+        THREE.MathUtils.degToRad(0.15),
+        THREE.MathUtils.degToRad(1.2)
+      );
+      const visualRadius = 245000 * Math.tan(angularDiameter / 2);
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(visualRadius, 24, 16),
+        new THREE.MeshStandardMaterial({
+          color: 0xbfc2c5, roughness: 1, metalness: 0,
+          emissive: 0x17191d, emissiveIntensity: 0.18
+        })
+      );
+      mesh.name = 'CORE_' + String(record.name || ('Moon ' + (index + 1))).replace(/[^a-z0-9_-]/gi, '_');
+      mesh.userData.moonRecord = record;
+      this.moonGroup.add(mesh);
+      return mesh;
+    });
+    this.scene.add(this.moonGroup);
+  }
+
+  updateMoonPositions() {
+    if (!this.moons?.length) return;
+    const skyRadius = 245000;
+    this.moons.forEach(moon => {
+      const record = moon.userData.moonRecord || {};
+      const period = Math.max(1, Number(record.orbital_period_hours || 48));
+      const phase = THREE.MathUtils.degToRad(Number(record.phase_degrees || 0));
+      const inclination = THREE.MathUtils.degToRad(Number(record.inclination_degrees || 0));
+      const angle = phase + (this.dayTime / period) * Math.PI * 2;
+      const horizontal = Math.cos(inclination);
+      const direction = new THREE.Vector3(
+        Math.cos(angle) * horizontal,
+        Math.sin(angle) * horizontal,
+        Math.sin(inclination) * Math.sin(angle)
+      ).normalize();
+      moon.position.copy(direction).multiplyScalar(skyRadius);
+    });
   }
 
   setTimeOfDay(hour) {
@@ -116,7 +167,8 @@ export class EnvironmentRuntime {
     this.skyColor.copy(horizon);
     this.sunDisc.visible = elevation > -0.12;
     this.sunDisc.material.color.setRGB(1,0.68+daylight*0.25,0.42+daylight*0.48);
-    this.stars.material.opacity = night * 0.95;
+    this.stars.material.opacity = night * 0.98;
+    this.updateMoonPositions();
     const output=this.element('time-value');
     if(output) output.textContent=String(Math.floor(this.dayTime)).padStart(2,'0')+':'+String(Math.round((this.dayTime%1)*60)).padStart(2,'0');
     this.applyFog();
@@ -146,7 +198,8 @@ export class EnvironmentRuntime {
       'LOCAL SCALE · 1 UNIT = 1 METRE · BEACON ' + metrics.referenceMarkerHeight.toFixed(1) + ' m';
     this.element('world-stats').textContent =
       'World ' + world.id + ' · Planet radius ' + metrics.planetRadiusKm.toLocaleString() +
-      ' km · Seed ' + metrics.seed.slice(0, 16) + '…';
+      ' km · Moons ' + (Array.isArray(world.moons) ? world.moons.length : 0) +
+      ' · Seed ' + metrics.seed.slice(0, 16) + '…';
     this.element('uwp-summary').textContent =
       'UWP ' + (world.uwp ?? '—') + ' · ' + String(world.type ?? 'world').replaceAll('_', ' ');
     return metrics;
@@ -383,6 +436,8 @@ export class EnvironmentRuntime {
     this.keepCameraAboveGround();
     this.updateUnderwater();
     this.sky.position.copy(this.camera.position);
+    this.stars.position.copy(this.camera.position);
+    this.moonGroup.position.copy(this.camera.position);
     this.terrain.update(this.timer.getElapsed());
     this.renderer.render(this.scene, this.camera);
     this.recordPerformance(now, frameElapsedMs);
@@ -478,6 +533,8 @@ export class EnvironmentRuntime {
     this.sky?.geometry.dispose(); this.sky?.material.dispose();
     this.sunDisc?.geometry.dispose(); this.sunDisc?.material.dispose();
     this.stars?.geometry.dispose(); this.stars?.material.dispose();
+    this.moons?.forEach(moon => { moon.geometry.dispose(); moon.material.dispose(); });
+    this.moonGroup?.clear();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
