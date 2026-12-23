@@ -268,10 +268,10 @@ export class SphericalTerrainGenerator {
       // Plains retain gentle broad undulation; hills occupy wide rolling belts.
       // Mountain ridges are gated by a separate continental-scale region mask,
       // preventing every local noise peak from becoming a giant isolated lump.
-      const plains = broadRelief * p.hillHeightMetres * 0.24
-        + region * p.hillHeightMetres * 0.30
-        + detailNoise * Math.min(2.5, p.hillHeightMetres * 0.06);
-      const hills = hillSignal * p.hillHeightMetres * 0.72 * landSignal;
+      const plains = broadRelief * p.hillHeightMetres * 0.32
+        + region * p.hillHeightMetres * 0.72
+        + detailNoise * Math.min(3.5, p.hillHeightMetres * 0.10);
+      const hills = hillSignal * p.hillHeightMetres * 0.82 * landSignal;
       const mountains = mountainSignal * p.mountainHeightMetres * landSignal * atmosphereFactor;
       return Math.max(0.25, plains + hills + mountains);
     };
