@@ -43,6 +43,8 @@ export class EnvironmentRuntime {
     this.drag = null;
     this.keys = new Set();
     this.lastFrameTime = performance.now();
+    this.frameSamples = [];
+    this.lastStatsUpdate = 0;
     this.disposed = false;
     this.timer = new THREE.Timer();
 
@@ -381,11 +383,35 @@ export class EnvironmentRuntime {
     this.sky.position.copy(this.camera.position);
     this.terrain.update(this.timer.getElapsed());
     this.renderer.render(this.scene, this.camera);
+    this.recordPerformance(now, deltaSeconds);
     const position = this.camera.position;
     const readout = this.element('camera-readout');
     if (readout) readout.textContent =
       'CAMERA · X ' + position.x.toFixed(0) + ' m · Y ' + position.y.toFixed(0) +
       ' m · Z ' + position.z.toFixed(0) + ' m · DRAW ' + this.renderer.info.render.calls;
+  }
+
+  recordPerformance(now, deltaSeconds) {
+    const frameMs = Math.max(0, deltaSeconds * 1000);
+    this.frameSamples.push(frameMs);
+    if (this.frameSamples.length > 120) this.frameSamples.shift();
+    if (now - this.lastStatsUpdate < 300) return;
+    this.lastStatsUpdate = now;
+
+    const sorted = [...this.frameSamples].sort((a, b) => a - b);
+    const averageMs = sorted.length ? sorted.reduce((sum, value) => sum + value, 0) / sorted.length : 0;
+    const p95Ms = sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] : 0;
+    const fps = averageMs > 0 ? 1000 / averageMs : 0;
+    const info = this.renderer.info;
+    const set = (id, value) => {
+      const node = this.element(id);
+      if (node) node.textContent = value;
+    };
+    set('perf-fps', fps.toFixed(0));
+    set('perf-frame', averageMs.toFixed(1) + ' ms avg · ' + p95Ms.toFixed(1) + ' ms p95');
+    set('perf-draw', info.render.calls.toLocaleString() + ' calls · ' + info.render.triangles.toLocaleString() + ' tris');
+    set('perf-memory', info.memory.geometries.toLocaleString() + ' geo · ' + info.memory.textures.toLocaleString() + ' tex');
+    set('perf-stream', this.terrain.lastStreamBuildMs.toFixed(1) + ' ms · +' + this.terrain.lastStreamChunksCreated + ' / −' + this.terrain.lastStreamChunksRemoved + ' chunks');
   }
 
   dispose() {
