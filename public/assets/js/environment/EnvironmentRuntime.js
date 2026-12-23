@@ -255,7 +255,13 @@ export class EnvironmentRuntime {
     this.lastFrameTime = now;
     this.timer.update();
     this.updateMovement(deltaSeconds);
-    this.terrain.updateStreaming(this.target.x, this.target.z);
+    const terrainShifted = this.terrain.updateStreaming(this.target.x, this.target.z);
+    if (terrainShifted && this.terrain.metrics) {
+      const metrics = this.terrain.metrics;
+      this.element('terrain-readout').textContent =
+        'STREAMED TERRAIN · ' + metrics.loadedWidthMetres + ' m × ' + metrics.loadedWidthMetres +
+        ' m · ' + metrics.loadedChunks + ' CHUNKS · ' + metrics.triangles.toLocaleString() + ' triangles';
+    }
     this.updateCamera();
     this.renderer.render(this.scene, this.camera);
     const position = this.camera.position;
