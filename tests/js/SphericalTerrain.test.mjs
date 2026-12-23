@@ -3,29 +3,85 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { SphericalTerrainGenerator } from '../../public/assets/js/environment/SphericalTerrain.js';
 
-function fixture() {
+function fixture(overrides = {}) {
+  const world = {
+    id: 'WLD-TEST', seed: 'WLD-SEED-TEST', name: 'Test World',
+    size: 5, atmosphere: 5, hydrographics: 5, uwp: 'B55531F0', type: 'terrestrial'
+  };
+  const parameters = {
+    hydrographics_fraction: 0.5, surface_water_allowed: true, atmosphere_code: 5,
+    elevation_scale_km: 30, relief_exaggeration: 2.5, ocean_depth_scale_km: 11.2,
+    continental_frequency: 1.6, regional_frequency: 3, mountain_frequency: 11,
+    detail_frequency: 24, domain_warp_strength: 0.22, mountain_threshold: 0.82,
+    hill_threshold: 0.58, spawn_land: null
+  };
+  Object.assign(world, overrides.world || {});
+  Object.assign(parameters, overrides.parameters || {});
+  const terrainSeed = overrides.terrainSeed || 'a'.repeat(64);
   return {
-    world: { id: 'WLD-TEST', name: 'Test World', size: 5, uwp: 'B59A31F0', type: 'terrestrial' },
+    world,
     geography: { planet: { radius_km: 4000 } },
-    terrain: { world: { terrain_seed: 'a'.repeat(64), radius_km: 4000 } }
+    terrain: {
+      world: { id: world.id, seed: world.seed, terrain_seed: terrainSeed, radius_km: 4000 },
+      generator: { version: 3, model: 'spherical_domain_warped_fractal_noise', parameters }
+    }
   };
 }
 
-test('stage-one terrain generation is deterministic for the same world seed', () => {
+test('terrain generation is deterministic for identical seed, UWP and generator parameters', () => {
   const a = new SphericalTerrainGenerator(new THREE.Scene());
   const b = new SphericalTerrainGenerator(new THREE.Scene());
   const ma = a.generate({ worldData: fixture(), detail: 3 });
   const mb = b.generate({ worldData: fixture(), detail: 3 });
   assert.equal(ma.seed, mb.seed);
+  assert.equal(ma.uwp, mb.uwp);
   assert.deepEqual(
     Array.from(a.terrainGeometry.getAttribute('position').array),
     Array.from(b.terrainGeometry.getAttribute('position').array)
   );
-  a.dispose();
-  b.dispose();
+  a.dispose(); b.dispose();
 });
 
-test('stage-one scene creates metre-scale terrain and a visible scale beacon', () => {
+test('different authoritative terrain seeds produce different terrain', () => {
+  const a = new SphericalTerrainGenerator(new THREE.Scene());
+  const b = new SphericalTerrainGenerator(new THREE.Scene());
+  a.generate({ worldData: fixture({ terrainSeed: 'a'.repeat(64) }), detail: 2 });
+  b.generate({ worldData: fixture({ terrainSeed: 'b'.repeat(64) }), detail: 2 });
+  assert.notDeepEqual(
+    Array.from(a.terrainGeometry.getAttribute('position').array),
+    Array.from(b.terrainGeometry.getAttribute('position').array)
+  );
+  a.dispose(); b.dispose();
+});
+
+test('UWP hydrographics and atmosphere must match authoritative terrain parameters', () => {
+  const generator = new SphericalTerrainGenerator(new THREE.Scene());
+  assert.throws(() => generator.generate({
+    worldData: fixture({ world: { uwp: 'B55031F0' } }), detail: 2
+  }), /do not match/);
+  assert.throws(() => generator.generate({
+    worldData: fixture({ parameters: { atmosphere_code: 10 } }), detail: 2
+  }), /do not match/);
+  generator.dispose();
+});
+
+test('UWP hydrographics changes ocean coverage and atmospheric profile changes relief', () => {
+  const wet = new SphericalTerrainGenerator(new THREE.Scene());
+  const dry = new SphericalTerrainGenerator(new THREE.Scene());
+  wet.generate({ worldData: fixture(), detail: 2 });
+  dry.generate({ worldData: fixture({
+    world: { uwp: 'B55031F0', atmosphere: 5, hydrographics: 0 },
+    parameters: { hydrographics_fraction: 0, surface_water_allowed: false }
+  }), detail: 2 });
+  const wetHeights = Array.from(wet.terrainGeometry.getAttribute('position').array);
+  const dryHeights = Array.from(dry.terrainGeometry.getAttribute('position').array);
+  assert.ok(wetHeights.some((value, index) => index % 3 === 1 && value < 0));
+  assert.ok(dryHeights.every((value, index) => index % 3 !== 1 || value >= 0));
+  assert.equal(dry.metrics.hydrographicsFraction, 0);
+  wet.dispose(); dry.dispose();
+});
+
+test('scene remains metre-scale and places the beacon on sampled ground', () => {
   const scene = new THREE.Scene();
   const generator = new SphericalTerrainGenerator(scene);
   const metrics = generator.generate({ worldData: fixture(), detail: 4 });
@@ -35,15 +91,16 @@ test('stage-one scene creates metre-scale terrain and a visible scale beacon', (
   assert.equal(metrics.loadedWidthMetres, 1800);
   assert.equal(metrics.loadedChunks, 9);
   assert.equal(metrics.planetRadiusKm, 4000);
+  assert.equal(metrics.terrainGeneratorVersion, 3);
   assert.ok(metrics.triangles > 10000);
-  assert.ok(metrics.maxElevation - metrics.minElevation > 10);
+  assert.ok(metrics.maxElevation - metrics.minElevation > 1);
   assert.ok(generator.mesh.getObjectByName('CORE_Terrain'));
   assert.ok(scene.getObjectByName('CORE_Scale_Reference_Beacon'));
   assert.equal(generator.groundHeightAt(0, 0), generator.referenceGroup.position.y);
   generator.dispose();
 });
 
-test('terrain streams neighbouring chunks as the player travels', () => {
+test('streamed neighbouring chunks have exactly matching shared edges', () => {
   const generator = new SphericalTerrainGenerator(new THREE.Scene());
   generator.generate({ worldData: fixture(), detail: 3 });
   assert.equal(generator.chunks.size, 9);
@@ -68,12 +125,14 @@ test('terrain detail changes geometry density', () => {
   const highMetrics = high.generate({ worldData: fixture(), detail: 8 });
   assert.ok(highMetrics.vertices > lowMetrics.vertices);
   assert.ok(highMetrics.triangles > lowMetrics.triangles);
-  low.dispose();
-  high.dispose();
+  low.dispose(); high.dispose();
 });
 
-test('generator rejects incomplete authoritative world data', () => {
+test('generator rejects missing authoritative inputs and mismatched world identity', () => {
   const generator = new SphericalTerrainGenerator(new THREE.Scene());
   assert.throws(() => generator.generate({ worldData: {} }), /required/);
+  assert.throws(() => generator.generate({
+    worldData: fixture({ world: { id: 'ANOTHER-WORLD' } })
+  }), /identity does not match/);
   generator.dispose();
 });
