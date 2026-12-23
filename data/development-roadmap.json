@@ -128,10 +128,13 @@
         "Record observed defects separately from untested assumptions.",
         "Display live FPS, average and 95th-percentile frame time, draw calls, rendered triangles, geometry/texture counts, and last chunk-stream build time/chunk churn.",
         "Generate or remove at most one terrain chunk per animation frame, prioritizing chunks nearest the camera target.",
-        "Build the four distant terrain LOD rings incrementally, one ring per frame, after nearby chunk work settles."
+        "Build the four distant terrain LOD rings incrementally, one ring per frame, after nearby chunk work settles.",
+        "Extend the distant terrain LOD horizon to 96 km and blend far terrain toward atmospheric haze.",
+        "Fade distant water wave displacement and specular highlights to prevent far-field shimmer.",
+        "Retain last/max chunk-stream timing and expose pending terrain work in performance telemetry."
       ],
       "section": "environment",
-      "notes": " Live performance telemetry added to the viewport. It reports rolling frame timing, renderer draw/triangle counts, renderer geometry/texture memory counts, and the duration/chunk churn of the most recent terrain stream update. Use it to distinguish sustained rendering cost from synchronous chunk-generation spikes; values require browser testing. Incremental streaming patch: missing chunks are queued nearest-first and only one chunk is generated or removed per animation frame; distant LOD rings are rebuilt one ring per frame after nearby chunk work. Initial terrain population is also queued rather than synchronously building the full 7×7 chunk set. Browser performance verification pending."
+      "notes": " Live performance telemetry added to the viewport. It reports rolling frame timing, renderer draw/triangle counts, renderer geometry/texture memory counts, and the duration/chunk churn of the most recent terrain stream update. Use it to distinguish sustained rendering cost from synchronous chunk-generation spikes; values require browser testing. Incremental streaming patch: missing chunks are queued nearest-first and only one chunk is generated or removed per animation frame; distant LOD rings are rebuilt one ring per frame after nearby chunk work. Initial terrain population is also queued rather than synchronously building the full 7×7 chunk set. Browser performance verification pending. Horizon pass: extend distant terrain LOD coverage from 48 km to 96 km, fade distant terrain toward atmospheric haze, and attenuate wave displacement/specular highlights with camera distance. Streaming telemetry now retains the last operation and maximum observed duration and reports pending tasks. Browser/build verification remains pending."
     },
     {
       "id": "avatar-temporary-baseline",
