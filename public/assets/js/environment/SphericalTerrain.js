@@ -590,8 +590,33 @@ export class SphericalTerrainGenerator {
         kmZ * frequency(p.regionalFrequency * 2.4) + warpZ * 0.7,
         0x4f1b
       );
-      const ridgeNoise = this.noise(kmX * frequency(p.mountainFrequency), kmZ * frequency(p.mountainFrequency), 0x6a09);
-      const ridges = 1 - Math.abs(ridgeNoise);
+      // Domain-warp the mountain field so ridge systems meander instead of
+      // appearing as evenly spaced contour bands.
+      const mountainWarpX = this.noise(
+        kmX * frequency(p.regionalFrequency * 0.65) + 31.7,
+        kmZ * frequency(p.regionalFrequency * 0.65) - 14.2,
+        0x7c15
+      ) * p.warp * 0.55;
+      const mountainWarpZ = this.noise(
+        kmX * frequency(p.regionalFrequency * 0.65) - 8.4,
+        kmZ * frequency(p.regionalFrequency * 0.65) + 22.9,
+        0x8b31
+      ) * p.warp * 0.55;
+      const ridgeX = kmX * frequency(p.mountainFrequency) + mountainWarpX;
+      const ridgeZ = kmZ * frequency(p.mountainFrequency) + mountainWarpZ;
+      const ridgeNoise = this.noise(ridgeX, ridgeZ, 0x6a09);
+      const ridgeDetail = this.noise(ridgeX * 2.1, ridgeZ * 2.1, 0x6a0b);
+      const ridges = THREE.MathUtils.clamp(
+        (1 - Math.abs(ridgeNoise)) * 0.78 + (1 - Math.abs(ridgeDetail)) * 0.22,
+        0,
+        1
+      );
+      const valleyNoise = this.noise(
+        kmX * frequency(p.regionalFrequency * 1.35) + warpX * 0.8,
+        kmZ * frequency(p.regionalFrequency * 1.35) + warpZ * 0.8,
+        0x9e37
+      );
+      const valleySignal = 1 - THREE.MathUtils.smoothstep(Math.abs(valleyNoise), 0.035, 0.22);
       const mountainRegionNoise = this.noise(
         kmX * frequency(p.continentalFrequency * 0.9) + warpX * 0.45,
         kmZ * frequency(p.continentalFrequency * 0.9) + warpZ * 0.45,
@@ -620,7 +645,10 @@ export class SphericalTerrainGenerator {
         return Math.min(-0.05, -depth + seabedVariation * oceanSignal);
       }
       const mountainRegion = THREE.MathUtils.smoothstep(mountainRegionNoise, -0.42, 0.48);
-      const mountainSignal = THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.99) * mountainRegion;
+      const mountainSignal = Math.pow(
+        THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.99),
+        1.25
+      ) * mountainRegion;
       const hillSignal = THREE.MathUtils.smoothstep(region, -0.48, 0.58);
       const atmosphereFactor = p.atmosphere >= 10 ? 0.72 : (p.atmosphere <= 1 ? 1.18 : 1);
       // Build a continuous elevation field: broad continental shoulders, rolling
@@ -631,10 +659,12 @@ export class SphericalTerrainGenerator {
       const hills = region * p.hillHeightMetres * 0.82
         + hillSignal * p.hillHeightMetres * 0.22;
       const rollingDetail = subRegion * p.hillHeightMetres * 0.24;
+      const valleyCarve = valleySignal * p.hillHeightMetres * 0.20
+        + valleySignal * mountainSignal * p.mountainHeightMetres * 0.08;
       const mountains = mountainSignal * p.mountainHeightMetres * atmosphereFactor;
       const detail = detailNoise * Math.min(4, p.hillHeightMetres * 0.12);
       const coastalBase = p.hillHeightMetres * 0.42 * blendedLandSignal;
-      const landRelief = (plains + hills + rollingDetail + mountains + detail) * blendedLandSignal;
+      const landRelief = (plains + hills + rollingDetail + mountains + detail - valleyCarve) * blendedLandSignal;
       // Elevation approaches sea level smoothly at the shoreline instead of
       // snapping to a fixed-height land plateau.
       return Math.max(0, coastalBase + landRelief);
