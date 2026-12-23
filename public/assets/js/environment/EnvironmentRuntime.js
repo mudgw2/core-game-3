@@ -155,6 +155,7 @@ export class EnvironmentRuntime {
   bindControls() {
     const bind = (id, event, callback) => this.element(id)?.addEventListener(event, callback);
     bind('generate-world', 'click', () => window.CORE_ENVIRONMENT?.resolveWorld?.());
+    bind('perf-copy', 'click', () => this.copyPerformanceReport());
     bind('detail', 'input', event => {
       this.element('detail-value').textContent = event.target.value + ' / 8';
     });
@@ -390,6 +391,59 @@ export class EnvironmentRuntime {
     if (readout) readout.textContent =
       'CAMERA · X ' + position.x.toFixed(0) + ' m · Y ' + position.y.toFixed(0) +
       ' m · Z ' + position.z.toFixed(0) + ' m · DRAW ' + this.renderer.info.render.calls;
+  }
+
+  copyPerformanceReport() {
+    const info = this.renderer.info;
+    const samples = this.frameSamples;
+    const sorted = [...samples].sort((a, b) => a - b);
+    const averageMs = sorted.length ? sorted.reduce((sum, value) => sum + value, 0) / sorted.length : 0;
+    const p95Ms = sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] : 0;
+    const fps = averageMs > 0 ? 1000 / averageMs : 0;
+    const report = [
+      'CORE Environment Performance',
+      'FPS: ' + fps.toFixed(1),
+      'Frame time: ' + averageMs.toFixed(2) + ' ms avg / ' + p95Ms.toFixed(2) + ' ms p95',
+      'Draw calls: ' + info.render.calls,
+      'Triangles: ' + info.render.triangles,
+      'Geometries: ' + info.memory.geometries,
+      'Textures: ' + info.memory.textures,
+      'Last chunk stream: ' + this.terrain.lastStreamBuildMs.toFixed(2) + ' ms',
+      'Chunks created/removed: ' + this.terrain.lastStreamChunksCreated + '/' + this.terrain.lastStreamChunksRemoved,
+      'World UWP: ' + (this.worldData?.world?.uwp ?? 'unknown'),
+      'World seed: ' + (this.worldData?.universe?.seed ?? 'unknown'),
+      'Terrain detail: ' + (this.value('detail') ?? 'unknown'),
+      'Viewport: ' + this.renderer.domElement.width + 'x' + this.renderer.domElement.height,
+      'Pixel ratio: ' + this.renderer.getPixelRatio(),
+      'User agent: ' + navigator.userAgent
+    ].join('\\n');
+    const button = this.element('perf-copy');
+    const copied = () => {
+      if (!button) return;
+      button.textContent = 'COPIED';
+      window.setTimeout(() => { if (button.isConnected) button.textContent = 'COPY'; }, 1600);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(report).then(copied).catch(() => this.copyPerformanceFallback(report, button));
+    } else {
+      this.copyPerformanceFallback(report, button);
+    }
+  }
+
+  copyPerformanceFallback(report, button) {
+    const field = document.createElement('textarea');
+    field.value = report;
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    let success = false;
+    try { success = document.execCommand('copy'); } catch (_) {}
+    field.remove();
+    if (button) {
+      button.textContent = success ? 'COPIED' : 'COPY FAILED';
+      window.setTimeout(() => { if (button.isConnected) button.textContent = 'COPY'; }, 1800);
+    }
   }
 
   recordPerformance(now, frameMs) {
