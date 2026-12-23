@@ -70,8 +70,8 @@ export class EnvironmentRuntime {
     this.element('world-source-readout').textContent =
       'WORLD DATA: ' + (data.universe?.seed ?? 'CORE') + ' · ' + (data.system?.name ?? 'SYSTEM') + ' · ' + world.name;
     this.element('terrain-readout').textContent =
-      'BASE TERRAIN · ' + metrics.playableWidthMetres + ' m × ' + metrics.playableWidthMetres +
-      ' m · ' + metrics.triangles.toLocaleString() + ' triangles';
+      'STREAMED TERRAIN · ' + metrics.loadedWidthMetres + ' m × ' + metrics.loadedWidthMetres +
+      ' m · ' + metrics.loadedChunks + ' CHUNKS · ' + metrics.triangles.toLocaleString() + ' triangles';
     this.element('scale-readout').textContent =
       'LOCAL SCALE · 1 UNIT = 1 METRE · BEACON ' + metrics.referenceMarkerHeight.toFixed(1) + ' m';
     this.element('world-stats').textContent =
