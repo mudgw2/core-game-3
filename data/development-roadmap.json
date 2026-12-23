@@ -16,7 +16,6 @@
       "acceptance": [
         "Use the authoritative world hydrographics and terrain height field; do not invent water coverage independently in the renderer.",
         "Improve wave motion with layered directional waves at multiple scales rather than a single small sine displacement.",
-        "Animate a slow tidal level that visibly advances and retreats over low coastal terrain.",
         "Use reflective Phong-style diffuse/specular lighting, Fresnel response, sun glints, and depth-aware colour while preserving the intended low-poly look.",
         "Blend terrain elevation continuously through sea level so coastlines do not form abrupt vertical walls or cookie-cutter plateaus.",
         "Add readable surface lighting, sun highlights, depth-dependent water colour, and subtle specular response.",
@@ -24,9 +23,12 @@
         "Keep water level and curvature consistent across nearby terrain chunks and distant LOD rings.",
         "Ensure water is absent when the UWP/environment profile disallows surface water.",
         "Keep the implementation performant and dispose of water geometry/material resources when regenerating or streaming chunks.",
-        "Verify the result in the browser at close, medium, and distant camera ranges, including coastlines and fully hydrographic test worlds."
+        "Verify the result in the browser at close, medium, and distant camera ranges, including coastlines and fully hydrographic test worlds.",
+        "Keep seabed terrain visible when the camera moves below the waterline; the ocean surface must not become an opaque barrier.",
+        "Apply underwater colour absorption and restricted visibility when the camera is submerged, then restore normal atmosphere when it resurfaces.",
+        "Keep camera position and orientation independent of animated water waves; underwater visual effects must not introduce camera bob or drift."
       ],
-      "notes": "Water rendering now uses a fixed sea level while retaining animated surface waves, specular highlights, Fresnel reflection, and depth colour. The previous slow oscillating tide was removed because it produced unwanted visual effects. Ocean coverage remains tied only to generated terrain depth, preventing shallow-water disappearance. Browser verification of the fixed-level water and remaining wave appearance is pending.",
+      "notes": "Water rendering now uses a fixed sea level while retaining animated surface waves, specular highlights, Fresnel reflection, and depth colour. The previous slow oscillating tide was removed because it produced unwanted visual effects. Ocean coverage remains tied only to generated terrain depth, preventing shallow-water disappearance. Browser verification of the fixed-level water and remaining wave appearance is pending. Underwater first pass: camera submersion is detected against the locally curved sea level; underwater fog restricts visibility, the water sheet becomes translucent so seabed terrain remains visible, and the sky is hidden while submerged. No camera movement or bob is driven by water animation. Browser verification pending; assess whether additional optical distortion is needed after testing.",
       "section": "environment"
     },
     {
