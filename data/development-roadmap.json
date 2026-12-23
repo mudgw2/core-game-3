@@ -354,13 +354,14 @@
       "blocksEnvironment": false,
       "description": "Improve the scale and distribution of procedural landforms while preserving deterministic world generation and existing coast/water behavior.",
       "acceptance": [
-        "Confirm mountain ridges form irregular, connected systems rather than uniform bands.",
-        "Confirm carved valleys add readable relief without creating trenches or excessive depressions.",
-        "Confirm rolling regional terrain remains natural and spawn/coastal landforms remain continuous.",
-        "Confirm water, camera, lighting, and distant horizon remain unchanged.",
-        "Compare frame timing and chunk streaming for regressions."
+        "Compare mountain height against the approximately 5.5 m Environment Lab beacon.",
+        "Confirm foothill shoulders transition naturally into elevated mountain belts.",
+        "Confirm mountain peaks visibly rise above rolling terrain and valleys remain readable.",
+        "Check for excessive vertical spikes, abrupt cliffs, or unnatural mountain plateaus.",
+        "Confirm coastlines, water, camera, lighting, and distant horizon remain unchanged.",
+        "Compare FPS and chunk-stream metrics for regressions."
       ],
-      "notes": "Patch adds a secondary regional noise octave, slightly reduces broad relief dominance, and increases fine-detail amplitude. Browser visual acceptance pending. Browser verification: user confirms the revised terrain has more natural rolling variation and no longer looks strangely flat. This validates the regional variation change; broader terrain quality and coastline/material appearance remain open for further iteration. Follow-up terrain patch: domain-warped mountain ridge coordinates, blended secondary ridge detail, and a restrained valley-carving field were added. No coastline, water, camera, lighting, or horizon formulas changed. Browser verification pending."
+      "notes": "Patch adds a secondary regional noise octave, slightly reduces broad relief dominance, and increases fine-detail amplitude. Browser visual acceptance pending. Browser verification: user confirms the revised terrain has more natural rolling variation and no longer looks strangely flat. This validates the regional variation change; broader terrain quality and coastline/material appearance remain open for further iteration. Follow-up terrain patch: domain-warped mountain ridge coordinates, blended secondary ridge detail, and a restrained valley-carving field were added. No coastline, water, camera, lighting, or horizon formulas changed. Browser verification pending. Mountain prominence pass: mountain-height scaling now targets a 100–800 m range based on the world's elevation scale and relief exaggeration; the mountain threshold is more permissive and mountain regions receive a foothill shoulder. The Environment Lab beacon remains unchanged at approximately 5.5 m. Browser verification pending."
     }
   ]
 }
