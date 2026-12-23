@@ -335,8 +335,6 @@ export class EnvironmentRuntime {
     this.updateCamera();
     this.sky.position.copy(this.camera.position);
     this.terrain.update(this.timer.getElapsed());
-    this.camera.far = 60000;
-    this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
     const position = this.camera.position;
     const readout = this.element('camera-readout');
