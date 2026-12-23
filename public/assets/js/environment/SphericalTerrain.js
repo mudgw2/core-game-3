@@ -379,7 +379,23 @@ export class SphericalTerrainGenerator {
       const z = (low.z + high.z) * 0.5;
       return { x, z, height: this.sampleHeight(chunkX * width + x, chunkZ * width + z) };
     };
-    const addWaterTriangle = triangle => {
+    // Refine only triangles that cross sea level. Two local subdivision
+    // passes reduce shoreline edge length by 4x without multiplying the
+    // triangle count across the full water surface.
+    const addWaterTriangle = (triangle, refinement = 0) => {
+      const wetCount = triangle.reduce((count, vertex) => count + (vertex.height < 0 ? 1 : 0), 0);
+      if (wetCount === 0) return;
+      if (wetCount !== 3 && refinement < 2) {
+        const [a, b, c] = triangle;
+        const ab = sampleWaterVertex((a.x + b.x) * 0.5, (a.z + b.z) * 0.5);
+        const bc = sampleWaterVertex((b.x + c.x) * 0.5, (b.z + c.z) * 0.5);
+        const ca = sampleWaterVertex((c.x + a.x) * 0.5, (c.z + a.z) * 0.5);
+        addWaterTriangle([a, ab, ca], refinement + 1);
+        addWaterTriangle([ab, b, bc], refinement + 1);
+        addWaterTriangle([ca, bc, c], refinement + 1);
+        addWaterTriangle([ab, bc, ca], refinement + 1);
+        return;
+      }
       const clipped = [];
       for (let i = 0; i < triangle.length; i++) {
         const current = triangle[i];
