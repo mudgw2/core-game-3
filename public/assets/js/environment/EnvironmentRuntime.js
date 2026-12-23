@@ -255,6 +255,7 @@ export class EnvironmentRuntime {
     this.lastFrameTime = now;
     this.timer.update();
     this.updateMovement(deltaSeconds);
+    this.terrain.updateStreaming(this.target.x, this.target.z);
     this.updateCamera();
     this.renderer.render(this.scene, this.camera);
     const position = this.camera.position;
