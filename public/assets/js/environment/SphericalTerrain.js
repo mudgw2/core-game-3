@@ -382,7 +382,7 @@ export class SphericalTerrainGenerator {
     // Marching-squares water fill: classify each grid cell by its four
     // corners, solve sea-level crossings on the cell edges, and triangulate
     // wet polygons without imposing a fixed diagonal across the cell.
-    const waterSide = waterSegments + 1;
+
     const grid = Array.from({ length: waterSide }, (_, row) =>
       Array.from({ length: waterSide }, (_, col) =>
         sampleWaterVertex(-half + col / waterSegments * width, -half + row / waterSegments * width)
