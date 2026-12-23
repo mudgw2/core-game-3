@@ -467,7 +467,7 @@ export class SphericalTerrainGenerator {
     // sea-level intersections instead of independently approximating a contour.
     const clipWaterTriangle = triangle => {
       const polygon = [];
-      for ( (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 3; i++) {
         const current = triangle[i], next = triangle[(i + 1) % 3];
         const currentWet = current.height < 0, nextWet = next.height < 0;
         if (currentWet) polygon.push(current);
