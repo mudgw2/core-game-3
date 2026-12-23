@@ -39,6 +39,11 @@ export class SphericalTerrainGenerator {
     this.lastStreamBuildMs = 0;
     this.lastStreamChunksCreated = 0;
     this.lastStreamChunksRemoved = 0;
+    this.pendingChunkKeys = [];
+    this.pendingRemovalKeys = [];
+    this.requiredChunkKeys = new Set();
+    this.pendingDistantCenter = null;
+    this.pendingDistantRings = [];
   }
 
   hash(text) {
@@ -207,6 +212,11 @@ export class SphericalTerrainGenerator {
       });
     }
     this.chunks.clear();
+    this.pendingChunkKeys = [];
+    this.pendingRemovalKeys = [];
+    this.requiredChunkKeys.clear();
+    this.pendingDistantCenter = null;
+    this.pendingDistantRings = [];
     this.lodGroups = [];
     this.lodCenterX = this.lodCenterZ = null;
     this.mesh = this.environmentGroup = this.terrainGeometry = this.terrainMaterial = this.waterMaterial = this.referenceGroup = null;
@@ -318,50 +328,129 @@ export class SphericalTerrainGenerator {
     if (!this.terrainGeometry) this.terrainGeometry = geometry;
   }
 
-  updateStreaming(worldX, worldZ) {
-    if (!this.environmentGroup || !this.terrainMaterial) return false;
-    const centerX = Math.floor(worldX / this.chunkWidth), centerZ = Math.floor(worldZ / this.chunkWidth);
-    if (centerX === this.centerChunkX && centerZ === this.centerChunkZ) return false;
-    this.centerChunkX = centerX; this.centerChunkZ = centerZ;
-    const streamStarted = performance.now();
-    let createdChunks = 0;
-    let removedChunks = 0;
-    const required = new Set();
+  scheduleStreaming(centerX, centerZ) {
+    this.centerChunkX = centerX;
+    this.centerChunkZ = centerZ;
+    this.requiredChunkKeys = new Set();
+    const missing = [];
     for (let z = centerZ - this.chunkRadius; z <= centerZ + this.chunkRadius; z++) {
       for (let x = centerX - this.chunkRadius; x <= centerX + this.chunkRadius; x++) {
         const key = x + ',' + z;
-        required.add(key);
-        if (!this.chunks.has(key)) { this.createChunk(x, z); createdChunks++; }
+        this.requiredChunkKeys.add(key);
+        if (!this.chunks.has(key)) {
+          const dx = x - centerX, dz = z - centerZ;
+          missing.push({ key, distance: dx * dx + dz * dz });
+        }
       }
     }
-    for (const [key, chunk] of this.chunks) {
-      if (required.has(key)) continue;
-      this.environmentGroup.remove(chunk.mesh);
-      this.environmentGroup.remove(chunk.waterMesh);
-      this.waterMeshes.delete(chunk.waterMesh);
-      chunk.geometry.dispose();
-      chunk.waterGeometry.dispose();
-      this.chunks.delete(key);
-      removedChunks++;
+    // Build the closest chunks first so the immediate surroundings become
+    // usable before the outer edge of the streaming window.
+    missing.sort((a, b) => a.distance - b.distance);
+    this.pendingChunkKeys = missing.map(item => item.key);
+    this.pendingRemovalKeys = [...this.chunks.keys()]
+      .filter(key => !this.requiredChunkKeys.has(key))
+      .sort((a, b) => {
+        const [ax, az] = a.split(',').map(Number);
+        const [bx, bz] = b.split(',').map(Number);
+        return ((bx - centerX) ** 2 + (bz - centerZ) ** 2)
+          - ((ax - centerX) ** 2 + (az - centerZ) ** 2);
+      });
+    this.pendingDistantCenter = { x: centerX * this.chunkWidth, z: centerZ * this.chunkWidth };
+    this.pendingDistantRings = [];
+  }
+
+  removeChunk(key) {
+    const chunk = this.chunks.get(key);
+    if (!chunk) return false;
+    this.environmentGroup.remove(chunk.mesh);
+    this.environmentGroup.remove(chunk.waterMesh);
+    this.waterMeshes.delete(chunk.waterMesh);
+    chunk.geometry.dispose();
+    chunk.waterGeometry.dispose();
+    this.chunks.delete(key);
+    return true;
+  }
+
+  updateStreaming(worldX, worldZ) {
+    if (!this.environmentGroup || !this.terrainMaterial) return false;
+    const centerX = Math.floor(worldX / this.chunkWidth);
+    const centerZ = Math.floor(worldZ / this.chunkWidth);
+    if (centerX !== this.centerChunkX || centerZ !== this.centerChunkZ) {
+      this.scheduleStreaming(centerX, centerZ);
     }
+
+    const streamStarted = performance.now();
+    let createdChunks = 0;
+    let removedChunks = 0;
+    let changed = false;
+
+    // Keep each animation frame to one expensive streaming task. Geometry
+    // generation and disposal are intentionally spread across successive frames.
+    while (this.pendingChunkKeys.length) {
+      const key = this.pendingChunkKeys.shift();
+      if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)) continue;
+      const [x, z] = key.split(',').map(Number);
+      this.createChunk(x, z);
+      createdChunks++;
+      changed = true;
+      break;
+    }
+
+    if (!changed) {
+      while (this.pendingRemovalKeys.length) {
+        const key = this.pendingRemovalKeys.shift();
+        if (!this.requiredChunkKeys.has(key) && this.removeChunk(key)) {
+          removedChunks++;
+          changed = true;
+          break;
+        }
+      }
+    }
+
+    // Rebuild the distant horizon only after nearby chunk work has settled.
+    // Each LOD ring is also generated on its own frame rather than all four at once.
+    if (!changed && !this.pendingChunkKeys.length && !this.pendingRemovalKeys.length) {
+      if (this.pendingDistantCenter && !this.pendingDistantRings.length) {
+        this.disposeDistantRings();
+        this.lodCenterX = this.pendingDistantCenter.x;
+        this.lodCenterZ = this.pendingDistantCenter.z;
+        this.pendingDistantRings = [
+          { inner: 2100, outer: 6000, segments: 120, name: 'CORE_LOD_01_0_6KM' },
+          { inner: 6000, outer: 12000, segments: 120, name: 'CORE_LOD_02_6_12KM' },
+          { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_03_12_24KM' },
+          { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' }
+        ];
+      }
+      if (this.pendingDistantRings.length) {
+        const ring = this.pendingDistantRings.shift();
+        this.createDistantRing(
+          this.lodCenterX, this.lodCenterZ,
+          ring.inner, ring.outer, ring.segments, ring.name
+        );
+        changed = true;
+      }
+      if (!this.pendingDistantRings.length) this.pendingDistantCenter = null;
+    }
+
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
-    this.updateDistantRings(centerX * this.chunkWidth, centerZ * this.chunkWidth);
     if (this.metrics) {
       const chunks = [...this.chunks.values()];
       this.metrics.loadedChunks = chunks.length;
       this.metrics.loadedWidthMetres = (this.chunkRadius * 2 + 1) * this.chunkWidth;
-      this.metrics.vertices = chunks.length * (this.segments + 1) ** 2;
-      this.metrics.triangles = chunks.length * this.segments * this.segments * 2 + (this.lodMetrics?.triangles ?? 0);
       this.metrics.vertices = chunks.length * (this.segments + 1) ** 2 + (this.lodMetrics?.vertices ?? 0);
-      this.metrics.distantRings = this.lodMetrics?.rings ?? 0;
-      this.metrics.horizonDistanceMetres = this.lodMetrics?.maximumDistanceMetres ?? 0;
-      this.metrics.minElevation = Math.min(...chunks.map(chunk => chunk.minElevation));
-      this.metrics.maxElevation = Math.max(...chunks.map(chunk => chunk.maxElevation));
+      this.metrics.triangles = chunks.length * this.segments * this.segments * 2 + (this.lodMetrics?.triangles ?? 0);
+      this.metrics.distantRings = this.lodGroups.length;
+      this.metrics.horizonDistanceMetres = this.lodGroups.length ? 48000 : 0;
+      if (chunks.length) {
+        this.metrics.minElevation = Math.min(...chunks.map(chunk => chunk.minElevation));
+        this.metrics.maxElevation = Math.max(...chunks.map(chunk => chunk.maxElevation));
+      }
     }
-    this.lastStreamBuildMs = performance.now() - streamStarted;
+
+    this.lastStreamBuildMs = changed ? performance.now() - streamStarted : 0;
     this.lastStreamChunksCreated = createdChunks;
     this.lastStreamChunksRemoved = removedChunks;
-    return true;
+    return changed;
   }
 
   resolveParameters(definition, world) {
