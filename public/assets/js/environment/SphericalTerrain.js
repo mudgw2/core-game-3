@@ -151,6 +151,8 @@ export class SphericalTerrainGenerator {
         const worldX = centerX + localX;
         const index = row * (segments + 1) + col;
         const rawHeight = this.sampleHeight(worldX, worldZ);
+        minRawHeight = Math.min(minRawHeight, rawHeight);
+        maxRawHeight = Math.max(maxRawHeight, rawHeight);
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
         const y = rawHeight - curvature;
         positions[index * 3] = localX;
@@ -268,6 +270,7 @@ export class SphericalTerrainGenerator {
     const colors = new Float32Array(positions.length);
     const indices = [];
     let minElevation = Infinity, maxElevation = -Infinity;
+    let minRawHeight = Infinity, maxRawHeight = -Infinity;
     const palette = this.getTerrainPalette();
     const color = new THREE.Color();
 
@@ -306,9 +309,12 @@ export class SphericalTerrainGenerator {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
-    // Water gets its own 2x sampling grid. This gives the shoreline a finer
-    // height mask than the terrain mesh without increasing terrain cost.
-    const waterSegments = segments * 2;
+    // Keep ordinary ocean/land chunks at 2x water resolution. Chunks whose
+    // sampled elevation range reaches sea level receive a 4x grid, so the
+    // water boundary follows the generated coast with shorter edges. Terrain
+    // generation and the authoritative height field remain unchanged.
+    const coastalChunk = minRawHeight <= 8 && maxRawHeight >= -8;
+    const waterSegments = segments * (coastalChunk ? 4 : 2);
     const waterSide = waterSegments + 1;
     const waterCount = waterSide * waterSide;
     const waterPositions = new Float32Array(waterCount * 3);
@@ -358,7 +364,10 @@ export class SphericalTerrainGenerator {
     terrain.position.set(chunkX * width, 0, chunkZ * width);
     terrain.receiveShadow = terrain.castShadow = true;
     this.environmentGroup.add(terrain);
-    this.chunks.set(chunkX + ',' + chunkZ, { mesh: terrain, geometry, waterMesh, waterGeometry, minElevation, maxElevation });
+    this.chunks.set(chunkX + ',' + chunkZ, {
+      mesh: terrain, geometry, waterMesh, waterGeometry, minElevation, maxElevation,
+      waterVertices: waterCount, waterTriangles: waterIndices.length / 3, coastalChunk
+    });
     if (!this.terrainGeometry) this.terrainGeometry = geometry;
   }
 
@@ -478,8 +487,13 @@ export class SphericalTerrainGenerator {
       const chunks = [...this.chunks.values()];
       this.metrics.loadedChunks = chunks.length;
       this.metrics.loadedWidthMetres = (this.chunkRadius * 2 + 1) * this.chunkWidth;
-      this.metrics.vertices = chunks.length * (this.segments + 1) ** 2 + (this.lodMetrics?.vertices ?? 0);
-      this.metrics.triangles = chunks.length * this.segments * this.segments * 2 + (this.lodMetrics?.triangles ?? 0);
+      this.metrics.vertices = chunks.reduce((total, chunk) => total
+        + chunk.geometry.attributes.position.count + chunk.waterVertices, 0)
+        + (this.lodMetrics?.vertices ?? 0);
+      this.metrics.triangles = chunks.reduce((total, chunk) => total
+        + chunk.geometry.index.count / 3 + chunk.waterTriangles, 0)
+        + (this.lodMetrics?.triangles ?? 0);
+      this.metrics.coastalHighResolutionChunks = chunks.filter(chunk => chunk.coastalChunk).length;
       this.metrics.distantRings = this.lodMetrics?.rings ?? 0;
       this.metrics.horizonDistanceMetres = this.lodMetrics?.maximumDistanceMetres ?? 0;
       if (chunks.length) {
