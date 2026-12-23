@@ -606,8 +606,13 @@ export class SphericalTerrainGenerator {
       const ridgeZ = kmZ * frequency(p.mountainFrequency) + mountainWarpZ;
       const ridgeNoise = this.noise(ridgeX, ridgeZ, 0x6a09);
       const ridgeDetail = this.noise(ridgeX * 2.1, ridgeZ * 2.1, 0x6a0b);
+      const ridgeRuggedness = this.noise(ridgeX * 4.2, ridgeZ * 4.2, 0x6a0d);
+      // Layer a finer ridge octave into the main system so long mountain
+      // chains break into irregular spurs and subsidiary peaks.
       const ridges = THREE.MathUtils.clamp(
-        (1 - Math.abs(ridgeNoise)) * 0.78 + (1 - Math.abs(ridgeDetail)) * 0.22,
+        (1 - Math.abs(ridgeNoise)) * 0.66
+          + (1 - Math.abs(ridgeDetail)) * 0.23
+          + (1 - Math.abs(ridgeRuggedness)) * 0.11,
         0,
         1
       );
@@ -647,7 +652,7 @@ export class SphericalTerrainGenerator {
       const mountainRegion = THREE.MathUtils.smoothstep(mountainRegionNoise, -0.42, 0.48);
       const mountainSignal = Math.pow(
         THREE.MathUtils.smoothstep(ridges, Math.max(0.52, p.mountainThreshold - 0.18), 0.96),
-        1.12
+        1.42
       ) * mountainRegion;
       const hillSignal = THREE.MathUtils.smoothstep(region, -0.48, 0.58);
       const atmosphereFactor = p.atmosphere >= 10 ? 0.72 : (p.atmosphere <= 1 ? 1.18 : 1);
