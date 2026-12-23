@@ -239,8 +239,14 @@ export class SphericalTerrainGenerator {
         + this.noise(cx * 2.03, cz * 2.03, 0x2043) * 0.20
         + this.noise(cx * 4.07, cz * 4.07, 0x4087) * 0.08;
       const region = this.noise(kmX * frequency(p.regionalFrequency) + warpX, kmZ * frequency(p.regionalFrequency) + warpZ, 0x519b);
+      const broadRelief = this.noise(kmX * frequency(p.continentalFrequency * 0.75), kmZ * frequency(p.continentalFrequency * 0.75), 0x31d7);
       const ridgeNoise = this.noise(kmX * frequency(p.mountainFrequency), kmZ * frequency(p.mountainFrequency), 0x6a09);
       const ridges = 1 - Math.abs(ridgeNoise);
+      const mountainRegionNoise = this.noise(
+        kmX * frequency(p.continentalFrequency * 0.9) + warpX * 0.45,
+        kmZ * frequency(p.continentalFrequency * 0.9) + warpZ * 0.45,
+        0x93c5
+      );
       const detailNoise = this.noise(kmX * frequency(p.detailFrequency), kmZ * frequency(p.detailFrequency), 0xbb67);
       const isSpawnIsland = p.spawnLand && p.hydro >= 1 && p.waterAllowed;
       const spawnRadiusMetres = isSpawnIsland ? Math.max(1000, Number(p.spawnLand.radius_km || 500) * 1000) : 0;
@@ -248,18 +254,24 @@ export class SphericalTerrainGenerator {
       const isOcean = p.waterAllowed && continental > waterThreshold && spawnLandInfluence < 0.5;
       if (isOcean) {
         const depth = p.oceanDepthMetres * THREE.MathUtils.clamp((continental - waterThreshold) / Math.max(0.08, 1 - waterThreshold), 0.12, 1);
-        return -depth + region * 1.5 + detailNoise * 0.6;
+        return -depth + region * 2.5 + detailNoise * 0.8;
       }
       const landSignal = !p.waterAllowed
         ? 1
         : (p.hydro >= 1 && spawnLandInfluence > 0
           ? Math.max(0.08, spawnLandInfluence)
           : THREE.MathUtils.clamp((waterThreshold - continental) / Math.max(0.15, waterThreshold + 1), 0, 1));
-      const mountainSignal = THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.98);
-      const hillSignal = THREE.MathUtils.smoothstep(Math.abs(region), p.hillThreshold, 0.98);
+      const mountainRegion = THREE.MathUtils.smoothstep(mountainRegionNoise, -0.18, 0.58);
+      const mountainSignal = THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.96) * mountainRegion;
+      const hillSignal = THREE.MathUtils.smoothstep(Math.abs(region), p.hillThreshold, 0.82);
       const atmosphereFactor = p.atmosphere >= 10 ? 0.72 : (p.atmosphere <= 1 ? 1.18 : 1);
-      const plains = region * p.hillHeightMetres * 0.22 + detailNoise * Math.min(4, p.hillHeightMetres * 0.08);
-      const hills = hillSignal * p.hillHeightMetres * landSignal;
+      // Plains retain gentle broad undulation; hills occupy wide rolling belts.
+      // Mountain ridges are gated by a separate continental-scale region mask,
+      // preventing every local noise peak from becoming a giant isolated lump.
+      const plains = broadRelief * p.hillHeightMetres * 0.24
+        + region * p.hillHeightMetres * 0.30
+        + detailNoise * Math.min(2.5, p.hillHeightMetres * 0.06);
+      const hills = hillSignal * p.hillHeightMetres * 0.72 * landSignal;
       const mountains = mountainSignal * p.mountainHeightMetres * landSignal * atmosphereFactor;
       return Math.max(0.25, plains + hills + mountains);
     };
