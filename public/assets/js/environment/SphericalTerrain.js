@@ -120,8 +120,8 @@ export class SphericalTerrainGenerator {
         waterPositions[index * 3] = localX;
         waterPositions[index * 3 + 1] = -curvature + 0.12;
         waterPositions[index * 3 + 2] = localZ;
-        waterDepths[index] = Math.max(0, -rawHeight);
-        waterAlphas[index] = THREE.MathUtils.smoothstep(waterDepths[index], 0.08, 4.0);
+        waterDepths[index] = -rawHeight; // signed depth lets the tide advance over low coastal ground
+        waterAlphas[index] = 1;
       }
     }
 
@@ -281,8 +281,8 @@ export class SphericalTerrainGenerator {
         waterPositions[index * 3] = localX;
         waterPositions[index * 3 + 1] = -curvature + 0.12;
         waterPositions[index * 3 + 2] = localZ;
-        waterDepths[index] = depth;
-        waterAlphas[index] = THREE.MathUtils.smoothstep(depth, 0.08, 4.0);
+        waterDepths[index] = -rawHeight; // preserve signed shoreline elevation for tidal coverage
+        waterAlphas[index] = 1;
       }
     }
     for (let row = 0; row < waterSegments; row++) {
@@ -500,12 +500,13 @@ export class SphericalTerrainGenerator {
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
           vec3 p = world.xyz;
-          float shoreFade = smoothstep(0.08, 3.2, depth);
+          float tide = sin(uTime * 0.075) * 0.55;
+          float shoreFade = smoothstep(-0.55, 3.2, depth + tide);
           float waveA = sin(dot(p.xz, vec2(0.82, 0.57)) * 0.072 + uTime * 1.35) * 0.62;
           float waveB = sin(dot(p.xz, vec2(-0.34, 0.94)) * 0.145 - uTime * 1.85) * 0.28;
           float waveC = sin(dot(p.xz, vec2(0.97, -0.24)) * 0.31 + uTime * 2.4) * 0.11;
-          p.y += (waveA + waveB + waveC) * shoreFade;
-          vAlpha = alpha;
+          p.y += tide + (waveA + waveB + waveC) * shoreFade;
+          vAlpha = alpha * smoothstep(-0.55, 4.0, depth + tide);
           vDepth = depth;
           vWorld = p;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
