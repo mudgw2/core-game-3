@@ -261,19 +261,20 @@ export class SphericalTerrainGenerator {
         : (p.hydro >= 1 && spawnLandInfluence > 0
           ? Math.max(0.08, spawnLandInfluence)
           : THREE.MathUtils.clamp((waterThreshold - continental) / Math.max(0.15, waterThreshold + 1), 0, 1));
-      const mountainRegion = THREE.MathUtils.smoothstep(mountainRegionNoise, -0.18, 0.58);
-      const mountainSignal = THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.96) * mountainRegion;
-      const hillSignal = THREE.MathUtils.smoothstep(Math.abs(region), p.hillThreshold, 0.82);
+      const mountainRegion = THREE.MathUtils.smoothstep(mountainRegionNoise, -0.42, 0.48);
+      const mountainSignal = THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.99) * mountainRegion;
+      const hillSignal = THREE.MathUtils.smoothstep(region, -0.48, 0.58);
       const atmosphereFactor = p.atmosphere >= 10 ? 0.72 : (p.atmosphere <= 1 ? 1.18 : 1);
-      // Plains retain gentle broad undulation; hills occupy wide rolling belts.
-      // Mountain ridges are gated by a separate continental-scale region mask,
-      // preventing every local noise peak from becoming a giant isolated lump.
-      const plains = broadRelief * p.hillHeightMetres * 0.32
-        + region * p.hillHeightMetres * 0.72
-        + detailNoise * Math.min(7.5, p.hillHeightMetres * 0.22);
-      const hills = hillSignal * p.hillHeightMetres * 0.82 * landSignal;
+      // Build a continuous elevation field: broad continental shoulders, rolling
+      // regional hills, then narrower ridge systems. Signed noise is retained
+      // in the first two layers so valleys remain visible instead of forming
+      // thresholded plateaus. Small detail is deliberately subordinate.
+      const plains = broadRelief * p.hillHeightMetres * 0.72;
+      const hills = region * p.hillHeightMetres * 1.65 * landSignal
+        + hillSignal * p.hillHeightMetres * 0.42 * landSignal;
       const mountains = mountainSignal * p.mountainHeightMetres * landSignal * atmosphereFactor;
-      return Math.max(0.25, p.hillHeightMetres * 0.45 + plains + hills + mountains);
+      const detail = detailNoise * Math.min(5, p.hillHeightMetres * 0.12);
+      return Math.max(1, p.hillHeightMetres * 1.15 + plains + hills + mountains + detail);
     };
     this.groundHeightAt = (x, z) => this.sampleHeight(Number(x) || 0, Number(z) || 0);
 
