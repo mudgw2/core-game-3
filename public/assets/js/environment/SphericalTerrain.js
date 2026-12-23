@@ -273,7 +273,7 @@ export class SphericalTerrainGenerator {
         + detailNoise * Math.min(7.5, p.hillHeightMetres * 0.22);
       const hills = hillSignal * p.hillHeightMetres * 0.82 * landSignal;
       const mountains = mountainSignal * p.mountainHeightMetres * landSignal * atmosphereFactor;
-      return Math.max(0.25, plains + hills + mountains);
+      return Math.max(0.25, p.hillHeightMetres * 0.45 + plains + hills + mountains);
     };
     this.groundHeightAt = (x, z) => this.sampleHeight(Number(x) || 0, Number(z) || 0);
 
