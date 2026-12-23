@@ -683,17 +683,17 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
-    // Diagnostic water pass: remove all time-varying displacement and
-    // view-dependent highlights. This gives us a stable baseline to determine
-    // whether the remaining shimmer comes from shader animation or geometry,
-    // depth overlap, and shoreline/LOD boundaries.
+    // Sky reflection is supplied by EnvironmentRuntime through a low-resolution
+    // cube render target. Water retains depth absorption beneath the reflection.
     this.waterMaterial = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
       uniforms: {
         uUnderwater: { value: 0 },
-        uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() }
+        uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() },
+        uSkyReflection: { value: null },
+        uReflectionReady: { value: 0 }
       },
       vertexShader: `attribute float depth;
         varying float vDepth;
@@ -706,29 +706,23 @@ export class SphericalTerrainGenerator {
         }`,
       fragmentShader: `uniform vec3 uSunDirection;
         uniform float uUnderwater;
+        uniform samplerCube uSkyReflection;
+        uniform float uReflectionReady;
         varying float vDepth;
         varying vec3 vWorld;
         void main() {
           if (vDepth < 0.22) discard;
           float depthFactor = smoothstep(0.0, 42.0, vDepth);
-          vec3 shallow = vec3(0.055, 0.48, 0.72);
-          vec3 deep = vec3(0.006, 0.055, 0.20);
-          vec3 waterColor = mix(shallow, deep, depthFactor);
-
-          // Stable flat normal for this pass: test transparent water and
-          // reflective highlights without reintroducing animated wave aliasing.
+          vec3 absorption = mix(vec3(0.018, 0.055, 0.075), vec3(0.004, 0.012, 0.025), depthFactor);
           vec3 normal = vec3(0.0, 1.0, 0.0);
           vec3 viewDirection = normalize(cameraPosition - vWorld);
-          float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 4.0);
-          vec3 reflected = reflect(-normalize(uSunDirection), normal);
-          float glint = pow(max(dot(reflected, viewDirection), 0.0), 72.0);
-          float broadGlint = pow(max(dot(reflected, viewDirection), 0.0), 12.0);
-          waterColor = mix(waterColor, vec3(0.48, 0.70, 0.86), fresnel * 0.42);
-          waterColor += vec3(1.0, 0.91, 0.76) * (glint * 0.75 + broadGlint * 0.10);
-
-          float opacity = mix(0.34, 0.78, depthFactor);
-          opacity = mix(opacity, 0.16, uUnderwater);
-          waterColor = mix(waterColor, vec3(0.12, 0.42, 0.56), uUnderwater * 0.35);
+          vec3 reflectionDirection = reflect(-viewDirection, normal);
+          vec3 reflectedSky = textureCube(uSkyReflection, reflectionDirection).rgb;
+          float fresnel = 0.035 + 0.965 * pow(1.0 - max(dot(normal, viewDirection), 0.0), 5.0);
+          vec3 waterColor = mix(absorption, reflectedSky, fresnel * uReflectionReady);
+          float opacity = mix(0.40, 0.86, depthFactor);
+          opacity = mix(opacity, 0.18, uUnderwater);
+          waterColor = mix(waterColor, vec3(0.015, 0.045, 0.06), uUnderwater * 0.55);
           gl_FragColor = vec4(waterColor, opacity);
         }`
     });
