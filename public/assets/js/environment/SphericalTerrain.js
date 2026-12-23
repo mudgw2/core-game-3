@@ -501,12 +501,15 @@ export class SphericalTerrainGenerator {
           vec4 world = modelMatrix * vec4(position, 1.0);
           vec3 p = world.xyz;
           float tide = sin(uTime * 0.075) * 1.15;
-          float shoreFade = smoothstep(0.0, 2.0, depth + tide);
+          // Water coverage is tied to the generated sea/land height field.
+          // Tide changes surface height and wave motion, never the existence
+          // of the ocean itself; otherwise shallow water can vanish at low tide.
+          float shoreFade = smoothstep(0.0, 2.0, depth);
           float waveA = sin(dot(p.xz, vec2(0.82, 0.57)) * 0.072 + uTime * 1.35) * 0.42;
           float waveB = sin(dot(p.xz, vec2(-0.34, 0.94)) * 0.145 - uTime * 1.85) * 0.20;
           float waveC = sin(dot(p.xz, vec2(0.97, -0.24)) * 0.31 + uTime * 2.4) * 0.08;
           p.y += tide + (waveA + waveB + waveC) * shoreFade;
-          vAlpha = smoothstep(-0.08, 0.12, depth + tide);
+          vAlpha = smoothstep(0.0, 0.22, depth);
           vDepth = depth;
           vWorld = p;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
