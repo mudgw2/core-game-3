@@ -542,7 +542,7 @@ export class SphericalTerrainGenerator {
       elevationMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 12, 220),
       oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth * 0.003, 8, 140),
       hillHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.0009, 8, 55),
-      mountainHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 20, 220)
+      mountainHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.04 * exaggeration, 100, 800)
     };
   }
 
@@ -646,8 +646,8 @@ export class SphericalTerrainGenerator {
       }
       const mountainRegion = THREE.MathUtils.smoothstep(mountainRegionNoise, -0.42, 0.48);
       const mountainSignal = Math.pow(
-        THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.99),
-        1.25
+        THREE.MathUtils.smoothstep(ridges, Math.max(0.52, p.mountainThreshold - 0.18), 0.96),
+        1.12
       ) * mountainRegion;
       const hillSignal = THREE.MathUtils.smoothstep(region, -0.48, 0.58);
       const atmosphereFactor = p.atmosphere >= 10 ? 0.72 : (p.atmosphere <= 1 ? 1.18 : 1);
@@ -661,7 +661,11 @@ export class SphericalTerrainGenerator {
       const rollingDetail = subRegion * p.hillHeightMetres * 0.24;
       const valleyCarve = valleySignal * p.hillHeightMetres * 0.20
         + valleySignal * mountainSignal * p.mountainHeightMetres * 0.08;
-      const mountains = mountainSignal * p.mountainHeightMetres * atmosphereFactor;
+      // Give mountain belts a broad foothill shoulder before the stronger
+      // ridge uplift, so peaks rise visibly above the surrounding hills.
+      const mountainShoulder = mountainRegion * p.mountainHeightMetres * 0.18;
+      const mountains = mountainShoulder
+        + mountainSignal * p.mountainHeightMetres * atmosphereFactor;
       const detail = detailNoise * Math.min(4, p.hillHeightMetres * 0.12);
       const coastalBase = p.hillHeightMetres * 0.42 * blendedLandSignal;
       const landRelief = (plains + hills + rollingDetail + mountains + detail - valleyCarve) * blendedLandSignal;
