@@ -34,7 +34,7 @@ export class EnvironmentRuntime {
   constructor({physics=null,worldData=null}={}) {
     this.physics=physics;
     this.worldData=worldData;
-    this.host=document.getElementById('environment-canvas');this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(52,1,.1,100000000);
+    this.host=document.getElementById('environment-canvas');this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(52,1,.1,15000);
     this.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1;
@@ -43,7 +43,7 @@ export class EnvironmentRuntime {
     this.ambient=new THREE.HemisphereLight(0xc9d9e4,0x465044,1.35);this.scene.add(this.ambient);
     this.sun=new THREE.DirectionalLight(0xffe2b8,2.4);this.sun.position.set(-75,110,65);this.sun.castShadow=true;
     this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.camera.left=-140;this.sun.shadow.camera.right=140;this.sun.shadow.camera.top=140;this.sun.shadow.camera.bottom=-140;this.scene.add(this.sun);
-    this.target=new THREE.Vector3(0,0,0);this.distance=285;this.yaw=.42;this.pitch=.92;
+    this.target=new THREE.Vector3(0,8,0);this.distance=190;this.yaw=0;this.pitch=.42;
     this.camera.position.set(0,0,this.distance);this.camera.lookAt(this.target);
     this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.timer=new THREE.Timer();this.drag=null;this.disposed=false;this.surfaceMode=false;this.surfacePosition=new THREE.Vector3();this.surfaceUp=new THREE.Vector3(0,1,0);this.keys=new Set();this.surfaceYaw=0;this.surfacePitch=0;
     this.bindControls();this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.host);
@@ -74,12 +74,12 @@ export class EnvironmentRuntime {
     const climateBaseline=climate?.parameters?.mean_surface_temperature_c;
     const waterPercent=(metrics.waterVertexFraction*100).toFixed(1);
     document.getElementById('terrain-readout').textContent=environment.solid_surface
-      ? `Spherical terrain · detail ${metrics.detailLevel}/8 · ${metrics.segments} segments · ${metrics.triangles.toLocaleString()} triangles · ${waterPercent}% sampled ocean · ${metrics.landVertices.toLocaleString()} land vertices`
+      ? `Playable local terrain · ${metrics.playableWidthMetres.toLocaleString()} m × ${metrics.playableWidthMetres.toLocaleString()} m · detail ${metrics.detailLevel}/8 · ${metrics.triangles.toLocaleString()} triangles · ${waterPercent}% water`
       : 'This body has no solid terrain surface in CORE environmental rules.';
     const radiusKm=metrics.planetRadiusKm;
     const radiusLabel=radiusKm>=1000?(radiusKm/1000).toLocaleString(undefined,{maximumFractionDigits:2})+' million km':radiusKm.toLocaleString(undefined,{maximumFractionDigits:1})+' km';
     document.getElementById('scale-readout').textContent=
-      `REAL SCALE · 1 UNIT = 1 METRE · BEACON ${metrics.referenceMarkerHeight.toFixed(1)} m · PLANET RADIUS ${radiusLabel}`;
+      `LOCAL GAMEPLAY SCALE · 1 UNIT = 1 METRE · BEACON ${metrics.referenceMarkerHeight.toFixed(1)} m · PLANET RADIUS ${radiusLabel} (GEOGRAPHIC DATA)`;
     document.getElementById('world-stats').textContent=`World ${world.id} · Radius ${metrics.planetRadiusKm.toLocaleString()} km · Terrain seed ${seedText.slice(0,16)}… · ${metrics.vertices.toLocaleString()} vertices · Climate baseline ${Number.isFinite(climateBaseline)?climateBaseline+' °C':'pending'} · ${Number(world.moons?.length??0)} moons`;
   }
   bindControls(){
@@ -111,42 +111,22 @@ export class EnvironmentRuntime {
   focusBeacon(){
     this.setSurfaceMode(false);
     const beacon=this.terrain.referenceGroup;
-    if(!beacon){
-      // A beacon is generated only when a land location exists. Do not
-      // silently fall back to an unrelated planet-centred camera pose.
-      document.getElementById('world-status').textContent='NO BEACON AVAILABLE · NO LAND LOCATION';
-      return;
-    }
-
-    // Aim at the beacon's actual world-space light position, not the
-    // planet origin or a guessed beacon coordinate.
-    beacon.updateMatrixWorld(true);
-    const beaconAim=beacon.localToWorld(new THREE.Vector3(0,4.55,0));
-    const radial=beaconAim.clone().normalize();
-    const reference=Math.abs(radial.y)>.96
-      ? new THREE.Vector3(0,0,1)
-      : new THREE.Vector3(0,1,0);
-    const tangent=new THREE.Vector3().crossVectors(reference,radial).normalize();
-
-    // Start a short distance away, tangent to the surface, at the beacon's
-    // radial height. The beacon is therefore directly in front of the camera.
-    const cameraPosition=beaconAim.clone().addScaledVector(tangent,12);
-    const direction=cameraPosition.clone().sub(beaconAim).normalize();
-    this.target.copy(beaconAim);
-    this.distance=cameraPosition.distanceTo(beaconAim);
-    this.yaw=Math.atan2(direction.x,direction.z);
-    this.pitch=Math.asin(THREE.MathUtils.clamp(direction.y,-1,1));
-    this.camera.up.copy(radial);
-    this.camera.position.copy(cameraPosition);
-    this.camera.lookAt(beaconAim);
-    this.setZoom(this.distance);
+    if(!beacon){document.getElementById('world-status').textContent='NO LANDING SITE AVAILABLE';return;}
+    const aim=beacon.position.clone().add(new THREE.Vector3(0,3.2,0));
+    this.target.copy(aim);
+    this.yaw=0;
+    this.pitch=.42;
+    this.setZoom(190);
+    this.camera.up.set(0,1,0);
+    this.camera.position.set(0,aim.y+this.distance*Math.sin(this.pitch),this.distance*Math.cos(this.pitch));
+    this.camera.lookAt(aim);
     this.camera.updateMatrixWorld(true);
   }
   setZoom(distance){
-    const radius=this.terrain.metrics?.renderRadius??100;
-    this.distance=THREE.MathUtils.clamp(Number(distance)||26,8,Math.max(900,radius*4));
+    const maxDistance=6000;
+    this.distance=THREE.MathUtils.clamp(Number(distance)||26,8,maxDistance);
     const slider=document.getElementById('zoom-distance');
-    if(slider){slider.max=String(Math.max(900,radius*4));slider.value=String(Math.round(this.distance));}
+    if(slider){slider.max=String(maxDistance);slider.value=String(Math.round(this.distance));}
     const output=document.getElementById('zoom-value');
     if(output)output.textContent=`${Math.round(this.distance).toLocaleString()} m`;
     if(this.scene.fog&&document.getElementById('fog-enabled').checked)this.applyFog();
@@ -154,36 +134,32 @@ export class EnvironmentRuntime {
   setSurfaceMode(enabled){
     if(enabled){
       const beacon=this.terrain.referenceGroup;
-      if(!beacon){document.getElementById('world-status').textContent='NO LAND SPAWN AVAILABLE';return;}
-      this.surfaceMode=true;this.surfacePosition.copy(beacon.position).normalize().multiplyScalar(beacon.position.length()+3.2);
-      this.surfaceUp.copy(this.surfacePosition).normalize();this.surfaceYaw=0;this.surfacePitch=0;this.keys.clear();
+      if(!beacon){document.getElementById('world-status').textContent='NO LANDING SITE AVAILABLE';return;}
+      this.surfaceMode=true;this.surfacePosition.set(0,beacon.position.y+2.4,12);
+      this.surfaceYaw=Math.PI;this.surfacePitch=0;this.keys.clear();
       document.getElementById('surface-mode').textContent='Return to orbit';
-      document.getElementById('world-status').textContent='SURFACE EXPLORATION · WASD MOVE · DRAG LOOK';
+      document.getElementById('world-status').textContent='LOCAL SURFACE · WASD MOVE · DRAG LOOK · METRES';
     }else{
       this.surfaceMode=false;this.keys.clear();document.getElementById('surface-mode').textContent='Enter surface mode';
       document.getElementById('world-status').textContent='ORBITAL EXPLORATION';
     }
   }
   updateSurface(delta){
-    const up=this.surfaceUp.copy(this.surfacePosition).normalize();
-    const reference=Math.abs(up.y)>.96?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0);
-    const east=new THREE.Vector3().crossVectors(reference,up).normalize();
-    const north=new THREE.Vector3().crossVectors(up,east).normalize();
-    const forward=north.clone().multiplyScalar(Math.cos(this.surfaceYaw)).addScaledVector(east,Math.sin(this.surfaceYaw));
-    const right=new THREE.Vector3().crossVectors(forward,up).normalize();
+    const forward=new THREE.Vector3(Math.sin(this.surfaceYaw),0,Math.cos(this.surfaceYaw));
+    const right=new THREE.Vector3(forward.z,0,-forward.x);
     const movement=new THREE.Vector3();
     if(this.keys.has('KeyW'))movement.add(forward);if(this.keys.has('KeyS'))movement.sub(forward);
     if(this.keys.has('KeyD'))movement.add(right);if(this.keys.has('KeyA'))movement.sub(right);
-    if(movement.lengthSq()>0){movement.normalize().multiplyScalar(10*delta);this.surfacePosition.add(movement);}
-    const radial=this.surfacePosition.clone().normalize();
-    this.raycaster.set(new THREE.Vector3(),radial);this.raycaster.far=(this.terrain.metrics?.renderRadius??100)*2;
+    if(movement.lengthSq()>0){movement.normalize().multiplyScalar(5*delta);this.surfacePosition.add(movement);}
     const terrainSurface=this.terrain.mesh?.getObjectByName('CORE_Spherical_Terrain');
+    const rayOrigin=new THREE.Vector3(this.surfacePosition.x,1000,this.surfacePosition.z);
+    this.raycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));this.raycaster.far=2000;
     const hit=terrainSurface?this.raycaster.intersectObject(terrainSurface,false)[0]:null;
-    const groundRadius=hit?hit.point.length():100;
-    this.surfacePosition.copy(radial.multiplyScalar(groundRadius+2.4));this.surfaceUp.copy(radial);
-    const lookForward=forward.clone().applyAxisAngle(right,this.surfacePitch).normalize();
+    const groundY=hit?hit.point.y:this.terrain.groundHeightAt(this.surfacePosition.x,this.surfacePosition.z);
+    this.surfacePosition.y=groundY+2.4;
+    const lookForward=new THREE.Vector3(Math.sin(this.surfaceYaw),Math.tan(this.surfacePitch),Math.cos(this.surfaceYaw)).normalize();
     this.camera.position.copy(this.surfacePosition);
-    this.camera.up.copy(this.surfaceUp);
+    this.camera.up.set(0,1,0);
     this.camera.lookAt(this.surfacePosition.clone().add(lookForward));
   }
   inspectPointer(event){
@@ -192,11 +168,9 @@ export class EnvironmentRuntime {
     const hit=this.terrain.mesh?this.raycaster.intersectObject(this.terrain.mesh,true)[0]:null;
     if(hit){
       const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-      const radial=hit.point.clone().normalize();
-      const slope=Math.acos(THREE.MathUtils.clamp(normal.dot(radial),-1,1))*THREE.MathUtils.RAD2DEG;
-      const latitude=Math.asin(THREE.MathUtils.clamp(radial.y,-1,1))*THREE.MathUtils.RAD2DEG;
-      const longitude=Math.atan2(radial.z,radial.x)*THREE.MathUtils.RAD2DEG;
-      document.getElementById('pointer-readout').textContent=`Lat ${latitude.toFixed(2)}° · Lon ${longitude.toFixed(2)}° · radius ${hit.point.length().toFixed(2)} · slope ${slope.toFixed(1)}°`;
+      const up=new THREE.Vector3(0,1,0);
+      const slope=Math.acos(THREE.MathUtils.clamp(normal.dot(up),-1,1))*THREE.MathUtils.RAD2DEG;
+      document.getElementById('pointer-readout').textContent=`LOCAL X ${hit.point.x.toFixed(1)} m · Z ${hit.point.z.toFixed(1)} m · ELEVATION ${hit.point.y.toFixed(1)} m · SLOPE ${slope.toFixed(1)}°`;
     }
   }
   applyTimeOfDay(){
@@ -224,7 +198,7 @@ export class EnvironmentRuntime {
     const cameraReadout=document.getElementById('camera-readout');
     if(cameraReadout){
       const forward=this.camera.getWorldDirection(new THREE.Vector3());
-      const altitude=Math.max(0,this.camera.position.length()-(this.terrain.metrics?.renderRadius??100));
+      const altitude=Math.max(0,this.camera.position.y);
       const mesh=this.terrain.mesh;
       const terrain=mesh?mesh.getObjectByName('CORE_Spherical_Terrain'):null;
       const ocean=mesh?mesh.getObjectByName('CORE_Planetary_Ocean'):null;
