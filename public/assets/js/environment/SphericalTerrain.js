@@ -416,7 +416,7 @@ export class SphericalTerrainGenerator {
     }
 
     // Rebuild the distant horizon only after nearby chunk work has settled.
-    // Each LOD ring is also generated on its own frame rather than all four at once.
+    // Each LOD ring is also generated on its own frame to avoid a large rebuild spike.
     if (!changed && !this.pendingChunkKeys.length && !this.pendingRemovalKeys.length) {
       if (this.pendingDistantCenter && !this.pendingDistantRings.length) {
         this.disposeDistantRings();
@@ -427,7 +427,7 @@ export class SphericalTerrainGenerator {
           { inner: 6000, outer: 12000, segments: 120, name: 'CORE_LOD_02_6_12KM' },
           { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_03_12_24KM' },
           { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' },
-      { inner: 48000, outer: 96000, segments: 160, name: 'CORE_LOD_05_48_96KM' }
+          { inner: 48000, outer: 96000, segments: 160, name: 'CORE_LOD_05_48_96KM' }
         ];
       }
       if (this.pendingDistantRings.length) {
@@ -697,7 +697,7 @@ export class SphericalTerrainGenerator {
       hydrographicsFraction: p.hydro,
       atmosphereCode: p.atmosphere,
       model: 'core_domain_warped_fractal_terrain_v3',
-      distantRings: 4, horizonDistanceMetres: 48000
+      distantRings: 5, horizonDistanceMetres: 96000
     };
     this.updateStreaming(0, 0);
     return this.metrics;
