@@ -35,6 +35,7 @@ export class EnvironmentRuntime {
 
     this.createSky();
     this.dayTime = 14;
+    this.underwater = false;
     this.target = new THREE.Vector3(0, 5, 0);
     this.distance = 230;
     this.yaw = 0;
@@ -279,6 +280,10 @@ export class EnvironmentRuntime {
   }
 
   applyFog() {
+    if (this.underwater) {
+      this.scene.fog = new THREE.Fog(0x0b3549, 4, 180);
+      return;
+    }
     if (!this.element('fog-enabled')?.checked) {
       this.scene.fog = null;
       return;
@@ -287,6 +292,26 @@ export class EnvironmentRuntime {
     const atmosphere = Number(this.worldData?.terrain?.generator?.parameters?.atmosphere_code ?? 5);
     const density = THREE.MathUtils.clamp(1.15 - atmosphere / 18, 0.25, 1.2);
     this.scene.fog = new THREE.Fog(this.skyColor, near, near + 4200 / density);
+  }
+
+  updateUnderwater() {
+    // The generated ocean surface sits just above the zero-height sea level.
+    // Account for the planet's local curvature so submersion is consistent
+    // while travelling away from the origin.
+    const radius = this.terrain.planetRadiusMetres || 4000000;
+    const curvature = (this.camera.position.x ** 2 + this.camera.position.z ** 2) / (2 * radius);
+    const waterline = -curvature + 0.12;
+    const submerged = this.camera.position.y < waterline - 0.08;
+    if (submerged === this.underwater) return;
+    this.underwater = submerged;
+    if (this.terrain.waterMaterial?.uniforms?.uUnderwater) {
+      this.terrain.waterMaterial.uniforms.uUnderwater.value = submerged ? 1 : 0;
+    }
+    this.sky.visible = !submerged;
+    this.sunDisc.visible = !submerged && this.sunDisc.visible;
+    this.stars.visible = !submerged;
+    this.scene.background = submerged ? new THREE.Color(0x0b3549) : null;
+    this.applyFog();
   }
 
   resize() {
@@ -338,6 +363,7 @@ export class EnvironmentRuntime {
         ' m · ' + metrics.loadedChunks + ' CHUNKS · ' + metrics.triangles.toLocaleString() + ' triangles';
     }
     this.updateCamera();
+    this.updateUnderwater();
     this.sky.position.copy(this.camera.position);
     this.terrain.update(this.timer.getElapsed());
     this.renderer.render(this.scene, this.camera);
