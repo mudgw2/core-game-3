@@ -152,7 +152,6 @@ export class SphericalTerrainGenerator {
         positions[index * 3] = localX;
         positions[index * 3 + 1] = rawHeight - curvature;
         positions[index * 3 + 2] = localZ;
-        heights[index] = rawHeight;
         this.setTerrainColor(rawHeight, color, palette);
         color.lerp(hazeColor, THREE.MathUtils.smoothstep(Math.hypot(localX, localZ), 18000, 160000) * 0.82);
         colors[index * 3] = color.r;
@@ -330,6 +329,7 @@ export class SphericalTerrainGenerator {
         positions[index * 3] = localX;
         positions[index * 3 + 1] = y;
         positions[index * 3 + 2] = localZ;
+        heights[index] = rawHeight;
         this.setTerrainColor(rawHeight, color, palette);
         colors[index * 3] = color.r;
         colors[index * 3 + 1] = color.g;
