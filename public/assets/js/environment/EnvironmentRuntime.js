@@ -70,7 +70,7 @@ export class EnvironmentRuntime {
     const seedText=terrainDefinition.world.terrain_seed;
     document.getElementById('world-source-readout').textContent=`WORLD DATA: ${this.worldData.universe.seed} → ${this.worldData.system.name} → ${world.name} · SERVER GENERATED`;
     document.getElementById('uwp-summary').textContent=`UWP ${world.uwp} · ${world.type.replaceAll('_',' ')} · Atmosphere ${world.atmosphere} · Hydrographics ${world.hydrographics}/10 · Surface water ${environment.surface_water_allowed?'allowed':'not allowed'} · Ordinary vegetation ${environment.ordinary_vegetation_allowed?'allowed':'not allowed'}`;
-    document.getElementById('world-status').textContent=environment.solid_surface?'SPHERICAL CORE WORLD GENERATED':'CORE WORLD RESOLVED · NO SOLID SURFACE';
+    document.getElementById('world-status').textContent=environment.solid_surface?'LOCAL PLAYABLE TERRAIN GENERATED':'CORE WORLD RESOLVED · NO SOLID SURFACE';
     const climateBaseline=climate?.parameters?.mean_surface_temperature_c;
     const waterPercent=(metrics.waterVertexFraction*100).toFixed(1);
     document.getElementById('terrain-readout').textContent=environment.solid_surface
@@ -151,6 +151,9 @@ export class EnvironmentRuntime {
     if(this.keys.has('KeyW'))movement.add(forward);if(this.keys.has('KeyS'))movement.sub(forward);
     if(this.keys.has('KeyD'))movement.add(right);if(this.keys.has('KeyA'))movement.sub(right);
     if(movement.lengthSq()>0){movement.normalize().multiplyScalar(5*delta);this.surfacePosition.add(movement);}
+    const edge=(this.terrain.metrics?.playableWidthMetres??6000)/2-2;
+    this.surfacePosition.x=THREE.MathUtils.clamp(this.surfacePosition.x,-edge,edge);
+    this.surfacePosition.z=THREE.MathUtils.clamp(this.surfacePosition.z,-edge,edge);
     const terrainSurface=this.terrain.mesh?.getObjectByName('CORE_Spherical_Terrain');
     const rayOrigin=new THREE.Vector3(this.surfacePosition.x,1000,this.surfacePosition.z);
     this.raycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));this.raycaster.far=2000;
