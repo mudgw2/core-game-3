@@ -11,8 +11,8 @@ export class EnvironmentRuntime {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9eb5c2);
-    this.scene.fog = new THREE.Fog(0x9eb5c2, 420, 1100);
-    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 3000);
+    this.scene.fog = null;
+    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 12000);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -33,6 +33,8 @@ export class EnvironmentRuntime {
     this.sun.shadow.camera.bottom = -360;
     this.scene.add(this.sun);
 
+    this.createSky();
+    this.dayTime = 14;
     this.target = new THREE.Vector3(0, 5, 0);
     this.distance = 230;
     this.yaw = 0;
@@ -50,6 +52,68 @@ export class EnvironmentRuntime {
     this.resizeObserver.observe(this.host);
     this.resize();
     this.animate();
+  }
+
+  createSky() {
+    this.skyColor = new THREE.Color(0x8fb6d0);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false,
+        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 } },
+        vertexShader: `varying vec3 vDirection; void main(){ vDirection=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight;
+          void main(){ float h=clamp(vDirection.y*0.72+0.28,0.0,1.0); vec3 day=mix(uHorizon,uTop,pow(h,0.62));
+          vec3 night=mix(vec3(0.008,0.014,0.035),vec3(0.015,0.035,0.09),pow(h,0.7)); gl_FragColor=vec4(mix(day,night,uNight),1.0); }`
+      }));
+    this.sky.name = 'CORE_Atmospheric_Sky';
+    this.scene.add(this.sky);
+    const sunGeometry = new THREE.SphereGeometry(85, 24, 16);
+    this.sunDisc = new THREE.Mesh(sunGeometry, new THREE.MeshBasicMaterial({ color: 0xffedc2, fog: false }));
+    this.sunDisc.name = 'CORE_Sun_Disc';
+    this.scene.add(this.sunDisc);
+    const starPositions = [];
+    let state = 2463534242;
+    for (let i=0;i<900;i++) {
+      state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
+      const y = ((state >>> 0) / 4294967295) * 1.7 - 0.35;
+      state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
+      const a = ((state >>> 0) / 4294967295) * Math.PI * 2;
+      const radius = 7800;
+      const horizontal = Math.sqrt(Math.max(0,1-y*y));
+      starPositions.push(Math.cos(a)*horizontal*radius, y*radius, Math.sin(a)*horizontal*radius);
+    }
+    const starGeometry = new THREE.BufferGeometry();
+    starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions,3));
+    this.stars = new THREE.Points(starGeometry,new THREE.PointsMaterial({color:0xe5efff,size:13,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false}));
+    this.scene.add(this.stars);
+  }
+
+  setTimeOfDay(hour) {
+    this.dayTime = THREE.MathUtils.clamp(hour,0,24);
+    const angle = (this.dayTime / 24) * Math.PI * 2 - Math.PI / 2;
+    const elevation = Math.sin(angle);
+    const daylight = THREE.MathUtils.smoothstep(elevation,-0.16,0.22);
+    const night = 1 - daylight;
+    const direction = new THREE.Vector3(Math.cos(angle), Math.max(-0.2,elevation), Math.sin(angle)).normalize();
+    this.sun.position.copy(direction).multiplyScalar(5000);
+    this.sunDisc.position.copy(direction).multiplyScalar(7000);
+    this.sun.intensity = 0.12 + daylight * 2.9;
+    this.sun.color.setRGB(1,0.72+daylight*0.18,0.48+daylight*0.42);
+    this.hemisphere.intensity = 0.18 + daylight * 1.65;
+    this.hemisphere.color.set(0x8fb9e8);
+    this.hemisphere.groundColor.set(0x252b35);
+    const top = new THREE.Color().setRGB(0.012+daylight*0.12,0.025+daylight*0.30,0.07+daylight*0.48);
+    const horizon = new THREE.Color().setRGB(0.018+daylight*0.66,0.025+daylight*0.68,0.055+daylight*0.66);
+    this.sky.material.uniforms.uTop.value.copy(top);
+    this.sky.material.uniforms.uHorizon.value.copy(horizon);
+    this.sky.material.uniforms.uNight.value = night;
+    this.skyColor.copy(horizon);
+    this.sunDisc.visible = elevation > -0.12;
+    this.sunDisc.material.color.setRGB(1,0.68+daylight*0.25,0.42+daylight*0.48);
+    this.stars.material.opacity = night * 0.95;
+    const output=this.element('time-value');
+    if(output) output.textContent=String(Math.floor(this.dayTime)).padStart(2,'0')+':'+String(Math.round((this.dayTime%1)*60)).padStart(2,'0');
+    this.applyFog();
   }
 
   element(id) { return document.getElementById(id); }
@@ -99,6 +163,10 @@ export class EnvironmentRuntime {
     bind('zoom-out', 'click', () => this.setZoom(this.distance * 1.22));
     bind('fog-enabled', 'change', () => this.applyFog());
     bind('fog-distance', 'input', () => this.applyFog());
+    bind('time-of-day', 'input', event => this.setTimeOfDay(Number(event.target.value)));
+    bind('wind-strength', 'input', event => { const out=this.element('wind-value'); if(out) out.textContent=event.target.value; });
+    bind('weather-type', 'change', event => { this.weather = event.target.value; });
+    this.setTimeOfDay(Number(this.value('time-of-day') || 14));
 
     // Keyboard flight moves the camera target through the world while preserving
     // the current viewing direction and orbit distance.
@@ -212,8 +280,10 @@ export class EnvironmentRuntime {
       this.scene.fog = null;
       return;
     }
-    const near = Math.max(80, Number(this.value('fog-distance') || 220));
-    this.scene.fog = new THREE.Fog(this.scene.background, near, near * 2.4);
+    const near = Math.max(300, Number(this.value('fog-distance') || 220) * 8);
+    const atmosphere = Number(this.worldData?.terrain?.generator?.parameters?.atmosphere_code ?? 5);
+    const density = THREE.MathUtils.clamp(1.15 - atmosphere / 18, 0.25, 1.2);
+    this.scene.fog = new THREE.Fog(this.skyColor, near, near + 4200 / density);
   }
 
   resize() {
@@ -263,6 +333,8 @@ export class EnvironmentRuntime {
         ' m · ' + metrics.loadedChunks + ' CHUNKS · ' + metrics.triangles.toLocaleString() + ' triangles';
     }
     this.updateCamera();
+    this.sky.position.copy(this.camera.position);
+    this.terrain.update(this.timer.getElapsed());
     this.renderer.render(this.scene, this.camera);
     const position = this.camera.position;
     const readout = this.element('camera-readout');
@@ -275,6 +347,9 @@ export class EnvironmentRuntime {
     this.disposed = true;
     this.resizeObserver?.disconnect();
     this.terrain.dispose();
+    this.sky?.geometry.dispose(); this.sky?.material.dispose();
+    this.sunDisc?.geometry.dispose(); this.sunDisc?.material.dispose();
+    this.stars?.geometry.dispose(); this.stars?.material.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
