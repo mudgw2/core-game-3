@@ -17,6 +17,7 @@ $bundleReady = is_file($bundlePath);
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
 <header class="stage-header"><a class="core-mark" href="/core-game-3/">CORE <span>3.0</span></a><div class="stage-meta"><span>ENVIRONMENT DEVELOPMENT</span><span>BUILD <?= $build ?></span><span>THREE r<?= substr($version, 2) ?></span></div></header>
+<div class="flight-controls" aria-label="Camera and flight controls"><div class="flight-keys"><span class="flight-label">MOVE</span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span class="flight-divider"></span><span class="flight-label">ALTITUDE</span><kbd>Q</kbd><kbd>E</kbd></div><div class="flight-notes"><span><kbd>SHIFT</kbd> SPRINT</span><span>LEFT DRAG ORBIT</span><span>RIGHT DRAG PAN</span><span>WHEEL ZOOM</span></div></div>
 <div class="stage-readout" aria-live="polite"><span id="world-status">RESOLVING CORE WORLD</span><span id="engine-readout">ENGINE: WAITING FOR LOCAL BUNDLE</span><span id="world-source-readout">WORLD DATA: SERVER AUTHORITATIVE · CORE UWP</span><span id="terrain-readout">Terrain: awaiting generation</span><span id="scale-readout">REFERENCE BEACON · SCALE MARKER</span><span id="camera-readout">CAMERA: ORBIT</span><span id="pointer-readout">Move pointer over terrain to inspect elevation</span></div>
 <?php if (!$bundleReady): ?>
 <div id="environment-error" role="alert">Local engine bundle is not built yet. From the project root, run <code>npm install</code> and then <code>npm run build</code>.</div>
@@ -33,7 +34,7 @@ $bundleReady = is_file($bundlePath);
 <label>Terrain detail <output id="detail-value">5 / 8</output><input id="detail" type="range" min="2" max="8" value="5"></label>
 <label class="zoom-control">Camera zoom <output id="zoom-value">230 m</output><input id="zoom-distance" type="range" min="25" max="900" step="1" value="230"><span class="zoom-actions"><button id="zoom-in" class="secondary-action" type="button" aria-label="Zoom in">Zoom in +</button><button id="zoom-out" class="secondary-action" type="button" aria-label="Zoom out">Zoom out −</button><button id="reset-view" class="secondary-action" type="button">Reset camera</button></span></label>
 <button id="surface-mode" class="primary-action" type="button">Enter surface mode</button>
-<p class="control-hint">Fly: W/S forward/back, A/D strafe, Q/E down/up; hold Shift for faster movement. Mouse: left-drag orbit, right-drag pan, wheel zoom. Terrain streams around your position.</p>
+<p class="control-hint">Keyboard flight controls are shown along the bottom of the viewport. Hold Shift to sprint in every direction. Terrain streams around your position.</p>
 <button id="generate-world" class="primary-action" type="button">Resolve CORE world</button>
 <div id="uwp-summary" class="world-data-summary">Awaiting authoritative UWP profile.</div></section>
 <section class="control-section"><div class="section-title"><h2>Scene visibility</h2><span>02</span></div>
