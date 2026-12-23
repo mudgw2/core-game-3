@@ -99,33 +99,59 @@ export class EnvironmentRuntime {
     bind('fog-distance', 'input', () => this.applyFog());
 
     const canvas = this.renderer.domElement;
+    // Keep browser gestures and text/image dragging from stealing camera input.
+    canvas.style.touchAction = 'none';
+    canvas.style.cursor = 'grab';
     canvas.addEventListener('contextmenu', event => event.preventDefault());
+    canvas.addEventListener('dragstart', event => event.preventDefault());
+
     canvas.addEventListener('pointerdown', event => {
-      this.drag = { x: event.clientX, y: event.clientY, button: event.button };
-      canvas.setPointerCapture(event.pointerId);
+      if (event.button !== 0 && event.button !== 2) return;
+      event.preventDefault();
+      this.drag = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        button: event.button
+      };
+      canvas.style.cursor = 'grabbing';
+      try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
     });
-    canvas.addEventListener('pointermove', event => {
-      if (!this.drag) return;
+
+    // Listen on window as a fallback if pointer capture is interrupted.
+    window.addEventListener('pointermove', event => {
+      if (!this.drag || event.pointerId !== this.drag.pointerId) return;
+      event.preventDefault();
       const dx = event.clientX - this.drag.x;
       const dy = event.clientY - this.drag.y;
       if (this.drag.button === 2) {
-        const right = new THREE.Vector3().crossVectors(
-          this.camera.getWorldDirection(new THREE.Vector3()), this.camera.up
-        ).normalize();
-        this.target.addScaledVector(right, -dx * this.distance * .0015);
-        this.target.y += dy * this.distance * .0015;
+        const forward = new THREE.Vector3();
+        this.camera.getWorldDirection(forward);
+        const right = new THREE.Vector3().crossVectors(forward, this.camera.up).normalize();
+        const up = new THREE.Vector3(0, 1, 0);
+        const panScale = this.distance * .0018;
+        this.target.addScaledVector(right, -dx * panScale);
+        this.target.addScaledVector(up, dy * panScale);
       } else {
-        this.yaw -= dx * .006;
-        this.pitch = THREE.MathUtils.clamp(this.pitch + dy * .004, .12, 1.25);
+        this.yaw -= dx * .008;
+        this.pitch = THREE.MathUtils.clamp(this.pitch + dy * .006, .10, 1.42);
       }
       this.drag.x = event.clientX;
       this.drag.y = event.clientY;
-    });
-    canvas.addEventListener('pointerup', () => { this.drag = null; });
-    canvas.addEventListener('pointercancel', () => { this.drag = null; });
+    }, { passive: false });
+
+    const endDrag = event => {
+      if (!this.drag || (event.pointerId !== undefined && event.pointerId !== this.drag.pointerId)) return;
+      this.drag = null;
+      canvas.style.cursor = 'grab';
+    };
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('lostpointercapture', endDrag);
+
     canvas.addEventListener('wheel', event => {
-      this.setZoom(this.distance * Math.exp(event.deltaY * .001));
       event.preventDefault();
+      this.setZoom(this.distance * Math.exp(event.deltaY * .001));
     }, { passive: false });
   }
 
