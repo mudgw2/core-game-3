@@ -12,7 +12,7 @@ $bundleReady = is_file($bundlePath);
 <title>CORE 3.0 — Environment Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261223-05"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261223-06"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -23,7 +23,7 @@ $bundleReady = is_file($bundlePath);
 <?php else: ?>
 <div id="environment-error" role="alert" hidden></div>
 <?php endif; ?></section>
-<aside class="environment-controls"><header class="controls-heading"><p class="eyebrow">CORE / WORLD SYSTEMS</p><h1>Environment Lab</h1><p>A clean Three.js scene foundation. CORE supplies world identity and the terrain seed; this stage verifies visible terrain, lighting, scale, and camera framing before advanced world generation is added.</p></header>
+<aside class="environment-controls"><header class="controls-heading"><p class="eyebrow">CORE / WORLD SYSTEMS</p><h1>Environment Lab</h1><p>Seeded planetary terrain driven by CORE's authoritative UWP, terrain seed, and versioned generation parameters.</p></header>
 <section class="control-section"><div class="section-title"><h2>Authoritative world</h2><span>01</span></div>
 <label>Universe seed<input id="world-seed" type="text" value="1337" maxlength="120"></label>
 <label>Star system<input id="system-number" type="number" min="1" max="100" value="1"></label>
