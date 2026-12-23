@@ -12,9 +12,9 @@ function fixture(overrides = {}) {
     algorithm: 'core_domain_warped_fractal_v3',
     hydrographics_fraction: 0.5, surface_water_allowed: true, atmosphere_code: 5,
     elevation_scale_km: 30, relief_exaggeration: 2.5, ocean_depth_scale_km: 11.2,
-    continental_frequency: 1.6, regional_frequency: 3, mountain_frequency: 11,
-    detail_frequency: 24, domain_warp_strength: 0.22, mountain_threshold: 0.82,
-    hill_threshold: 0.58, spawn_land: null
+    continental_frequency: 0.65, regional_frequency: 1.35, mountain_frequency: 1.9,
+    detail_frequency: 8, domain_warp_strength: 0.22, mountain_threshold: 0.68,
+    hill_threshold: 0.24, spawn_land: null
   };
   Object.assign(world, overrides.world || {});
   Object.assign(parameters, overrides.parameters || {});
