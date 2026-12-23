@@ -132,7 +132,7 @@ export class SphericalTerrainGenerator {
         colors[index * 3 + 1] = color.g;
         colors[index * 3 + 2] = color.b;
         waterPositions[index * 3] = localX;
-        waterPositions[index * 3 + 1] = -curvature + 2.0;
+        waterPositions[index * 3 + 1] = -curvature + 0.12;
         waterPositions[index * 3 + 2] = localZ;
         waterDepths[index] = -rawHeight; // signed depth preserves the generated shoreline
         waterAlphas[index] = 1;
@@ -300,7 +300,7 @@ export class SphericalTerrainGenerator {
         const depth = Math.max(0, -rawHeight);
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
         waterPositions[index * 3] = localX;
-        waterPositions[index * 3 + 1] = -curvature + 2.0;
+        waterPositions[index * 3 + 1] = -curvature + 0.12;
         waterPositions[index * 3 + 2] = localZ;
         waterDepths[index] = -rawHeight; // preserve signed shoreline elevation for water coverage
         waterAlphas[index] = 1;
@@ -514,7 +514,7 @@ export class SphericalTerrainGenerator {
       continentalFrequency, regionalFrequency, mountainFrequency, detailFrequency, warp,
       mountainThreshold, hillThreshold, spawnLand,
       elevationMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 12, 220),
-      oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth, 100, 12000),
+      oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth * 0.003, 8, 140),
       hillHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.0009, 8, 55),
       mountainHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 20, 220)
     };
@@ -615,30 +615,48 @@ export class SphericalTerrainGenerator {
     // whether the remaining shimmer comes from shader animation or geometry,
     // depth overlap, and shoreline/LOD boundaries.
     this.waterMaterial = new THREE.ShaderMaterial({
-      transparent: false,
-      depthWrite: true,
+      transparent: true,
+      depthWrite: false,
       side: THREE.DoubleSide,
       uniforms: {
-        uUnderwater: { value: 0 }
+        uUnderwater: { value: 0 },
+        uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() }
       },
       vertexShader: `attribute float depth;
         varying float vDepth;
+        varying vec3 vWorld;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
           vDepth = depth;
+          vWorld = world.xyz;
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
-      fragmentShader: `uniform float uUnderwater;
+      fragmentShader: `uniform vec3 uSunDirection;
+        uniform float uUnderwater;
         varying float vDepth;
+        varying vec3 vWorld;
         void main() {
-          if (vDepth <= 0.0) discard;
-          // Keep the diagnostic surface spatially uniform. Depth-driven colour
-          // was still sampling the noisy procedural seabed and creating visible
-          // concentric/banded patterns even after animation and lighting were removed.
-          vec3 waterColor = vec3(0.018, 0.30, 0.52);
+          if (vDepth < 0.22) discard;
+          float depthFactor = smoothstep(0.0, 42.0, vDepth);
+          vec3 shallow = vec3(0.055, 0.48, 0.72);
+          vec3 deep = vec3(0.006, 0.055, 0.20);
+          vec3 waterColor = mix(shallow, deep, depthFactor);
+
+          // Stable flat normal for this pass: test transparent water and
+          // reflective highlights without reintroducing animated wave aliasing.
+          vec3 normal = vec3(0.0, 1.0, 0.0);
+          vec3 viewDirection = normalize(cameraPosition - vWorld);
+          float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 4.0);
+          vec3 reflected = reflect(-normalize(uSunDirection), normal);
+          float glint = pow(max(dot(reflected, viewDirection), 0.0), 72.0);
+          float broadGlint = pow(max(dot(reflected, viewDirection), 0.0), 12.0);
+          waterColor = mix(waterColor, vec3(0.48, 0.70, 0.86), fresnel * 0.42);
+          waterColor += vec3(1.0, 0.91, 0.76) * (glint * 0.75 + broadGlint * 0.10);
+
+          float opacity = mix(0.34, 0.78, depthFactor);
+          opacity = mix(opacity, 0.16, uUnderwater);
           waterColor = mix(waterColor, vec3(0.12, 0.42, 0.56), uUnderwater * 0.35);
-          float surfaceOpacity = mix(1.0, 0.16, uUnderwater);
-          gl_FragColor = vec4(waterColor, surfaceOpacity);
+          gl_FragColor = vec4(waterColor, opacity);
         }`
     });
     const group = new THREE.Group();
@@ -679,7 +697,8 @@ export class SphericalTerrainGenerator {
   }
 
   update(timeSeconds) {
-    // The diagnostic water material is intentionally time-invariant.
+    // Static reflection baseline; wave animation can be reintroduced after
+    // shallow-water transparency and shoreline appearance are verified.
   }
 
   setWireframe(enabled) {
