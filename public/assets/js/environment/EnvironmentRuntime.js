@@ -294,6 +294,19 @@ export class EnvironmentRuntime {
     this.scene.fog = new THREE.Fog(this.skyColor, near, near + 4200 / density);
   }
 
+  keepCameraAboveGround() {
+    // Water is intentionally non-colliding. Only the generated terrain surface
+    // constrains the camera, using the same deterministic height field as meshes.
+    if (!this.terrain?.groundHeightAt) return;
+    const groundY = this.terrain.groundHeightAt(this.camera.position.x, this.camera.position.z);
+    const minimumY = groundY + 2.0;
+    if (this.camera.position.y < minimumY) {
+      const correction = minimumY - this.camera.position.y;
+      this.target.y += correction;
+      this.updateCamera();
+    }
+  }
+
   updateUnderwater() {
     // The generated ocean surface sits just above the zero-height sea level.
     // Account for the planet's local curvature so submersion is consistent
@@ -363,6 +376,7 @@ export class EnvironmentRuntime {
         ' m · ' + metrics.loadedChunks + ' CHUNKS · ' + metrics.triangles.toLocaleString() + ' triangles';
     }
     this.updateCamera();
+    this.keepCameraAboveGround();
     this.updateUnderwater();
     this.sky.position.copy(this.camera.position);
     this.terrain.update(this.timer.getElapsed());
