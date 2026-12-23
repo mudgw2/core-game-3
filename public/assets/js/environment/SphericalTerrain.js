@@ -23,7 +23,7 @@ export class SphericalTerrainGenerator {
     this.referenceGroup = null;
     this.metrics = null;
     this.chunks = new Map();
-    this.chunkWidth = 2400;
+    this.chunkWidth = 1200;
     this.chunkRadius = 3;
     this.segments = 108;
     this.seed = 0;
@@ -583,6 +583,13 @@ export class SphericalTerrainGenerator {
         + this.noise(cx * 4.07, cz * 4.07, 0x4087) * 0.08;
       const region = this.noise(kmX * frequency(p.regionalFrequency) + warpX, kmZ * frequency(p.regionalFrequency) + warpZ, 0x519b);
       const broadRelief = this.noise(kmX * frequency(p.continentalFrequency * 0.75), kmZ * frequency(p.continentalFrequency * 0.75), 0x31d7);
+      // A secondary regional octave breaks up oversized smooth hills without
+      // changing continental placement or the coastline field.
+      const subRegion = this.noise(
+        kmX * frequency(p.regionalFrequency * 2.4) + warpX * 0.7,
+        kmZ * frequency(p.regionalFrequency * 2.4) + warpZ * 0.7,
+        0x4f1b
+      );
       const ridgeNoise = this.noise(kmX * frequency(p.mountainFrequency), kmZ * frequency(p.mountainFrequency), 0x6a09);
       const ridges = 1 - Math.abs(ridgeNoise);
       const mountainRegionNoise = this.noise(
@@ -620,13 +627,14 @@ export class SphericalTerrainGenerator {
       // regional hills, then narrower ridge systems. Signed noise is retained
       // in the first two layers so valleys remain visible instead of forming
       // thresholded plateaus. Small detail is deliberately subordinate.
-      const plains = broadRelief * p.hillHeightMetres * 0.48;
-      const hills = region * p.hillHeightMetres * 1.05
-        + hillSignal * p.hillHeightMetres * 0.30;
+      const plains = broadRelief * p.hillHeightMetres * 0.34;
+      const hills = region * p.hillHeightMetres * 0.82
+        + hillSignal * p.hillHeightMetres * 0.22;
+      const rollingDetail = subRegion * p.hillHeightMetres * 0.24;
       const mountains = mountainSignal * p.mountainHeightMetres * atmosphereFactor;
-      const detail = detailNoise * Math.min(2.5, p.hillHeightMetres * 0.06);
+      const detail = detailNoise * Math.min(4, p.hillHeightMetres * 0.12);
       const coastalBase = p.hillHeightMetres * 0.42 * blendedLandSignal;
-      const landRelief = (plains + hills + mountains + detail) * blendedLandSignal;
+      const landRelief = (plains + hills + rollingDetail + mountains + detail) * blendedLandSignal;
       // Elevation approaches sea level smoothly at the shoreline instead of
       // snapping to a fixed-height land plateau.
       return Math.max(0, coastalBase + landRelief);
