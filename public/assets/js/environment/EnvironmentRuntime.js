@@ -97,15 +97,18 @@ export class EnvironmentRuntime {
     const starGeometry = new THREE.BufferGeometry();
     starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
     this.stars = new THREE.Points(starGeometry, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: false, fog: false,
+      transparent: true, depthWrite: false, depthTest: true, fog: false,
       uniforms: { uOpacity: { value: 0 }, uColor: { value: new THREE.Color(0xdce8ff) } },
-      vertexShader: `void main() {
-        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * mvPosition;
-        gl_PointSize = 2.0;
-      }`,
-      fragmentShader: `uniform float uOpacity; uniform vec3 uColor;
+      vertexShader: `varying float vSkyHeight;
         void main() {
+          vSkyHeight = position.y;
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+          gl_PointSize = 2.0;
+        }`,
+      fragmentShader: `uniform float uOpacity; uniform vec3 uColor; varying float vSkyHeight;
+        void main() {
+          if (vSkyHeight < 0.0) discard;
           float radius = length(gl_PointCoord - vec2(0.5));
           float core = 1.0 - smoothstep(0.12, 0.34, radius);
           float halo = 1.0 - smoothstep(0.22, 0.50, radius);
