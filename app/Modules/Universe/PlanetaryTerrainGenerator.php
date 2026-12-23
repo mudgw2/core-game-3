@@ -9,7 +9,7 @@ namespace Core\Modules\Universe;
  */
 final class PlanetaryTerrainGenerator
 {
-    public const GENERATOR_VERSION = 2;
+    public const GENERATOR_VERSION = 3;
 
     public function generate(array $world, array $geography): array
     {
@@ -25,9 +25,9 @@ final class PlanetaryTerrainGenerator
         $environment = WorldEnvironmentProfile::fromWorld($world);
         $surfaceHydrographics = (float)$environment['surface_hydrographics_fraction'];
         $seed = hash('sha256', "CORE-PLANETARY-TERRAIN-V1\n" . $worldSeed . "\n" . $worldId);
-        // A 100%-hydrographic world with an atmosphere has no natural dry
-        // surface. CORE's character test still needs a deterministic landing
-        // area; airless worlds never receive a water body or starter island.
+        // A fully oceanic world receives a deterministic starter island so the
+        // initial development landing area has solid ground. The profile remains
+        // oceanic; this is a localized generated exception, not a UWP rewrite.
         $spawnLand = null;
         if ($surfaceHydrographics >= 1.0) {
             $radiusKm = max(500.0, min(1200.0, $radius * 0.12));
@@ -49,6 +49,8 @@ final class PlanetaryTerrainGenerator
                 'version' => self::GENERATOR_VERSION,
                 'model' => 'spherical_domain_warped_fractal_noise',
                 'parameters' => [
+                    'algorithm' => 'core_domain_warped_fractal_v3',
+                    'frequency_unit' => 'cycles_per_10km',
                     'hydrographics_fraction' => $surfaceHydrographics,
                     'surface_water_allowed' => (bool)$environment['surface_water_allowed'],
                     'atmosphere_code' => (int)$environment['atmosphere_code'],
@@ -65,8 +67,6 @@ final class PlanetaryTerrainGenerator
                     'spawn_land' => $spawnLand,
                 ],
             ],
-            // Authored changes are deliberately separate from generated geography.
-            // Supported feature records are documented by feature_schema below.
             'modifications' => [],
             'feature_schema' => [
                 'supported_types' => ['mountain', 'volcano', 'meteor_crater', 'elevation_stamp'],
