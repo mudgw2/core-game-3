@@ -12,7 +12,7 @@ $bundleReady = is_file($bundlePath);
 <title>CORE 3.0 — Environment Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261223-11"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261223-12"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -25,7 +25,9 @@ $bundleReady = is_file($bundlePath);
 <?php endif; ?></section>
 <aside class="environment-controls"><header class="controls-heading"><p class="eyebrow">CORE / WORLD SYSTEMS</p><h1>Environment Lab</h1><p>Seeded planetary terrain driven by CORE's authoritative UWP, terrain seed, and versioned generation parameters.</p></header>
 <section class="control-section"><div class="section-title"><h2>Authoritative world</h2><span>01</span></div>
-<label>Universe seed<input id="world-seed" type="text" value="1337" maxlength="120"></label>\n<label>Test UWP <input id="test-uwp" type="text" value="" maxlength="8" placeholder="B55531F0" pattern="[A-Fa-fXx][0-9A-Fa-f]{7}" autocomplete="off"></label>\n<p class="control-hint">Optional test override: starport + size, atmosphere, hydrographics, population, government, law and tech (hex). Leave blank to use the generated world UWP. This changes only the preview, not saved universe data.</p>
+<label>Universe seed<input id="world-seed" type="text" value="1337" maxlength="120"></label>
+<label>Test UWP <input id="test-uwp" type="text" value="" maxlength="8" placeholder="B55531F0" pattern="[A-Fa-fXx][0-9A-Fa-f]{7}" autocomplete="off"></label>
+<p class="control-hint">Optional test override: starport + size, atmosphere, hydrographics, population, government, law and tech (hex). Leave blank to use the generated world UWP. This changes only the preview, not saved universe data.</p>
 <label>Star system<input id="system-number" type="number" min="1" max="100" value="1"></label>
 <label>World orbital slot<input id="world-slot" type="number" min="1" max="32" value="1"></label>
 <label>Terrain detail <output id="detail-value">5 / 8</output><input id="detail" type="range" min="2" max="8" value="5"></label>
