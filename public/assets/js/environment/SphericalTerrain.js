@@ -230,7 +230,7 @@ export class SphericalTerrainGenerator {
     const waterThreshold = p.waterAllowed ? 1 - 2 * p.hydro : Infinity;
     const frequency = value => value / 10; // frequency values are cycles per 10 km.
     this.sampleHeight = (x, z) => {
-      const kmX = x / 10000, kmZ = z / 10000;
+      const kmX = x / 1000, kmZ = z / 1000;
       const warpX = this.noise(kmX * frequency(p.regionalFrequency), kmZ * frequency(p.regionalFrequency), 0x12a5) * p.warp;
       const warpZ = this.noise(kmX * frequency(p.regionalFrequency) + 17.3, kmZ * frequency(p.regionalFrequency) - 9.1, 0x71c3) * p.warp;
       const cx = kmX * frequency(p.continentalFrequency) + warpX;
