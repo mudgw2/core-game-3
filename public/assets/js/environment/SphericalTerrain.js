@@ -372,7 +372,10 @@ export class SphericalTerrainGenerator {
     if (Math.round(atmosphere) !== uwpAtmosphere || Math.abs(hydro - uwpHydro / 10) > 0.000001) {
       throw new Error('Terrain parameters do not match the authoritative world UWP.');
     }
-    const waterAllowed = Boolean(source.surface_water_allowed) && atmosphere > 0 && hydro > 0;
+    // Surface-water eligibility comes from the validated UWP itself. The
+    // optional generator flag is metadata and must not suppress oceans when
+    // it is missing or stale in a preview response.
+    const waterAllowed = atmosphere > 0 && hydro > 0;
     const elevationScale = number('elevation_scale_km', 8, 0.1, 100) * 1000;
     const oceanDepth = number('ocean_depth_scale_km', 2, 0.05, 50) * 1000;
     const exaggeration = number('relief_exaggeration', 1, 0.1, 10);
