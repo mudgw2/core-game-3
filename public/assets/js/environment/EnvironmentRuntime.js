@@ -316,8 +316,10 @@ export class EnvironmentRuntime {
       const speed = 45 * (this.keys.has('shift') ? 30 : 1) * deltaSeconds;
       this.target.addScaledVector(direction, speed);
     }
-    if (this.keys.has('e')) this.target.y += 45 * deltaSeconds;
-    if (this.keys.has('q')) this.target.y -= 45 * deltaSeconds;
+    // Vertical flight uses the same base speed and sprint multiplier as horizontal flight.
+    const vertical = (this.keys.has('shift') ? 30 : 1) * 45 * deltaSeconds;
+    if (this.keys.has('e')) this.target.y += vertical;
+    if (this.keys.has('q')) this.target.y -= vertical;
   }
 
   animate() {
