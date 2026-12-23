@@ -435,7 +435,8 @@ export class SphericalTerrainGenerator {
     this.environmentGroup.add(terrain);
     this.chunks.set(chunkX + ',' + chunkZ, {
       mesh: terrain, geometry, waterMesh, waterGeometry, minElevation, maxElevation,
-      waterVertices: waterVertexCount, waterTriangles: waterIndices.length / 3, coastalChunk
+      waterVertices: waterVertexCount, waterTriangles: waterIndices.length / 3, coastalChunk,
+      terrainSegments, minRawHeight, maxRawHeight
     });
     if (!this.terrainGeometry) this.terrainGeometry = geometry;
   }
@@ -468,6 +469,7 @@ export class SphericalTerrainGenerator {
           - ((ax - centerX) ** 2 + (az - centerZ) ** 2);
       });
     this.pendingDistantCenter = { x: centerX * this.chunkWidth, z: centerZ * this.chunkWidth };
+    this.shorelineDiagnosticPending = true;
     this.pendingDistantRings = [];
     this.lodMetrics = { rings: 0, vertices: 0, triangles: 0, maximumDistanceMetres: 0 };
   }
@@ -582,6 +584,27 @@ export class SphericalTerrainGenerator {
       + this.pendingRemovalKeys.length
       + this.pendingDistantRings.length
       + (this.pendingDistantCenter ? 1 : 0);
+    if (this.shorelineDiagnosticPending && this.pendingStreamTasks === 0) {
+      const chunks = [...this.chunks.entries()].map(([key, chunk]) => ({
+        key,
+        coastal: chunk.coastalChunk,
+        terrainSegments: chunk.terrainSegments,
+        rawHeightRange: [Number(chunk.minRawHeight.toFixed(2)), Number(chunk.maxRawHeight.toFixed(2))]
+      }));
+      console.info('[CORE shoreline diagnostic]', {
+        chunkWidthMetres: this.chunkWidth,
+        loadedChunks: chunks.length,
+        coastalChunks: chunks.filter(chunk => chunk.coastal).length,
+        terrainResolution: [...new Set(chunks.map(chunk => chunk.terrainSegments))].sort((a, b) => a - b),
+        chunks,
+        nearestDistantRingMetres: 2100,
+        distantRingSegments: this.lodGroups.map(group => ({
+          name: group.name,
+          terrainGrid: group.children.find(child => child.name.endsWith('_Terrain'))?.geometry?.attributes?.position?.count ?? 0
+        }))
+      });
+      this.shorelineDiagnosticPending = false;
+    }
     return changed;
   }
 
