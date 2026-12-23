@@ -89,6 +89,7 @@ export class SphericalTerrainGenerator {
     const colors = new Float32Array(count * 3);
     const waterPositions = new Float32Array(count * 3);
     const waterAlphas = new Float32Array(count);
+    const waterDepths = new Float32Array(count);
     const indices = [];
     const water = new THREE.Color(0x344f62);
     const low = new THREE.Color(0x71845d);
@@ -119,7 +120,8 @@ export class SphericalTerrainGenerator {
         waterPositions[index * 3] = localX;
         waterPositions[index * 3 + 1] = -curvature + 0.12;
         waterPositions[index * 3 + 2] = localZ;
-        waterAlphas[index] = THREE.MathUtils.smoothstep(-rawHeight, 0.5, 7.5);
+        waterDepths[index] = Math.max(0, -rawHeight);
+        waterAlphas[index] = THREE.MathUtils.smoothstep(waterDepths[index], 0.5, 7.5);
       }
     }
 
@@ -153,6 +155,7 @@ export class SphericalTerrainGenerator {
     const waterGeometry = new THREE.BufferGeometry();
     waterGeometry.setAttribute('position', new THREE.BufferAttribute(waterPositions, 3));
     waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(waterAlphas, 1));
+    waterGeometry.setAttribute('depth', new THREE.BufferAttribute(waterDepths, 1));
     waterGeometry.setIndex(indices);
     waterGeometry.computeVertexNormals();
     const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
@@ -256,27 +259,46 @@ export class SphericalTerrainGenerator {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
-    // A separate sea-level surface overlays submerged terrain. Its alpha mask
-    // is sampled at terrain vertices for a soft shoreline; waves animate below.
-    const waterPositions = new Float32Array((segments + 1) * (segments + 1) * 3);
-    const waterAlphas = new Float32Array((segments + 1) * (segments + 1));
-    for (let i = 0; i < waterAlphas.length; i++) {
-      const localX = positions[i * 3];
-      const localZ = positions[i * 3 + 2];
-      const worldX = chunkX * width + localX;
+    // Water gets its own 2x sampling grid. This gives the shoreline a finer
+    // height mask than the terrain mesh without increasing terrain cost.
+    const waterSegments = segments * 2;
+    const waterSide = waterSegments + 1;
+    const waterCount = waterSide * waterSide;
+    const waterPositions = new Float32Array(waterCount * 3);
+    const waterAlphas = new Float32Array(waterCount);
+    const waterDepths = new Float32Array(waterCount);
+    const waterIndices = [];
+    for (let row = 0; row <= waterSegments; row++) {
+      const localZ = -half + row / waterSegments * width;
       const worldZ = chunkZ * width + localZ;
-      const rawHeight = this.sampleHeight(worldX, worldZ);
-      const depth = -rawHeight;
-      const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
-      waterPositions[i * 3] = localX;
-      waterPositions[i * 3 + 1] = -curvature + 0.12;
-      waterPositions[i * 3 + 2] = localZ;
-      waterAlphas[i] = THREE.MathUtils.smoothstep(depth, 0.5, 7.5);
+      for (let col = 0; col <= waterSegments; col++) {
+        const localX = -half + col / waterSegments * width;
+        const worldX = chunkX * width + localX;
+        const index = row * waterSide + col;
+        const rawHeight = this.sampleHeight(worldX, worldZ);
+        const depth = Math.max(0, -rawHeight);
+        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
+        waterPositions[index * 3] = localX;
+        waterPositions[index * 3 + 1] = -curvature + 0.12;
+        waterPositions[index * 3 + 2] = localZ;
+        waterDepths[index] = depth;
+        waterAlphas[index] = THREE.MathUtils.smoothstep(depth, 0.35, 5.5);
+      }
+    }
+    for (let row = 0; row < waterSegments; row++) {
+      for (let col = 0; col < waterSegments; col++) {
+        const a = row * waterSide + col;
+        const b = a + 1;
+        const c = a + waterSide;
+        const d = c + 1;
+        waterIndices.push(a, c, b, b, c, d);
+      }
     }
     const waterGeometry = new THREE.BufferGeometry();
     waterGeometry.setAttribute('position', new THREE.BufferAttribute(waterPositions, 3));
     waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(waterAlphas, 1));
-    waterGeometry.setIndex(indices);
+    waterGeometry.setAttribute('depth', new THREE.BufferAttribute(waterDepths, 1));
+    waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
     const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
     waterMesh.name = 'CORE_Water_' + chunkX + '_' + chunkZ;
@@ -453,13 +475,48 @@ export class SphericalTerrainGenerator {
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     this.waterMaterial = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x397f9b) } },
-      vertexShader: `attribute float alpha; varying float vAlpha; varying vec3 vWorld; uniform float uTime;
-        void main(){ vAlpha=alpha; vec3 p=position; p.y += (sin(p.x*0.035+uTime*1.4)+cos(p.z*0.028-uTime))*0.10;
-        vec4 world=modelMatrix*vec4(p,1.0); vWorld=world.xyz; gl_Position=projectionMatrix*viewMatrix*world; }`,
-      fragmentShader: `uniform vec3 uColor; uniform float uTime; varying float vAlpha; varying vec3 vWorld;
-        void main(){ if(vAlpha<0.015) discard; float ripple=sin(vWorld.x*0.09+uTime*1.8)*cos(vWorld.z*0.075-uTime*1.3);
-        float glint=pow(max(0.0,ripple),10.0)*0.32; vec3 col=uColor+vec3(glint); gl_FragColor=vec4(col, vAlpha*0.82); }`
+      uniforms: {
+        uTime: { value: 0 },
+        uColor: { value: new THREE.Color(0x397f9b) },
+        uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() }
+      },
+      vertexShader: `attribute float alpha; attribute float depth;
+        varying float vAlpha; varying float vDepth; varying vec3 vWorld;
+        uniform float uTime;
+        void main() {
+          vec4 world = modelMatrix * vec4(position, 1.0);
+          vec3 p = world.xyz;
+          float shoreFade = smoothstep(0.35, 4.5, depth);
+          float waveA = sin(dot(p.xz, vec2(0.82, 0.57)) * 0.105 + uTime * 1.15) * 0.13;
+          float waveB = sin(dot(p.xz, vec2(-0.34, 0.94)) * 0.19 - uTime * 1.62) * 0.075;
+          float waveC = sin(dot(p.xz, vec2(0.97, -0.24)) * 0.39 + uTime * 2.05) * 0.028;
+          p.y += (waveA + waveB + waveC) * shoreFade;
+          vAlpha = alpha;
+          vDepth = depth;
+          vWorld = p;
+          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: `uniform vec3 uColor; uniform vec3 uSunDirection;
+        varying float vAlpha; varying float vDepth; varying vec3 vWorld;
+        void main() {
+          if (vAlpha < 0.015) discard;
+          vec3 normal = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+          if (normal.y < 0.0) normal = -normal;
+          vec3 viewDirection = normalize(cameraPosition - vWorld);
+          float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 4.0);
+          float depthFactor = smoothstep(0.0, 42.0, vDepth);
+          vec3 shallow = vec3(0.16, 0.53, 0.59);
+          vec3 deep = vec3(0.018, 0.105, 0.19);
+          vec3 waterColor = mix(shallow, deep, depthFactor);
+          float diffuse = 0.72 + max(dot(normal, normalize(uSunDirection)), 0.0) * 0.28;
+          vec3 reflected = reflect(-normalize(uSunDirection), normal);
+          float specular = pow(max(dot(reflected, viewDirection), 0.0), 72.0) * 0.9;
+          float broadGlint = pow(max(dot(reflected, viewDirection), 0.0), 14.0) * 0.12;
+          waterColor *= diffuse;
+          waterColor = mix(waterColor, vec3(0.78, 0.9, 0.96), fresnel * 0.32);
+          waterColor += vec3(1.0, 0.88, 0.68) * (specular + broadGlint);
+          gl_FragColor = vec4(waterColor * uColor / vec3(0.224, 0.498, 0.608), vAlpha * 0.88);
+        }`
     });
     const group = new THREE.Group();
     group.name = 'CORE_Environment';
