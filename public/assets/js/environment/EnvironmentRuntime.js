@@ -38,6 +38,8 @@ export class EnvironmentRuntime {
     this.yaw = 0;
     this.pitch = .48;
     this.drag = null;
+    this.keys = new Set();
+    this.lastFrameTime = performance.now();
     this.disposed = false;
     this.timer = new THREE.Timer();
 
@@ -97,6 +99,22 @@ export class EnvironmentRuntime {
     bind('zoom-out', 'click', () => this.setZoom(this.distance * 1.22));
     bind('fog-enabled', 'change', () => this.applyFog());
     bind('fog-distance', 'input', () => this.applyFog());
+
+    // Keyboard flight moves the camera target through the world while preserving
+    // the current viewing direction and orbit distance.
+    const isEditable = target => target instanceof HTMLElement && (
+      target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)
+    );
+    window.addEventListener('keydown', event => {
+      if (isEditable(event.target)) return;
+      const key = event.key.toLowerCase();
+      const controls = ['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'];
+      if (!controls.includes(key)) return;
+      event.preventDefault();
+      this.keys.add(key);
+    });
+    window.addEventListener('keyup', event => this.keys.delete(event.key.toLowerCase()));
+    window.addEventListener('blur', () => this.keys.clear());
 
     const canvas = this.renderer.domElement;
     // Keep browser gestures and text/image dragging from stealing camera input.
@@ -207,10 +225,36 @@ export class EnvironmentRuntime {
     this.renderer.setSize(width, height, false);
   }
 
+  updateMovement(deltaSeconds) {
+    if (!this.keys.size || deltaSeconds <= 0) return;
+    const forward = new THREE.Vector3();
+    this.camera.getWorldDirection(forward);
+    forward.y = 0;
+    if (forward.lengthSq() < 0.0001) return;
+    forward.normalize();
+    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+    const direction = new THREE.Vector3();
+    if (this.keys.has('w') || this.keys.has('arrowup')) direction.add(forward);
+    if (this.keys.has('s') || this.keys.has('arrowdown')) direction.sub(forward);
+    if (this.keys.has('d') || this.keys.has('arrowright')) direction.add(right);
+    if (this.keys.has('a') || this.keys.has('arrowleft')) direction.sub(right);
+    if (direction.lengthSq() > 0) {
+      direction.normalize();
+      const speed = 45 * (this.keys.has('shift') ? 3 : 1) * deltaSeconds;
+      this.target.addScaledVector(direction, speed);
+    }
+    if (this.keys.has('e')) this.target.y += 45 * deltaSeconds;
+    if (this.keys.has('q')) this.target.y -= 45 * deltaSeconds;
+  }
+
   animate() {
     if (this.disposed) return;
     requestAnimationFrame(() => this.animate());
+    const now = performance.now();
+    const deltaSeconds = Math.min((now - this.lastFrameTime) / 1000, 0.05);
+    this.lastFrameTime = now;
     this.timer.update();
+    this.updateMovement(deltaSeconds);
     this.updateCamera();
     this.renderer.render(this.scene, this.camera);
     const position = this.camera.position;
