@@ -497,8 +497,6 @@ export class SphericalTerrainGenerator {
     this.updateStreaming(0, 0);
     this.metrics.distantRings = this.lodMetrics.rings;
     this.metrics.horizonDistanceMetres = this.lodMetrics.maximumDistanceMetres;
-    this.metrics.vertices += this.lodMetrics.vertices;
-    this.metrics.triangles += this.lodMetrics.triangles;
     return this.metrics;
   }
 
