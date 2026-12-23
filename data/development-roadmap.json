@@ -1,9 +1,31 @@
 {
   "title": "CORE 3.0 Development Roadmap",
-  "updated": "2026-12-22",
-  "focus": "Environment development",
+  "updated": "2026-12-23",
+  "focus": "Environment — water rendering and shoreline quality",
   "decision": "Avatar retargeting is no longer a prerequisite for environment work. Use the existing approved CORE Humanoid GLB as the temporary environment-test actor. Keep its own compatible clips when available; do not block terrain, camera, movement, ground contact, or collision work on cross-rig conversion.",
   "items": [
+    {
+      "id": "environment-water-quality",
+      "title": "Water surface, waves, and shoreline quality",
+      "area": "Environment / Rendering",
+      "phase": "Phase 1 — Active",
+      "status": "in_progress",
+      "priority": "high",
+      "blocksEnvironment": true,
+      "description": "Refine the current ocean shell into a convincing water surface that follows the generated world, responds to lighting, and meets the terrain cleanly at coastlines.",
+      "acceptance": [
+        "Use the authoritative world hydrographics and terrain height field; do not invent water coverage independently in the renderer.",
+        "Improve wave motion with layered directional waves at multiple scales rather than a single small sine displacement.",
+        "Add readable surface lighting, sun highlights, depth-dependent water colour, and subtle specular response.",
+        "Remove visible low-resolution or stepped shoreline interaction; blend the water edge smoothly against terrain without covering dry land.",
+        "Keep water level and curvature consistent across nearby terrain chunks and distant LOD rings.",
+        "Ensure water is absent when the UWP/environment profile disallows surface water.",
+        "Keep the implementation performant and dispose of water geometry/material resources when regenerating or streaming chunks.",
+        "Verify the result in the browser at close, medium, and distant camera ranges, including coastlines and fully hydrographic test worlds."
+      ],
+      "notes": "Current implementation has a separate per-chunk sea-level mesh with vertex-sampled alpha and a simple shader ripple. The user reports that water is present but lacks convincing waves/effects and has visibly low-resolution ground interaction at the shoreline. This is the next active rendering task; do not mark complete until browser acceptance.",
+      "section": "environment"
+    },
     {
       "id": "environment-uwp-seed-integration",
       "title": "Authoritative UWP and hierarchical seed integration",
@@ -21,9 +43,10 @@
         "Honor UWP hydrographics eligibility and deterministic starter-island placement.",
         "Verify identical inputs generate identical spherical terrain geometry.",
         "Ensure terrain detail settings visibly change relief and mesh density.",
-        "Add fixed legacy fixture parity and persistent baseline/gameplay-state separation."
+        "Add fixed legacy fixture parity and persistent baseline/gameplay-state separation.",
+        "Provide a preview-only UWP test override after the universe seed; validate it without changing saved universe/world data."
       ],
-      "notes": "The endpoint supplies authoritative universe/world/UWP, geography, terrain definition, and climate. The workbench renders a deterministic spherical Three.js terrain mesh from the server terrain seed and geographic water-cell records, with a separate ocean shell and generated starter island for fully hydrographic worlds. The preview now includes a visible surface scale beacon, a camera reset, and a terrain-detail control that changes both mesh density and relief amplitude. Automated Node tests cover determinism, spherical geometry, authoritative water mapping, starter land, and detail-level variation. Remaining: fixed legacy fixture parity, coastline refinement, climate/biome material integration, and persistent baseline/gameplay-state separation.",
+      "notes": "The endpoint supplies authoritative universe/world/UWP, geography, terrain definition, and climate. The workbench renders deterministic spherical terrain from the server terrain seed and geography water-cell records, with a separate ocean surface and starter island for fully hydrographic worlds. Four distant terrain LOD rings now extend the view to 48 km. A preview-only UWP test input is available after Universe Seed and is sent to the preview endpoint without mutating saved data. Remaining: water surface and shoreline refinement, fixed legacy fixture parity, climate/biome material integration, and persistent baseline/gameplay-state separation.",
       "section": "environment"
     },
     {
