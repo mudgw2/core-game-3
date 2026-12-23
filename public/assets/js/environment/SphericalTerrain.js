@@ -18,11 +18,13 @@ export class SphericalTerrainGenerator {
     this.environmentGroup = null;
     this.terrainGeometry = null;
     this.terrainMaterial = null;
+    this.waterMaterial = null;
+    this.waterMeshes = new Set();
     this.referenceGroup = null;
     this.metrics = null;
     this.chunks = new Map();
     this.chunkWidth = 600;
-    this.chunkRadius = 1;
+    this.chunkRadius = 3;
     this.segments = 108;
     this.seed = 0;
     this.seedText = '';
@@ -64,6 +66,8 @@ export class SphericalTerrainGenerator {
       this.environmentGroup.traverse(object => object.geometry?.dispose());
     }
     this.terrainMaterial?.dispose();
+    this.waterMaterial?.dispose();
+    this.waterMeshes.clear();
     if (this.referenceGroup) {
       this.referenceGroup.traverse(object => {
         if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
@@ -71,7 +75,7 @@ export class SphericalTerrainGenerator {
       });
     }
     this.chunks.clear();
-    this.mesh = this.environmentGroup = this.terrainGeometry = this.terrainMaterial = this.referenceGroup = null;
+    this.mesh = this.environmentGroup = this.terrainGeometry = this.terrainMaterial = this.waterMaterial = this.referenceGroup = null;
     this.centerChunkX = this.centerChunkZ = null;
   }
 
@@ -122,11 +126,34 @@ export class SphericalTerrainGenerator {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
+    // A separate sea-level surface overlays submerged terrain. Its alpha mask
+    // is sampled at terrain vertices for a soft shoreline; waves animate below.
+    const waterPositions = new Float32Array((segments + 1) * (segments + 1) * 3);
+    const waterAlphas = new Float32Array((segments + 1) * (segments + 1));
+    for (let i = 0; i < waterAlphas.length; i++) {
+      const depth = -positions[i * 3 + 1];
+      waterPositions[i * 3] = positions[i * 3];
+      waterPositions[i * 3 + 1] = 0.12;
+      waterPositions[i * 3 + 2] = positions[i * 3 + 2];
+      waterAlphas[i] = THREE.MathUtils.smoothstep(depth, 0.5, 7.5);
+    }
+    const waterGeometry = new THREE.BufferGeometry();
+    waterGeometry.setAttribute('position', new THREE.BufferAttribute(waterPositions, 3));
+    waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(waterAlphas, 1));
+    waterGeometry.setIndex(indices);
+    waterGeometry.computeVertexNormals();
+    const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
+    waterMesh.name = 'CORE_Water_' + chunkX + '_' + chunkZ;
+    waterMesh.position.set(chunkX * width, 0, chunkZ * width);
+    waterMesh.renderOrder = 2;
+    waterMesh.frustumCulled = false;
+    this.environmentGroup.add(waterMesh);
+    this.waterMeshes.add(waterMesh);
     terrain.name = chunkX === 0 && chunkZ === 0 ? 'CORE_Terrain' : 'CORE_Terrain_' + chunkX + '_' + chunkZ;
     terrain.position.set(chunkX * width, 0, chunkZ * width);
     terrain.receiveShadow = terrain.castShadow = true;
     this.environmentGroup.add(terrain);
-    this.chunks.set(chunkX + ',' + chunkZ, { mesh: terrain, geometry, minElevation, maxElevation });
+    this.chunks.set(chunkX + ',' + chunkZ, { mesh: terrain, geometry, waterMesh, waterGeometry, minElevation, maxElevation });
     if (!this.terrainGeometry) this.terrainGeometry = geometry;
   }
 
@@ -146,7 +173,10 @@ export class SphericalTerrainGenerator {
     for (const [key, chunk] of this.chunks) {
       if (required.has(key)) continue;
       this.environmentGroup.remove(chunk.mesh);
+      this.environmentGroup.remove(chunk.waterMesh);
+      this.waterMeshes.delete(chunk.waterMesh);
       chunk.geometry.dispose();
+      chunk.waterGeometry.dispose();
       this.chunks.delete(key);
     }
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
@@ -280,6 +310,16 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
+    this.waterMaterial = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x397f9b) } },
+      vertexShader: `attribute float alpha; varying float vAlpha; varying vec3 vWorld; uniform float uTime;
+        void main(){ vAlpha=alpha; vec3 p=position; p.y += (sin(p.x*0.035+uTime*1.4)+cos(p.z*0.028-uTime))*0.10;
+        vec4 world=modelMatrix*vec4(p,1.0); vWorld=world.xyz; gl_Position=projectionMatrix*viewMatrix*world; }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uTime; varying float vAlpha; varying vec3 vWorld;
+        void main(){ if(vAlpha<0.015) discard; float ripple=sin(vWorld.x*0.09+uTime*1.8)*cos(vWorld.z*0.075-uTime*1.3);
+        float glint=pow(max(0.0,ripple),10.0)*0.32; vec3 col=uColor+vec3(glint); gl_FragColor=vec4(col, vAlpha*0.82); }`
+    });
     const group = new THREE.Group();
     group.name = 'CORE_Environment';
     this.environmentGroup = this.mesh = group;
@@ -314,6 +354,10 @@ export class SphericalTerrainGenerator {
     };
     this.updateStreaming(0, 0);
     return this.metrics;
+  }
+
+  update(timeSeconds) {
+    if (this.waterMaterial) this.waterMaterial.uniforms.uTime.value = Number(timeSeconds) || 0;
   }
 
   setWireframe(enabled) {
