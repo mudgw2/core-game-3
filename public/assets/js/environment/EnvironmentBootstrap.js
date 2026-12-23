@@ -20,6 +20,8 @@ async function resolveWorldData() {
     system: document.getElementById('system-number').value,
     world: document.getElementById('world-slot').value
   });
+  const testUwp = document.getElementById('test-uwp')?.value.trim().toUpperCase();
+  if (testUwp) params.set('uwp', testUwp);
   const url = new URL('/core-game-3/environment-world.php?' + params, window.location.origin);
   const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
   const body = await response.text();
