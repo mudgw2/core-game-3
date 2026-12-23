@@ -108,7 +108,7 @@ export class EnvironmentRuntime {
     window.addEventListener('keydown', event => {
       if (isEditable(event.target)) return;
       const key = event.key.toLowerCase();
-      const controls = ['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'];
+      const controls = ['w', 'a', 's', 'd', 'q', 'e', 'shift', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'];
       if (!controls.includes(key)) return;
       event.preventDefault();
       this.keys.add(key);
