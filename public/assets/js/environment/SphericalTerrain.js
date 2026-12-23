@@ -477,7 +477,6 @@ export class SphericalTerrainGenerator {
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: {
         uTime: { value: 0 },
-        uColor: { value: new THREE.Color(0x397f9b) },
         uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() }
       },
       vertexShader: `attribute float alpha; attribute float depth;
@@ -496,7 +495,7 @@ export class SphericalTerrainGenerator {
           vWorld = p;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
-      fragmentShader: `uniform vec3 uColor; uniform vec3 uSunDirection;
+      fragmentShader: `uniform vec3 uSunDirection;
         varying float vAlpha; varying float vDepth; varying vec3 vWorld;
         void main() {
           if (vAlpha < 0.015) discard;
@@ -515,7 +514,7 @@ export class SphericalTerrainGenerator {
           waterColor *= diffuse;
           waterColor = mix(waterColor, vec3(0.78, 0.9, 0.96), fresnel * 0.32);
           waterColor += vec3(1.0, 0.88, 0.68) * (specular + broadGlint);
-          gl_FragColor = vec4(waterColor * uColor / vec3(0.224, 0.498, 0.608), vAlpha * 0.88);
+          gl_FragColor = vec4(waterColor, vAlpha * 0.88);
         }`
     });
     const group = new THREE.Group();
