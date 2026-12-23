@@ -90,9 +90,11 @@
         "Keep terrain/world construction in dedicated modules, separate from page composition.",
         "Provide a stable ground surface and a height-query interface for player placement.",
         "Support lighting, sky/atmosphere, and surrounding environment elements.",
-        "Dispose of generated geometries, materials, and other owned resources cleanly."
+        "Dispose of generated geometries, materials, and other owned resources cleanly.",
+        "Use a narrow sandy beach band at the shoreline, transition quickly to green inland lowlands, and use darker muted colors for submerged seabed."
       ],
-      "section": "environment"
+      "section": "environment",
+      "notes": "Terrain palette patch: nearby terrain chunks and distant LOD now share elevation-based colors: dark slate seabed, warm sand at 0–3 m above sea level, green lowlands inland, olive uplands, and pale rock at higher elevations. Terrain geometry, elevation generation, coastline, water shader, and camera are unchanged. Browser verification pending."
     },
     {
       "id": "environment-player-navigation",
