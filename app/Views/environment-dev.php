@@ -12,13 +12,13 @@ $bundleReady = is_file($bundlePath);
 <title>CORE 3.0 — Environment Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261223-13"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261223-14"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
 <header class="stage-header"><a class="core-mark" href="/core-game-3/">CORE <span>3.0</span></a><div class="stage-meta"><span>ENVIRONMENT DEVELOPMENT</span><span>BUILD <?= $build ?></span><span>THREE r<?= substr($version, 2) ?></span></div></header>
 <aside class="performance-overlay" aria-label="Live rendering performance">
-<div class="performance-heading"><span>RENDER TELEMETRY</span><span class="performance-live">LIVE</span></div>
+<div class="performance-heading"><span>RENDER TELEMETRY</span><span class="performance-heading-actions"><span class="performance-live">LIVE</span><button id="perf-copy" type="button">COPY</button></span></div>
 <div class="performance-primary"><strong id="perf-fps">—</strong><span>FPS</span><small id="perf-frame">Frame timing pending</small></div>
 <div class="performance-grid">
 <div><span>GPU SUBMISSION</span><strong id="perf-draw">—</strong></div>
