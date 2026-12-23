@@ -1,212 +1,204 @@
 import * as THREE from 'three';
 import { SphericalTerrainGenerator } from './SphericalTerrain.js';
 
-export class WeatherSystem {
-  constructor(scene) { this.scene=scene;this.points=null;this.geometry=null;this.material=null;this.positions=null;this.velocities=[];this.type='clear';this.wind=0; }
-  set(type,wind) {
-    this.type=type;this.wind=wind;
-    if(this.points){this.scene.remove(this.points);this.geometry.dispose();this.material.dispose();this.points=null;}
-    this.velocities=[];
-    if(type==='clear')return;
-    const count=type==='rain'?2200:1100;this.positions=new Float32Array(count*3);
-    for(let i=0;i<count;i++){
-      this.positions[i*3]=(Math.random()-.5)*220;this.positions[i*3+1]=Math.random()*85+5;this.positions[i*3+2]=(Math.random()-.5)*220;
-      this.velocities.push(type==='rain'?-(18+Math.random()*15):-(2+Math.random()*3));
-    }
-    this.geometry=new THREE.BufferGeometry();this.geometry.setAttribute('position',new THREE.BufferAttribute(this.positions,3));
-    this.material=new THREE.PointsMaterial({color:type==='rain'?0xa9c7d4:0xf0f3ed,size:type==='rain'?.42:1.05,transparent:true,opacity:type==='rain'?.62:.86,sizeAttenuation:true});
-    this.points=new THREE.Points(this.geometry,this.material);this.points.name='EnvironmentWeatherParticles';this.scene.add(this.points);
-  }
-  update(delta) {
-    if(!this.points)return;
-    const attr=this.geometry.attributes.position;
-    for(let i=0;i<this.velocities.length;i++){
-      const k=i*3;this.positions[k]+=this.wind*.22*delta;this.positions[k+1]+=this.velocities[i]*delta;
-      if(this.positions[k+1]<0){this.positions[k+1]=85+Math.random()*15;this.positions[k]=(Math.random()-.5)*220;this.positions[k+2]=(Math.random()-.5)*220;}
-      if(this.positions[k]>115)this.positions[k]=-115;
-    }
-    attr.needsUpdate=true;
-  }
-  dispose(){if(this.points)this.scene.remove(this.points);this.geometry?.dispose();this.material?.dispose();}
-}
-
+/** A deliberately small, predictable renderer foundation. No physics or weather
+ * systems are allowed to affect scene creation or the initial camera framing. */
 export class EnvironmentRuntime {
-  constructor({physics=null,worldData=null}={}) {
-    this.physics=physics;
-    this.worldData=worldData;
-    this.host=document.getElementById('environment-canvas');this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(52,1,.1,15000);
-    this.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;
-    this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1;
-    this.host.append(this.renderer.domElement);
-    this.terrain=new SphericalTerrainGenerator(this.scene);this.weather=new WeatherSystem(this.scene);
-    this.ambient=new THREE.HemisphereLight(0xc9d9e4,0x465044,1.35);this.scene.add(this.ambient);
-    this.sun=new THREE.DirectionalLight(0xffe2b8,2.4);this.sun.position.set(-75,110,65);this.sun.castShadow=true;
-    this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.camera.left=-140;this.sun.shadow.camera.right=140;this.sun.shadow.camera.top=140;this.sun.shadow.camera.bottom=-140;this.scene.add(this.sun);
-    this.target=new THREE.Vector3(0,8,0);this.distance=190;this.yaw=0;this.pitch=.42;
-    this.camera.position.set(0,0,this.distance);this.camera.lookAt(this.target);
-    this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.timer=new THREE.Timer();this.drag=null;this.disposed=false;this.surfaceMode=false;this.surfacePosition=new THREE.Vector3();this.surfaceUp=new THREE.Vector3(0,1,0);this.keys=new Set();this.surfaceYaw=0;this.surfacePitch=0;
-    this.bindControls();this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(this.host);
-    this.generate();this.focusBeacon();this.applyTimeOfDay();this.applyFog();this.weather.set('clear',0);this.resize();this.applyFog();this.animate();
+  constructor({ worldData = null } = {}) {
+    this.worldData = worldData;
+    this.host = document.getElementById('environment-canvas');
+    if (!this.host) throw new Error('Environment canvas host is missing.');
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x9eb5c2);
+    this.scene.fog = new THREE.Fog(0x9eb5c2, 420, 1100);
+    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 3000);
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    this.host.replaceChildren(this.renderer.domElement);
+
+    this.terrain = new SphericalTerrainGenerator(this.scene);
+    this.hemisphere = new THREE.HemisphereLight(0xdceaf2, 0x56604e, 1.8);
+    this.scene.add(this.hemisphere);
+    this.sun = new THREE.DirectionalLight(0xffe4bd, 2.8);
+    this.sun.position.set(-180, 260, 130);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.camera.left = -360;
+    this.sun.shadow.camera.right = 360;
+    this.sun.shadow.camera.top = 360;
+    this.sun.shadow.camera.bottom = -360;
+    this.scene.add(this.sun);
+
+    this.target = new THREE.Vector3(0, 5, 0);
+    this.distance = 230;
+    this.yaw = 0;
+    this.pitch = .48;
+    this.drag = null;
+    this.disposed = false;
+    this.timer = new THREE.Timer();
+
+    this.generate();
+    this.focusBeacon();
+    this.bindControls();
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(this.host);
+    this.resize();
+    this.animate();
   }
-  value(id){return document.getElementById(id).value;}
-  generate(){
-    const world=this.worldData?.world;
-    const environment=this.worldData?.environment;
-    const geography=this.worldData?.geography;
-    const terrainDefinition=this.worldData?.terrain;
-    const climate=this.worldData?.climate;
-    if(!world||!environment||!geography||!terrainDefinition){
-      document.getElementById('world-status').textContent='AUTHORITATIVE WORLD DATA REQUIRED';
-      document.getElementById('terrain-readout').textContent='The spherical renderer is waiting for the CORE world-generation response.';
+
+  element(id) { return document.getElementById(id); }
+  value(id) { return this.element(id)?.value; }
+
+  generate() {
+    const data = this.worldData;
+    if (!data?.world || !data?.geography || !data?.terrain) {
+      throw new Error('CORE did not provide the required world, geography, and terrain records.');
+    }
+    const metrics = this.terrain.generate({
+      worldData: data,
+      detail: Number(this.value('detail') || 5),
+      wireframe: Boolean(this.element('wireframe-enabled')?.checked)
+    });
+    const world = data.world;
+    this.element('world-status').textContent = 'STAGE 1 · ENVIRONMENT RENDERED';
+    this.element('world-source-readout').textContent =
+      'WORLD DATA: ' + (data.universe?.seed ?? 'CORE') + ' · ' + (data.system?.name ?? 'SYSTEM') + ' · ' + world.name;
+    this.element('terrain-readout').textContent =
+      'BASE TERRAIN · ' + metrics.playableWidthMetres + ' m × ' + metrics.playableWidthMetres +
+      ' m · ' + metrics.triangles.toLocaleString() + ' triangles';
+    this.element('scale-readout').textContent =
+      'LOCAL SCALE · 1 UNIT = 1 METRE · BEACON ' + metrics.referenceMarkerHeight.toFixed(1) + ' m';
+    this.element('world-stats').textContent =
+      'World ' + world.id + ' · Planet radius ' + metrics.planetRadiusKm.toLocaleString() +
+      ' km · Seed ' + metrics.seed.slice(0, 16) + '…';
+    this.element('uwp-summary').textContent =
+      'UWP ' + (world.uwp ?? '—') + ' · ' + String(world.type ?? 'world').replaceAll('_', ' ');
+    return metrics;
+  }
+
+  bindControls() {
+    const bind = (id, event, callback) => this.element(id)?.addEventListener(event, callback);
+    bind('generate-world', 'click', () => window.CORE_ENVIRONMENT?.resolveWorld?.());
+    bind('detail', 'input', event => {
+      this.element('detail-value').textContent = event.target.value + ' / 8';
+    });
+    bind('detail', 'change', () => {
+      this.generate();
+      this.focusBeacon();
+    });
+    bind('wireframe-enabled', 'change', event => this.terrain.setWireframe(event.target.checked));
+    bind('reset-view', 'click', () => this.focusBeacon());
+    bind('zoom-distance', 'input', event => this.setZoom(Number(event.target.value)));
+    bind('zoom-in', 'click', () => this.setZoom(this.distance * .82));
+    bind('zoom-out', 'click', () => this.setZoom(this.distance * 1.22));
+    bind('fog-enabled', 'change', () => this.applyFog());
+    bind('fog-distance', 'input', () => this.applyFog());
+
+    const canvas = this.renderer.domElement;
+    canvas.addEventListener('contextmenu', event => event.preventDefault());
+    canvas.addEventListener('pointerdown', event => {
+      this.drag = { x: event.clientX, y: event.clientY, button: event.button };
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', event => {
+      if (!this.drag) return;
+      const dx = event.clientX - this.drag.x;
+      const dy = event.clientY - this.drag.y;
+      if (this.drag.button === 2) {
+        const right = new THREE.Vector3().crossVectors(
+          this.camera.getWorldDirection(new THREE.Vector3()), this.camera.up
+        ).normalize();
+        this.target.addScaledVector(right, -dx * this.distance * .0015);
+        this.target.y += dy * this.distance * .0015;
+      } else {
+        this.yaw -= dx * .006;
+        this.pitch = THREE.MathUtils.clamp(this.pitch + dy * .004, .12, 1.25);
+      }
+      this.drag.x = event.clientX;
+      this.drag.y = event.clientY;
+    });
+    canvas.addEventListener('pointerup', () => { this.drag = null; });
+    canvas.addEventListener('pointercancel', () => { this.drag = null; });
+    canvas.addEventListener('wheel', event => {
+      this.setZoom(this.distance * Math.exp(event.deltaY * .001));
+      event.preventDefault();
+    }, { passive: false });
+  }
+
+  focusBeacon() {
+    const beacon = this.terrain.referenceGroup;
+    if (!beacon) return;
+    this.target.set(0, beacon.position.y + 3, 0);
+    this.yaw = 0;
+    this.pitch = .48;
+    this.setZoom(230);
+    this.updateCamera();
+  }
+
+  setZoom(value) {
+    this.distance = THREE.MathUtils.clamp(Number(value) || 230, 25, 900);
+    const slider = this.element('zoom-distance');
+    if (slider) {
+      slider.min = '25';
+      slider.max = '900';
+      slider.value = String(Math.round(this.distance));
+    }
+    const output = this.element('zoom-value');
+    if (output) output.textContent = Math.round(this.distance) + ' m';
+    this.updateCamera();
+  }
+
+  updateCamera() {
+    const horizontal = Math.cos(this.pitch) * this.distance;
+    this.camera.position.set(
+      this.target.x + Math.sin(this.yaw) * horizontal,
+      this.target.y + Math.sin(this.pitch) * this.distance,
+      this.target.z + Math.cos(this.yaw) * horizontal
+    );
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(this.target);
+  }
+
+  applyFog() {
+    if (!this.element('fog-enabled')?.checked) {
+      this.scene.fog = null;
       return;
     }
-    const metrics=this.terrain.generate({
-      worldData:this.worldData,
-      detail:Number(this.value('detail')),
-      wireframe:document.getElementById('wireframe-enabled').checked
-    });
-    if(this.terrain.mesh)this.terrain.mesh.visible=Boolean(environment.solid_surface);
-    const seedText=terrainDefinition.world.terrain_seed;
-    document.getElementById('world-source-readout').textContent=`WORLD DATA: ${this.worldData.universe.seed} → ${this.worldData.system.name} → ${world.name} · SERVER GENERATED`;
-    document.getElementById('uwp-summary').textContent=`UWP ${world.uwp} · ${world.type.replaceAll('_',' ')} · Atmosphere ${world.atmosphere} · Hydrographics ${world.hydrographics}/10 · Surface water ${environment.surface_water_allowed?'allowed':'not allowed'} · Ordinary vegetation ${environment.ordinary_vegetation_allowed?'allowed':'not allowed'}`;
-    document.getElementById('world-status').textContent=environment.solid_surface?'LOCAL PLAYABLE TERRAIN GENERATED':'CORE WORLD RESOLVED · NO SOLID SURFACE';
-    const climateBaseline=climate?.parameters?.mean_surface_temperature_c;
-    const waterPercent=(metrics.waterVertexFraction*100).toFixed(1);
-    document.getElementById('terrain-readout').textContent=environment.solid_surface
-      ? `Playable local terrain · ${metrics.playableWidthMetres.toLocaleString()} m × ${metrics.playableWidthMetres.toLocaleString()} m · detail ${metrics.detailLevel}/8 · ${metrics.triangles.toLocaleString()} triangles · ${waterPercent}% water`
-      : 'This body has no solid terrain surface in CORE environmental rules.';
-    const radiusKm=metrics.planetRadiusKm;
-    const radiusLabel=radiusKm>=1000?(radiusKm/1000).toLocaleString(undefined,{maximumFractionDigits:2})+' million km':radiusKm.toLocaleString(undefined,{maximumFractionDigits:1})+' km';
-    document.getElementById('scale-readout').textContent=
-      `LOCAL GAMEPLAY SCALE · 1 UNIT = 1 METRE · BEACON ${metrics.referenceMarkerHeight.toFixed(1)} m · PLANET RADIUS ${radiusLabel} (GEOGRAPHIC DATA)`;
-    document.getElementById('world-stats').textContent=`World ${world.id} · Radius ${metrics.planetRadiusKm.toLocaleString()} km · Terrain seed ${seedText.slice(0,16)}… · ${metrics.vertices.toLocaleString()} vertices · Climate baseline ${Number.isFinite(climateBaseline)?climateBaseline+' °C':'pending'} · ${Number(world.moons?.length??0)} moons`;
+    const near = Math.max(80, Number(this.value('fog-distance') || 220));
+    this.scene.fog = new THREE.Fog(this.scene.background, near, near * 2.4);
   }
-  bindControls(){
-    const bind=(id,event,fn)=>document.getElementById(id).addEventListener(event,fn);
-    bind('generate-world','click',()=>window.CORE_ENVIRONMENT?.resolveWorld?.());
-    for(const [id,out,format] of [['detail','detail-value',v=>v+' / 8'],['time-of-day','time-value',v=>String(v).padStart(2,'0')+':00'],['fog-distance','fog-value',v=>v],['wind-strength','wind-value',v=>v+'%']]){
-      bind(id,'input',e=>{document.getElementById(out).textContent=format(e.target.value);if(id==='time-of-day')this.applyTimeOfDay();if(id==='fog-distance')this.applyFog();if(id==='wind-strength')this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24);});
-    }
-    bind('detail','change',()=>this.generate());
-    bind('reset-view','click',()=>{this.setSurfaceMode(false);this.focusBeacon();});
-    bind('zoom-distance','input',e=>this.setZoom(Number(e.target.value)));
-    bind('zoom-in','click',()=>this.setZoom(this.distance*.82));
-    bind('zoom-out','click',()=>this.setZoom(this.distance*1.22));
-    bind('surface-mode','click',()=>this.setSurfaceMode(!this.surfaceMode));
-    bind('wireframe-enabled','change',e=>this.terrain.setWireframe(e.target.checked));
-    bind('fog-enabled','change',()=>this.applyFog());bind('weather-type','change',()=>this.weather.set(this.value('weather-type'),Number(this.value('wind-strength'))/100*24));
-    const canvas=this.renderer.domElement;
-    canvas.addEventListener('contextmenu',e=>e.preventDefault());
-    canvas.addEventListener('pointerdown',e=>{this.drag={x:e.clientX,y:e.clientY,button:e.button};canvas.setPointerCapture(e.pointerId);});
-    canvas.addEventListener('pointermove',e=>{
-      if(this.drag){const dx=e.clientX-this.drag.x,dy=e.clientY-this.drag.y;if(this.surfaceMode){this.surfaceYaw-=dx*.004;this.surfacePitch=THREE.MathUtils.clamp(this.surfacePitch-dy*.004,-1.35,1.35);}else if(this.drag.button===2){const right=new THREE.Vector3().crossVectors(this.camera.getWorldDirection(new THREE.Vector3()),this.camera.up).normalize();this.target.addScaledVector(right,-dx*this.distance*.0018);this.target.addScaledVector(this.camera.up,dy*this.distance*.0018);}else{this.yaw-=dx*.006;this.pitch=THREE.MathUtils.clamp(this.pitch+dy*.005,.12,1.25);}this.drag={...this.drag,x:e.clientX,y:e.clientY};}
-      this.inspectPointer(e);
-    });
-    canvas.addEventListener('pointerup',()=>this.drag=null);canvas.addEventListener('pointercancel',()=>this.drag=null);
-    canvas.addEventListener('wheel',e=>{if(!this.surfaceMode)this.setZoom(this.distance*Math.exp(e.deltaY*.0012));e.preventDefault();},{passive:false});
-    window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code)){this.keys.add(e.code);if(this.surfaceMode)e.preventDefault();}});
-    window.addEventListener('keyup',e=>this.keys.delete(e.code));
+
+  resize() {
+    if (this.disposed) return;
+    const width = Math.max(1, this.host.clientWidth);
+    const height = Math.max(1, this.host.clientHeight);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(width, height, false);
   }
-  focusBeacon(){
-    this.setSurfaceMode(false);
-    const beacon=this.terrain.referenceGroup;
-    if(!beacon){document.getElementById('world-status').textContent='NO LANDING SITE AVAILABLE';return;}
-    const aim=beacon.position.clone().add(new THREE.Vector3(0,3.2,0));
-    this.target.copy(aim);
-    this.yaw=0;
-    this.pitch=.42;
-    this.setZoom(190);
-    this.camera.up.set(0,1,0);
-    this.camera.position.set(0,aim.y+this.distance*Math.sin(this.pitch),this.distance*Math.cos(this.pitch));
-    this.camera.lookAt(aim);
-    this.camera.updateMatrixWorld(true);
+
+  animate() {
+    if (this.disposed) return;
+    requestAnimationFrame(() => this.animate());
+    this.timer.update();
+    this.updateCamera();
+    this.renderer.render(this.scene, this.camera);
+    const position = this.camera.position;
+    const readout = this.element('camera-readout');
+    if (readout) readout.textContent =
+      'CAMERA · X ' + position.x.toFixed(0) + ' m · Y ' + position.y.toFixed(0) +
+      ' m · Z ' + position.z.toFixed(0) + ' m · DRAW ' + this.renderer.info.render.calls;
   }
-  setZoom(distance){
-    const maxDistance=6000;
-    this.distance=THREE.MathUtils.clamp(Number(distance)||26,8,maxDistance);
-    const slider=document.getElementById('zoom-distance');
-    if(slider){slider.max=String(maxDistance);slider.value=String(Math.round(this.distance));}
-    const output=document.getElementById('zoom-value');
-    if(output)output.textContent=`${Math.round(this.distance).toLocaleString()} m`;
-    if(this.scene.fog&&document.getElementById('fog-enabled').checked)this.applyFog();
+
+  dispose() {
+    this.disposed = true;
+    this.resizeObserver?.disconnect();
+    this.terrain.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
   }
-  setSurfaceMode(enabled){
-    if(enabled){
-      const beacon=this.terrain.referenceGroup;
-      if(!beacon){document.getElementById('world-status').textContent='NO LANDING SITE AVAILABLE';return;}
-      this.surfaceMode=true;this.surfacePosition.set(0,beacon.position.y+2.4,12);
-      this.surfaceYaw=Math.PI;this.surfacePitch=0;this.keys.clear();
-      document.getElementById('surface-mode').textContent='Return to orbit';
-      document.getElementById('world-status').textContent='LOCAL SURFACE · WASD MOVE · DRAG LOOK · METRES';
-    }else{
-      this.surfaceMode=false;this.keys.clear();document.getElementById('surface-mode').textContent='Enter surface mode';
-      document.getElementById('world-status').textContent='ORBITAL EXPLORATION';
-    }
-  }
-  updateSurface(delta){
-    const forward=new THREE.Vector3(Math.sin(this.surfaceYaw),0,Math.cos(this.surfaceYaw));
-    const right=new THREE.Vector3(forward.z,0,-forward.x);
-    const movement=new THREE.Vector3();
-    if(this.keys.has('KeyW'))movement.add(forward);if(this.keys.has('KeyS'))movement.sub(forward);
-    if(this.keys.has('KeyD'))movement.add(right);if(this.keys.has('KeyA'))movement.sub(right);
-    if(movement.lengthSq()>0){movement.normalize().multiplyScalar(5*delta);this.surfacePosition.add(movement);}
-    const edge=(this.terrain.metrics?.playableWidthMetres??6000)/2-2;
-    this.surfacePosition.x=THREE.MathUtils.clamp(this.surfacePosition.x,-edge,edge);
-    this.surfacePosition.z=THREE.MathUtils.clamp(this.surfacePosition.z,-edge,edge);
-    const terrainSurface=this.terrain.mesh?.getObjectByName('CORE_Spherical_Terrain');
-    const rayOrigin=new THREE.Vector3(this.surfacePosition.x,1000,this.surfacePosition.z);
-    this.raycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));this.raycaster.far=2000;
-    const hit=terrainSurface?this.raycaster.intersectObject(terrainSurface,false)[0]:null;
-    const groundY=hit?hit.point.y:this.terrain.groundHeightAt(this.surfacePosition.x,this.surfacePosition.z);
-    this.surfacePosition.y=groundY+2.4;
-    const lookForward=new THREE.Vector3(Math.sin(this.surfaceYaw),Math.tan(this.surfacePitch),Math.cos(this.surfaceYaw)).normalize();
-    this.camera.position.copy(this.surfacePosition);
-    this.camera.up.set(0,1,0);
-    this.camera.lookAt(this.surfacePosition.clone().add(lookForward));
-  }
-  inspectPointer(event){
-    const rect=this.renderer.domElement.getBoundingClientRect();this.pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
-    this.raycaster.setFromCamera(this.pointer,this.camera);
-    const hit=this.terrain.mesh?this.raycaster.intersectObject(this.terrain.mesh,true)[0]:null;
-    if(hit){
-      const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-      const up=new THREE.Vector3(0,1,0);
-      const slope=Math.acos(THREE.MathUtils.clamp(normal.dot(up),-1,1))*THREE.MathUtils.RAD2DEG;
-      document.getElementById('pointer-readout').textContent=`LOCAL X ${hit.point.x.toFixed(1)} m · Z ${hit.point.z.toFixed(1)} m · ELEVATION ${hit.point.y.toFixed(1)} m · SLOPE ${slope.toFixed(1)}°`;
-    }
-  }
-  applyTimeOfDay(){
-    const hour=Number(this.value('time-of-day'));const angle=((hour-6)/24)*Math.PI*2;
-    const daylight=Math.max(0,Math.sin(angle));const twilight=Math.max(0,1-Math.abs(hour-6)/3,1-Math.abs(hour-18)/3);
-    this.sun.position.set(Math.cos(angle)*100,Math.max(5,daylight*125),Math.sin(angle)*70);
-    this.sun.intensity=.12+daylight*2.5;this.ambient.intensity=.35+daylight*1.15;
-    const sky=new THREE.Color().setHSL(.57,.28,.055+daylight*.42+twilight*.035);
-    this.scene.background=sky;if(this.scene.fog)this.scene.fog.color.copy(sky);
-    this.sun.color.setHSL(.1,.48,.68+daylight*.28);
-  }
-  applyFog(){if(!document.getElementById('fog-enabled').checked){this.scene.fog=null;return;}const distance=Math.max(Number(this.value('fog-distance')),this.distance+180);this.scene.fog=new THREE.Fog(this.scene.background,distance*.72,distance*1.65);}
-  resize(){if(this.disposed)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);}
-  animate(){
-    if(this.disposed)return;requestAnimationFrame(()=>this.animate());this.timer.update();const delta=Math.min(this.timer.getDelta(),.05);
-    if(this.surfaceMode){this.updateSurface(delta);}else{
-      const direction=new THREE.Vector3(Math.sin(this.yaw)*Math.cos(this.pitch),Math.sin(this.pitch),Math.cos(this.yaw)*Math.cos(this.pitch)).normalize();
-      const desired=this.target.clone().addScaledVector(direction,this.distance);
-      // Orbit mode is an overview camera: do not clamp it to the near-side terrain.
-      // The previous collision ray placed the camera just above the planet surface,
-      // leaving the user looking across the horizon instead of seeing the world.
-      this.camera.position.copy(desired);
-      this.camera.up.set(0,1,0);this.camera.lookAt(this.target);
-    }this.weather.update(delta);this.renderer.render(this.scene,this.camera);
-    const cameraReadout=document.getElementById('camera-readout');
-    if(cameraReadout){
-      const forward=this.camera.getWorldDirection(new THREE.Vector3());
-      const altitude=Math.max(0,this.camera.position.y);
-      const mesh=this.terrain.mesh;
-      const terrain=mesh?mesh.getObjectByName('CORE_Spherical_Terrain'):null;
-      const ocean=mesh?mesh.getObjectByName('CORE_Planetary_Ocean'):null;
-      cameraReadout.textContent=`CAM ${this.camera.position.x.toFixed(0)},${this.camera.position.y.toFixed(0)},${this.camera.position.z.toFixed(0)} · LOOK ${forward.x.toFixed(2)},${forward.y.toFixed(2)},${forward.z.toFixed(2)} · WORLD ${mesh?.visible?'ON':'OFF'} · LAND ${terrain?.visible?'ON':'OFF'} · OCEAN ${ocean?.visible?'ON':'OFF'} · DRAW ${this.renderer.info.render.calls}`;
-    }
-  }
-  dispose(){this.disposed=true;this.resizeObserver?.disconnect();this.terrain.dispose();this.weather.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
 }
