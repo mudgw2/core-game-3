@@ -174,7 +174,7 @@ export class EnvironmentRuntime {
     // Keyboard flight moves the camera target through the world while preserving
     // the current viewing direction and orbit distance.
     const isEditable = target => target instanceof HTMLElement && (
-      target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)
+      target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
     );
     window.addEventListener('keydown', event => {
       if (isEditable(event.target)) return;
