@@ -23,7 +23,7 @@ export class SphericalTerrainGenerator {
     this.referenceGroup = null;
     this.metrics = null;
     this.chunks = new Map();
-    this.chunkWidth = 600;
+    this.chunkWidth = 1200;
     this.chunkRadius = 3;
     this.segments = 108;
     this.seed = 0;
