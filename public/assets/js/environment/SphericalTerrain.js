@@ -151,8 +151,6 @@ export class SphericalTerrainGenerator {
         const worldX = centerX + localX;
         const index = row * (segments + 1) + col;
         const rawHeight = this.sampleHeight(worldX, worldZ);
-        minRawHeight = Math.min(minRawHeight, rawHeight);
-        maxRawHeight = Math.max(maxRawHeight, rawHeight);
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
         const y = rawHeight - curvature;
         positions[index * 3] = localX;
@@ -270,7 +268,6 @@ export class SphericalTerrainGenerator {
     const colors = new Float32Array(positions.length);
     const indices = [];
     let minElevation = Infinity, maxElevation = -Infinity;
-    let minRawHeight = Infinity, maxRawHeight = -Infinity;
     const palette = this.getTerrainPalette();
     const color = new THREE.Color();
 
@@ -282,8 +279,6 @@ export class SphericalTerrainGenerator {
         const worldX = chunkX * width + localX;
         const index = row * (segments + 1) + col;
         const rawHeight = this.sampleHeight(worldX, worldZ);
-        minRawHeight = Math.min(minRawHeight, rawHeight);
-        maxRawHeight = Math.max(maxRawHeight, rawHeight);
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
         const y = rawHeight - curvature;
         positions[index * 3] = localX;
@@ -311,12 +306,9 @@ export class SphericalTerrainGenerator {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
-    // Keep ordinary ocean/land chunks at 2x water resolution. Chunks whose
-    // sampled elevation range reaches sea level receive a 4x grid, so the
-    // water boundary follows the generated coast with shorter edges. Terrain
-    // generation and the authoritative height field remain unchanged.
-    const coastalChunk = minRawHeight <= 8 && maxRawHeight >= -8;
-    const waterSegments = segments * (coastalChunk ? 4 : 2);
+    // Keep water at the proven 2x terrain grid. A 4x grid multiplied the
+    // water triangle count across too many chunks and overwhelmed rendering.
+    const waterSegments = segments * 2;
     const waterSide = waterSegments + 1;
     const waterCount = waterSide * waterSide;
     const waterPositions = new Float32Array(waterCount * 3);
@@ -368,7 +360,7 @@ export class SphericalTerrainGenerator {
     this.environmentGroup.add(terrain);
     this.chunks.set(chunkX + ',' + chunkZ, {
       mesh: terrain, geometry, waterMesh, waterGeometry, minElevation, maxElevation,
-      waterVertices: waterCount, waterTriangles: waterIndices.length / 3, coastalChunk
+      waterVertices: waterCount, waterTriangles: waterIndices.length / 3
     });
     if (!this.terrainGeometry) this.terrainGeometry = geometry;
   }
@@ -495,7 +487,6 @@ export class SphericalTerrainGenerator {
       this.metrics.triangles = chunks.reduce((total, chunk) => total
         + chunk.geometry.index.count / 3 + chunk.waterTriangles, 0)
         + (this.lodMetrics?.triangles ?? 0);
-      this.metrics.coastalHighResolutionChunks = chunks.filter(chunk => chunk.coastalChunk).length;
       this.metrics.distantRings = this.lodMetrics?.rings ?? 0;
       this.metrics.horizonDistanceMetres = this.lodMetrics?.maximumDistanceMetres ?? 0;
       if (chunks.length) {
