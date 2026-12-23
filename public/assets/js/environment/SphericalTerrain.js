@@ -146,6 +146,8 @@ export class SphericalTerrainGenerator {
       this.metrics.loadedWidthMetres = (this.chunkRadius * 2 + 1) * this.chunkWidth;
       this.metrics.vertices = this.chunks.size * (this.segments + 1) ** 2;
       this.metrics.triangles = this.chunks.size * this.segments * this.segments * 2;
+      this.metrics.minElevation = Math.min(...Array.from(this.chunks.values(), chunk => chunk.minElevation));
+      this.metrics.maxElevation = Math.max(...Array.from(this.chunks.values(), chunk => chunk.maxElevation));
     }
   }
 
