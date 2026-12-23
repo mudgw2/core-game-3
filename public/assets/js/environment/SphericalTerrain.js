@@ -660,7 +660,8 @@ export class SphericalTerrainGenerator {
         + chunk.geometry.attributes.position.count + chunk.waterVertices, 0)
         + (this.lodMetrics?.vertices ?? 0);
       this.metrics.triangles = chunks.reduce((total, chunk) => total
-        + chunk.geometry.index.count / 3 + chunk.waterTriangles, 0)
+        + (chunk.geometry.index ? chunk.geometry.index.count / 3 : chunk.geometry.attributes.position.count / 3)
+        + chunk.waterTriangles, 0)
         + (this.lodMetrics?.triangles ?? 0);
       this.metrics.coastalHighResolutionChunks = chunks.filter(chunk => chunk.coastalChunk).length;
       this.metrics.distantRings = this.lodMetrics?.rings ?? 0;
