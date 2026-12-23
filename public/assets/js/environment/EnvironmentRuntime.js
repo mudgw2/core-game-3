@@ -34,7 +34,7 @@ export class EnvironmentRuntime {
   constructor({physics=null,worldData=null}={}) {
     this.physics=physics;
     this.worldData=worldData;
-    this.host=document.getElementById('environment-canvas');this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(52,1,.1,2000);
+    this.host=document.getElementById('environment-canvas');this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(52,1,.1,100000000);
     this.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1;
@@ -76,8 +76,10 @@ export class EnvironmentRuntime {
     document.getElementById('terrain-readout').textContent=environment.solid_surface
       ? `Spherical terrain · detail ${metrics.detailLevel}/8 · ${metrics.segments} segments · ${metrics.triangles.toLocaleString()} triangles · ${waterPercent}% sampled ocean · ${metrics.landVertices.toLocaleString()} land vertices`
       : 'This body has no solid terrain surface in CORE environmental rules.';
+    const radiusKm=metrics.planetRadiusKm;
+    const radiusLabel=radiusKm>=1000?(radiusKm/1000).toLocaleString(undefined,{maximumFractionDigits:2})+' million km':radiusKm.toLocaleString(undefined,{maximumFractionDigits:1})+' km';
     document.getElementById('scale-readout').textContent=
-      `REFERENCE BEACON · ${metrics.referenceMarkerHeight.toFixed(1)} RENDER UNITS TALL · PLANET RADIUS ${metrics.renderRadius} UNITS`;
+      `REAL SCALE · 1 UNIT = 1 METRE · BEACON ${metrics.referenceMarkerHeight.toFixed(1)} m · PLANET RADIUS ${radiusLabel}`;
     document.getElementById('world-stats').textContent=`World ${world.id} · Radius ${metrics.planetRadiusKm.toLocaleString()} km · Terrain seed ${seedText.slice(0,16)}… · ${metrics.vertices.toLocaleString()} vertices · Climate baseline ${Number.isFinite(climateBaseline)?climateBaseline+' °C':'pending'} · ${Number(world.moons?.length??0)} moons`;
   }
   bindControls(){
@@ -141,11 +143,12 @@ export class EnvironmentRuntime {
     this.camera.updateMatrixWorld(true);
   }
   setZoom(distance){
-    this.distance=THREE.MathUtils.clamp(Number(distance)||26,8,900);
+    const radius=this.terrain.metrics?.renderRadius??100;
+    this.distance=THREE.MathUtils.clamp(Number(distance)||26,8,Math.max(900,radius*4));
     const slider=document.getElementById('zoom-distance');
-    if(slider)slider.value=String(Math.round(this.distance));
+    if(slider){slider.max=String(Math.max(900,radius*4));slider.value=String(Math.round(this.distance));}
     const output=document.getElementById('zoom-value');
-    if(output)output.textContent=`${Math.round(this.distance)} units`;
+    if(output)output.textContent=`${Math.round(this.distance).toLocaleString()} m`;
     if(this.scene.fog&&document.getElementById('fog-enabled').checked)this.applyFog();
   }
   setSurfaceMode(enabled){
@@ -173,7 +176,7 @@ export class EnvironmentRuntime {
     if(this.keys.has('KeyD'))movement.add(right);if(this.keys.has('KeyA'))movement.sub(right);
     if(movement.lengthSq()>0){movement.normalize().multiplyScalar(10*delta);this.surfacePosition.add(movement);}
     const radial=this.surfacePosition.clone().normalize();
-    this.raycaster.set(new THREE.Vector3(),radial);this.raycaster.far=150;
+    this.raycaster.set(new THREE.Vector3(),radial);this.raycaster.far=(this.terrain.metrics?.renderRadius??100)*2;
     const terrainSurface=this.terrain.mesh?.getObjectByName('CORE_Spherical_Terrain');
     const hit=terrainSurface?this.raycaster.intersectObject(terrainSurface,false)[0]:null;
     const groundRadius=hit?hit.point.length():100;
@@ -221,7 +224,7 @@ export class EnvironmentRuntime {
     const cameraReadout=document.getElementById('camera-readout');
     if(cameraReadout){
       const forward=this.camera.getWorldDirection(new THREE.Vector3());
-      const altitude=Math.max(0,this.camera.position.length()-100);
+      const altitude=Math.max(0,this.camera.position.length()-(this.terrain.metrics?.renderRadius??100));
       const mesh=this.terrain.mesh;
       const terrain=mesh?mesh.getObjectByName('CORE_Spherical_Terrain'):null;
       const ocean=mesh?mesh.getObjectByName('CORE_Planetary_Ocean'):null;
