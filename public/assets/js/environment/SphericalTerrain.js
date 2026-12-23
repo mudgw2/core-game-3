@@ -610,62 +610,32 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
+    // Diagnostic water pass: remove all time-varying displacement and
+    // view-dependent highlights. This gives us a stable baseline to determine
+    // whether the remaining shimmer comes from shader animation or geometry,
+    // depth overlap, and shoreline/LOD boundaries.
     this.waterMaterial = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
       uniforms: {
-        uTime: { value: 0 },
-        uUnderwater: { value: 0 },
-        uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() }
+        uUnderwater: { value: 0 }
       },
-      vertexShader: `attribute float alpha; attribute float depth;
-        varying float vAlpha; varying float vDepth; varying vec3 vWorld; varying float vDistance;
-        uniform float uTime;
+      vertexShader: `attribute float depth;
+        varying float vDepth;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
-          vec3 p = world.xyz;
-          // Water level is fixed for now; only the surface waves animate.
-          // Coverage remains tied to the generated sea/land height field.
-          float shoreFade = smoothstep(0.0, 2.0, depth);
-          float waveA = sin(dot(p.xz, vec2(0.82, 0.57)) * 0.072 + uTime * 1.35) * 0.42;
-          float waveB = sin(dot(p.xz, vec2(-0.34, 0.94)) * 0.145 - uTime * 1.85) * 0.20;
-          float waveC = sin(dot(p.xz, vec2(0.97, -0.24)) * 0.31 + uTime * 2.4) * 0.08;
-          float cameraDistance = distance(cameraPosition, p);
-          // Fine wave displacement aliases on the very large distant LOD
-          // triangles. Fade it out before it becomes visible as shimmer.
-          float waveFade = 1.0 - smoothstep(650.0, 2600.0, cameraDistance);
-          p.y += (waveA + waveB + waveC) * shoreFade * waveFade;
-          vAlpha = smoothstep(0.0, 0.22, depth);
           vDepth = depth;
-          vWorld = p;
-          vDistance = cameraDistance;
-          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * world;
         }`,
-      fragmentShader: `uniform vec3 uSunDirection; uniform float uUnderwater;
-        varying float vAlpha; varying float vDepth; varying vec3 vWorld; varying float vDistance;
+      fragmentShader: `uniform float uUnderwater;
+        varying float vDepth;
         void main() {
-          if (vAlpha < 0.5) discard;
-          vec3 normal = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
-          if (normal.y < 0.0) normal = -normal;
-          vec3 viewDirection = normalize(cameraPosition - vWorld);
-          float distantWaterFade = 1.0 - smoothstep(900.0, 4200.0, vDistance);
-          // Fade derivative-based normals toward a stable flat sea normal;
-          // coarse distant triangles otherwise create visible specular shimmer.
-          normal = normalize(mix(normal, vec3(0.0, 1.0, 0.0), 1.0 - distantWaterFade));
-          float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.2);
+          if (vDepth < 0.22) discard;
           float depthFactor = smoothstep(0.0, 42.0, vDepth);
           vec3 shallow = vec3(0.055, 0.48, 0.72);
           vec3 deep = vec3(0.006, 0.055, 0.20);
           vec3 waterColor = mix(shallow, deep, depthFactor);
-          float lambert = max(dot(normal, normalize(uSunDirection)), 0.0);
-          float diffuse = 0.38 + lambert * 0.62;
-          vec3 reflected = reflect(-normalize(uSunDirection), normal);
-          float specular = pow(max(dot(reflected, viewDirection), 0.0), 96.0) * 1.35;
-          float broadGlint = pow(max(dot(reflected, viewDirection), 0.0), 18.0) * 0.22;
-          waterColor *= diffuse;
-          waterColor = mix(waterColor, vec3(0.58, 0.82, 1.0), fresnel * 0.58 * distantWaterFade);
-          waterColor += vec3(1.0, 0.88, 0.68) * (specular + broadGlint) * distantWaterFade;
-          // From below the surface, keep the water sheet translucent so the
-          // seabed remains visible through it instead of becoming a dark wall.
           waterColor = mix(waterColor, vec3(0.12, 0.42, 0.56), uUnderwater * 0.35);
           float surfaceOpacity = mix(1.0, 0.16, uUnderwater);
           gl_FragColor = vec4(waterColor, surfaceOpacity);
@@ -709,7 +679,7 @@ export class SphericalTerrainGenerator {
   }
 
   update(timeSeconds) {
-    if (this.waterMaterial) this.waterMaterial.uniforms.uTime.value = Number(timeSeconds) || 0;
+    // The diagnostic water material is intentionally time-invariant.
   }
 
   setWireframe(enabled) {
