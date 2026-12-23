@@ -310,7 +310,6 @@ export class SphericalTerrainGenerator {
     const terrainSegments = segments * (coastalChunk ? 3 : 1);
     const positions = new Float32Array((terrainSegments + 1) * (terrainSegments + 1) * 3);
     const colors = new Float32Array(positions.length);
-    const heights = new Float32Array((terrainSegments + 1) * (terrainSegments + 1));
     const indices = [];
     let minElevation = Infinity, maxElevation = -Infinity;
     const palette = this.getTerrainPalette();
@@ -329,7 +328,6 @@ export class SphericalTerrainGenerator {
         positions[index * 3] = localX;
         positions[index * 3 + 1] = y;
         positions[index * 3 + 2] = localZ;
-        heights[index] = rawHeight;
         this.setTerrainColor(rawHeight, color, palette);
         colors[index * 3] = color.r;
         colors[index * 3 + 1] = color.g;
@@ -339,78 +337,20 @@ export class SphericalTerrainGenerator {
       }
     }
 
-    let geometry;
-    let terrain;
-    if (coastalChunk) {
-      // Clip coastal land triangles to the dry side of sea level. This removes
-      // the submerged triangle corners that were creating the sawtooth edge.
-      const clippedPositions = [];
-      const clippedColors = [];
-      const readVertex = index => ({
-        x: positions[index * 3], z: positions[index * 3 + 2],
-        height: heights[index],
-        color: [colors[index * 3], colors[index * 3 + 1], colors[index * 3 + 2]]
-      });
-      const crossing = (a, b) => {
-        let low = a, high = b;
-        for (let iteration = 0; iteration < 18; iteration++) {
-          const x = (low.x + high.x) * 0.5;
-          const z = (low.z + high.z) * 0.5;
-          const height = this.sampleHeight(chunkX * width + x, chunkZ * width + z);
-          const mid = { x, z, height };
-          if ((height >= 0) === (low.height >= 0)) low = mid;
-          else high = mid;
-        }
-        return { x: (low.x + high.x) * 0.5, z: (low.z + high.z) * 0.5,
-          height: 0, color: [palette.sand.r, palette.sand.g, palette.sand.b] };
-      };
-      const emit = vertex => {
-        const worldX = chunkX * width + vertex.x;
-        const worldZ = chunkZ * width + vertex.z;
-        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
-        clippedPositions.push(vertex.x, -curvature, vertex.z);
-        clippedColors.push(vertex.color[0], vertex.color[1], vertex.color[2]);
-      };
-      const clipTriangle = triangle => {
-        const polygon = [];
-        for (let i = 0; i < 3; i++) {
-          const current = triangle[i], next = triangle[(i + 1) % 3];
-          const currentDry = current.height >= 0, nextDry = next.height >= 0;
-          if (currentDry) polygon.push(current);
-          if (currentDry !== nextDry) polygon.push(crossing(current, next));
-        }
-        for (let i = 1; i < polygon.length - 1; i++) {
-          emit(polygon[0]); emit(polygon[i]); emit(polygon[i + 1]);
-        }
-      };
-      for (let row = 0; row < terrainSegments; row++) {
-        for (let col = 0; col < terrainSegments; col++) {
-          const a = row * (terrainSegments + 1) + col;
-          const b = a + 1, c = a + terrainSegments + 1, d = c + 1;
-          clipTriangle([readVertex(a), readVertex(c), readVertex(b)]);
-          clipTriangle([readVertex(b), readVertex(c), readVertex(d)]);
-        }
+    for (let row = 0; row < terrainSegments; row++) {
+      for (let col = 0; col < terrainSegments; col++) {
+        const a = row * (terrainSegments + 1) + col, b = a + 1, c = a + terrainSegments + 1, d = c + 1;
+        indices.push(a, c, b, b, c, d);
       }
-      geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(clippedPositions, 3));
-      geometry.setAttribute('color', new THREE.Float32BufferAttribute(clippedColors, 3));
-      geometry.computeVertexNormals();
-      terrain = new THREE.Mesh(geometry, this.terrainMaterial);
-    } else {
-      for (let row = 0; row < terrainSegments; row++) {
-        for (let col = 0; col < terrainSegments; col++) {
-          const a = row * (terrainSegments + 1) + col, b = a + 1, c = a + terrainSegments + 1, d = c + 1;
-          indices.push(a, c, b, b, c, d);
-        }
-      }
-      geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      geometry.setIndex(indices);
-      geometry.computeVertexNormals();
-      terrain = new THREE.Mesh(geometry, this.terrainMaterial);
     }
-    // Coastal land and water use matching 3x sampling resolution.
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
+    // Coastal land and water now share the same 3x sampling resolution.
     const waterSegments = segments * (coastalChunk ? 3 : 2);
     // Clip each water-grid triangle against the actual generated sea-level
     // contour. Edge crossings are located by bisection against sampleHeight,
@@ -428,7 +368,7 @@ export class SphericalTerrainGenerator {
     });
     const shorelineIntersection = (a, b) => {
       let low = a, high = b;
-      for (let iteration = 0; iteration < 18; iteration++) {
+      for (let iteration = 0; iteration < 14; iteration++) {
         const midX = (low.x + high.x) * 0.5;
         const midZ = (low.z + high.z) * 0.5;
         const mid = sampleWaterVertex(midX, midZ);
@@ -462,39 +402,55 @@ export class SphericalTerrainGenerator {
         waterIndices.push(base, base + i, base + i + 1);
       }
     };
-    // Use the exact same cell diagonal and triangle clipping order as the
-    // coastal land mesh above. Both surfaces therefore share identical
-    // sea-level intersections instead of independently approximating a contour.
-    const clipWaterTriangle = triangle => {
-      const polygon = [];
-      for (let i = 0; i < 3; i++) {
-        const current = triangle[i], next = triangle[(i + 1) % 3];
-        const currentWet = current.height < 0, nextWet = next.height < 0;
-        if (currentWet) polygon.push(current);
-        if (currentWet !== nextWet) {
-          const point = shorelineIntersection(current, next);
-          polygon.push({ ...point, height: 0 });
+    const cellEdgeIntersection = (a, b) => shorelineIntersection(a, b);
+    const addMarchingSquaresCell = (a, b, d, e) => {
+      // Clockwise corner order: top-left, top-right, bottom-right, bottom-left.
+      const corners = [a, b, d, e];
+      const wet = corners.map(vertex => vertex.height < 0);
+      const wetCount = wet.filter(Boolean).length;
+      if (wetCount === 0) return;
+      if (wetCount === 4) {
+        addWaterPolygon(corners);
+        return;
+      }
+      const crossings = corners.map((corner, index) => {
+        const next = (index + 1) % 4;
+        return wet[index] !== wet[next] ? cellEdgeIntersection(corner, corners[next]) : null;
+      });
+      const center = sampleWaterVertex(
+        (a.x + d.x) * 0.5,
+        (a.z + d.z) * 0.5
+      );
+      // Walk each contiguous run of wet corners. Opposite-corner cases are
+      // disambiguated by the sampled cell centre, producing two regions that
+      // either remain separate or meet at the centre instead of a fixed
+      // triangle diagonal.
+      const starts = [];
+      for (let i = 0; i < 4; i++) {
+        if (wet[i] && !wet[(i + 3) % 4]) starts.push(i);
+      }
+      for (const first of starts) {
+        const run = [];
+        let index = first;
+        while (wet[index] && run.length < 4) {
+          run.push(corners[index]);
+          index = (index + 1) % 4;
         }
-      }
-      if (polygon.length < 3) return;
-      const base = waterDepths.length;
-      for (const vertex of polygon) {
-        const worldX = chunkX * width + vertex.x;
-        const worldZ = chunkZ * width + vertex.z;
-        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
-        waterPositions.push(vertex.x, -curvature + 0.12, vertex.z);
-        waterDepths.push(Math.max(0, -vertex.height));
-      }
-      for (let i = 1; i < polygon.length - 1; i++) {
-        waterIndices.push(base, base + i, base + i + 1);
+        const last = (first + run.length - 1) % 4;
+        const polygon = [...run];
+        const exitCrossing = crossings[last];
+        const entryCrossing = crossings[(first + 3) % 4];
+        if (exitCrossing) polygon.push(exitCrossing);
+        if (starts.length > 1 && center.height < 0) polygon.push(center);
+        if (entryCrossing) polygon.push(entryCrossing);
+        addWaterPolygon(polygon);
       }
     };
     for (let row = 0; row < waterSegments; row++) {
       for (let col = 0; col < waterSegments; col++) {
         const a = grid[row][col], b = grid[row][col + 1];
-        const c = grid[row + 1][col], d = grid[row + 1][col + 1];
-        clipWaterTriangle([a, c, b]);
-        clipWaterTriangle([b, c, d]);
+        const d = grid[row + 1][col + 1], e = grid[row + 1][col];
+        addMarchingSquaresCell(a, b, d, e);
       }
     }
     const waterVertexCount = waterDepths.length;
@@ -644,8 +600,7 @@ export class SphericalTerrainGenerator {
         + chunk.geometry.attributes.position.count + chunk.waterVertices, 0)
         + (this.lodMetrics?.vertices ?? 0);
       this.metrics.triangles = chunks.reduce((total, chunk) => total
-        + (chunk.geometry.index ? chunk.geometry.index.count / 3 : chunk.geometry.attributes.position.count / 3)
-        + chunk.waterTriangles, 0)
+        + chunk.geometry.index.count / 3 + chunk.waterTriangles, 0)
         + (this.lodMetrics?.triangles ?? 0);
       this.metrics.coastalHighResolutionChunks = chunks.filter(chunk => chunk.coastalChunk).length;
       this.metrics.distantRings = this.lodMetrics?.rings ?? 0;
