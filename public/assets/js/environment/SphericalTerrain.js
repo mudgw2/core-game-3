@@ -31,6 +31,10 @@ export class SphericalTerrainGenerator {
     this.parameters = null;
     this.sampleHeight = () => 0;
     this.groundHeightAt = () => 0;
+    this.planetRadiusMetres = 4000000;
+    this.lodGroups = [];
+    this.lodCenterX = null;
+    this.lodCenterZ = null;
     this.wireframe = false;
   }
 
@@ -60,6 +64,128 @@ export class SphericalTerrainGenerator {
     return THREE.MathUtils.lerp(a, b, fz);
   }
 
+  surfaceHeightAt(x, z) {
+    const radius = this.planetRadiusMetres;
+    const distanceSquared = x * x + z * z;
+    // Local tangent-plane approximation to a sphere. It is negligible close
+    // to the player and naturally lowers distant terrain toward the horizon.
+    return this.sampleHeight(x, z) - distanceSquared / (2 * radius);
+  }
+
+  disposeDistantRings() {
+    for (const group of this.lodGroups) {
+      this.environmentGroup?.remove(group);
+      group.traverse(object => object.geometry?.dispose());
+    }
+    this.lodGroups = [];
+    this.lodCenterX = this.lodCenterZ = null;
+  }
+
+  createDistantRing(centerX, centerZ, innerExtent, outerExtent, segments, name) {
+    const width = outerExtent * 2;
+    const step = width / segments;
+    const count = (segments + 1) * (segments + 1);
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const waterPositions = new Float32Array(count * 3);
+    const waterAlphas = new Float32Array(count);
+    const indices = [];
+    const water = new THREE.Color(0x344f62);
+    const low = new THREE.Color(0x71845d);
+    const mid = new THREE.Color(0x9a916e);
+    const high = new THREE.Color(0xc0b9a8);
+    const color = new THREE.Color();
+    const half = outerExtent;
+
+    for (let row = 0; row <= segments; row++) {
+      const localZ = -half + row * step;
+      const worldZ = centerZ + localZ;
+      for (let col = 0; col <= segments; col++) {
+        const localX = -half + col * step;
+        const worldX = centerX + localX;
+        const index = row * (segments + 1) + col;
+        const rawHeight = this.sampleHeight(worldX, worldZ);
+        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
+        const y = rawHeight - curvature;
+        positions[index * 3] = localX;
+        positions[index * 3 + 1] = y;
+        positions[index * 3 + 2] = localZ;
+        if (rawHeight < 0) color.copy(water).lerp(low, THREE.MathUtils.clamp((rawHeight + this.parameters.oceanDepthMetres) / this.parameters.oceanDepthMetres, 0, 1));
+        else if (rawHeight < this.parameters.hillHeightMetres) color.copy(low).lerp(mid, rawHeight / this.parameters.hillHeightMetres);
+        else color.copy(mid).lerp(high, THREE.MathUtils.clamp((rawHeight - this.parameters.hillHeightMetres) / Math.max(1, this.parameters.mountainHeightMetres - this.parameters.hillHeightMetres), 0, 1));
+        colors[index * 3] = color.r;
+        colors[index * 3 + 1] = color.g;
+        colors[index * 3 + 2] = color.b;
+        waterPositions[index * 3] = localX;
+        waterPositions[index * 3 + 1] = -curvature + 0.12;
+        waterPositions[index * 3 + 2] = localZ;
+        waterAlphas[index] = THREE.MathUtils.smoothstep(-rawHeight, 0.5, 7.5);
+      }
+    }
+
+    for (let row = 0; row < segments; row++) {
+      const localZ = -half + (row + 0.5) * step;
+      for (let col = 0; col < segments; col++) {
+        const localX = -half + (col + 0.5) * step;
+        // Leave a precise square opening for the next higher-resolution ring.
+        if (Math.abs(localX) < innerExtent && Math.abs(localZ) < innerExtent) continue;
+        const a = row * (segments + 1) + col;
+        const b = a + 1;
+        const c = a + segments + 1;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const group = new THREE.Group();
+    group.name = name;
+    group.position.set(centerX, 0, centerZ);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, this.terrainMaterial);
+    mesh.name = name + '_Terrain';
+    mesh.receiveShadow = false;
+    group.add(mesh);
+
+    const waterGeometry = new THREE.BufferGeometry();
+    waterGeometry.setAttribute('position', new THREE.BufferAttribute(waterPositions, 3));
+    waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(waterAlphas, 1));
+    waterGeometry.setIndex(indices);
+    waterGeometry.computeVertexNormals();
+    const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
+    waterMesh.name = name + '_Water';
+    waterMesh.renderOrder = 2;
+    waterMesh.frustumCulled = false;
+    group.add(waterMesh);
+    this.environmentGroup.add(group);
+    this.lodGroups.push(group);
+    return { vertices: count, triangles: indices.length / 3 };
+  }
+
+  updateDistantRings(centerX, centerZ) {
+    if (centerX === this.lodCenterX && centerZ === this.lodCenterZ) return;
+    this.disposeDistantRings();
+    this.lodCenterX = centerX;
+    this.lodCenterZ = centerZ;
+    const rings = [
+      { inner: 2100, outer: 6000, segments: 120, name: 'CORE_LOD_01_0_6KM' },
+      { inner: 6000, outer: 12000, segments: 120, name: 'CORE_LOD_02_6_12KM' },
+      { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_03_12_24KM' },
+      { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' }
+    ];
+    let vertices = 0;
+    let triangles = 0;
+    for (const ring of rings) {
+      const result = this.createDistantRing(centerX, centerZ, ring.inner, ring.outer, ring.segments, ring.name);
+      vertices += result.vertices;
+      triangles += result.triangles;
+    }
+    this.lodMetrics = { rings: rings.length, vertices, triangles, maximumDistanceMetres: 48000 };
+  }
+
   disposeCurrent() {
     if (this.environmentGroup) {
       this.scene.remove(this.environmentGroup);
@@ -75,6 +201,8 @@ export class SphericalTerrainGenerator {
       });
     }
     this.chunks.clear();
+    this.lodGroups = [];
+    this.lodCenterX = this.lodCenterZ = null;
     this.mesh = this.environmentGroup = this.terrainGeometry = this.terrainMaterial = this.waterMaterial = this.referenceGroup = null;
     this.centerChunkX = this.centerChunkZ = null;
   }
@@ -98,7 +226,9 @@ export class SphericalTerrainGenerator {
         const localX = -half + col / segments * width;
         const worldX = chunkX * width + localX;
         const index = row * (segments + 1) + col;
-        const y = this.sampleHeight(worldX, worldZ);
+        const rawHeight = this.sampleHeight(worldX, worldZ);
+        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
+        const y = rawHeight - curvature;
         positions[index * 3] = localX;
         positions[index * 3 + 1] = y;
         positions[index * 3 + 2] = localZ;
@@ -131,10 +261,16 @@ export class SphericalTerrainGenerator {
     const waterPositions = new Float32Array((segments + 1) * (segments + 1) * 3);
     const waterAlphas = new Float32Array((segments + 1) * (segments + 1));
     for (let i = 0; i < waterAlphas.length; i++) {
-      const depth = -positions[i * 3 + 1];
-      waterPositions[i * 3] = positions[i * 3];
-      waterPositions[i * 3 + 1] = 0.12;
-      waterPositions[i * 3 + 2] = positions[i * 3 + 2];
+      const localX = positions[i * 3];
+      const localZ = positions[i * 3 + 2];
+      const worldX = chunkX * width + localX;
+      const worldZ = chunkZ * width + localZ;
+      const rawHeight = this.sampleHeight(worldX, worldZ);
+      const depth = -rawHeight;
+      const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
+      waterPositions[i * 3] = localX;
+      waterPositions[i * 3 + 1] = -curvature + 0.12;
+      waterPositions[i * 3 + 2] = localZ;
       waterAlphas[i] = THREE.MathUtils.smoothstep(depth, 0.5, 7.5);
     }
     const waterGeometry = new THREE.BufferGeometry();
@@ -180,12 +316,16 @@ export class SphericalTerrainGenerator {
       this.chunks.delete(key);
     }
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
+    this.updateDistantRings(centerX * this.chunkWidth, centerZ * this.chunkWidth);
     if (this.metrics) {
       const chunks = [...this.chunks.values()];
       this.metrics.loadedChunks = chunks.length;
       this.metrics.loadedWidthMetres = (this.chunkRadius * 2 + 1) * this.chunkWidth;
       this.metrics.vertices = chunks.length * (this.segments + 1) ** 2;
-      this.metrics.triangles = chunks.length * this.segments * this.segments * 2;
+      this.metrics.triangles = chunks.length * this.segments * this.segments * 2 + (this.lodMetrics?.triangles ?? 0);
+      this.metrics.vertices = chunks.length * (this.segments + 1) ** 2 + (this.lodMetrics?.vertices ?? 0);
+      this.metrics.distantRings = this.lodMetrics?.rings ?? 0;
+      this.metrics.horizonDistanceMetres = this.lodMetrics?.maximumDistanceMetres ?? 0;
       this.metrics.minElevation = Math.min(...chunks.map(chunk => chunk.minElevation));
       this.metrics.maxElevation = Math.max(...chunks.map(chunk => chunk.maxElevation));
     }
@@ -306,7 +446,8 @@ export class SphericalTerrainGenerator {
       const detail = detailNoise * Math.min(5, p.hillHeightMetres * 0.12);
       return Math.max(1, p.hillHeightMetres * 1.15 + plains + hills + mountains + detail);
     };
-    this.groundHeightAt = (x, z) => this.sampleHeight(Number(x) || 0, Number(z) || 0);
+    this.planetRadiusMetres = planetRadiusKm * 1000;
+    this.groundHeightAt = (x, z) => this.surfaceHeightAt(Number(x) || 0, Number(z) || 0);
 
     this.disposeCurrent();
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
@@ -336,7 +477,7 @@ export class SphericalTerrainGenerator {
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(.7, 10, 8), glow);
     lamp.position.y = 4.85;
     beacon.add(foot, pole, lamp);
-    beacon.position.y = this.sampleHeight(0, 0);
+    beacon.position.y = this.surfaceHeightAt(0, 0);
     group.add(beacon);
     this.referenceGroup = beacon;
 
@@ -350,9 +491,14 @@ export class SphericalTerrainGenerator {
       uwp: String(world.uwp ?? ''),
       hydrographicsFraction: p.hydro,
       atmosphereCode: p.atmosphere,
-      model: 'core_domain_warped_fractal_terrain_v3'
+      model: 'core_domain_warped_fractal_terrain_v3',
+      distantRings: 4, horizonDistanceMetres: 48000
     };
     this.updateStreaming(0, 0);
+    this.metrics.distantRings = this.lodMetrics.rings;
+    this.metrics.horizonDistanceMetres = this.lodMetrics.maximumDistanceMetres;
+    this.metrics.vertices += this.lodMetrics.vertices;
+    this.metrics.triangles += this.lodMetrics.triangles;
     return this.metrics;
   }
 
