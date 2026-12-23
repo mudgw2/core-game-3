@@ -96,6 +96,9 @@ export class EnvironmentRuntime {
     const night = 1 - daylight;
     const direction = new THREE.Vector3(Math.cos(angle), Math.max(-0.2,elevation), Math.sin(angle)).normalize();
     this.sun.position.copy(direction).multiplyScalar(5000);
+    if (this.terrain?.waterMaterial?.uniforms?.uSunDirection) {
+      this.terrain.waterMaterial.uniforms.uSunDirection.value.copy(direction);
+    }
     this.sunDisc.position.copy(direction).multiplyScalar(7000);
     this.sun.intensity = 0.12 + daylight * 2.9;
     this.sun.color.setRGB(1,0.72+daylight*0.18,0.48+daylight*0.42);
