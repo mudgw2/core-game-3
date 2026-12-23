@@ -100,7 +100,7 @@ final class WorldGenerator
             // Universe 1337 / Constellation 01 / System 01 is a controlled
             // astronomy test fixture. Add satellites only to its worlds that
             // would otherwise have none, without changing any other seed.
-            if ($seed === '1337' && $systemId === 'sys_7c6a9d2f7d9b50a9' && $moons === []) {
+            if ($seed === '1337' && $systemName === 'System 01' && $moons === []) {
                 $moons[] = $this->generateTestMoon($worldSeed, $slot, $type);
             }
 
