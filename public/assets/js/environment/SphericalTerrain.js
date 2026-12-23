@@ -489,9 +489,10 @@ export class SphericalTerrainGenerator {
     this.disposeCurrent();
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     this.waterMaterial = new THREE.ShaderMaterial({
-      transparent: false, depthWrite: true, side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: {
         uTime: { value: 0 },
+        uUnderwater: { value: 0 },
         uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() }
       },
       vertexShader: `attribute float alpha; attribute float depth;
@@ -512,7 +513,7 @@ export class SphericalTerrainGenerator {
           vWorld = p;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
-      fragmentShader: `uniform vec3 uSunDirection;
+      fragmentShader: `uniform vec3 uSunDirection; uniform float uUnderwater;
         varying float vAlpha; varying float vDepth; varying vec3 vWorld;
         void main() {
           if (vAlpha < 0.5) discard;
@@ -532,7 +533,11 @@ export class SphericalTerrainGenerator {
           waterColor *= diffuse;
           waterColor = mix(waterColor, vec3(0.58, 0.82, 1.0), fresnel * 0.58);
           waterColor += vec3(1.0, 0.88, 0.68) * (specular + broadGlint);
-          gl_FragColor = vec4(waterColor, 1.0);
+          // From below the surface, keep the water sheet translucent so the
+          // seabed remains visible through it instead of becoming a dark wall.
+          waterColor = mix(waterColor, vec3(0.12, 0.42, 0.56), uUnderwater * 0.35);
+          float surfaceOpacity = mix(1.0, 0.16, uUnderwater);
+          gl_FragColor = vec4(waterColor, surfaceOpacity);
         }`
     });
     const group = new THREE.Group();
