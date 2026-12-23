@@ -65,9 +65,10 @@
         "Demonstrate movement and basic collision/navigation constraints.",
         "Verify initialization, resize, reload, cleanup, and useful diagnostics in the actual browser.",
         "Show a persistent on-screen legend for all camera/flight inputs, including Q/E altitude controls.",
-        "Verify Q/E vertical flight speed matches WASD and Shift sprint speed."
+        "Verify Q/E vertical flight speed matches WASD and Shift sprint speed.",
+        "Camera flight remains active after clicking Resolve CORE world or other non-text controls."
       ],
-      "notes": "This is now the primary milestone. Build the environment independently of cross-rig animation retargeting. Camera control patch: add a persistent viewport-bottom legend for WASD movement, Q/E altitude, Shift sprint, left-drag orbit, right-drag pan, and wheel zoom. Q/E now use the same base flight speed and Shift multiplier as WASD. Browser verification pending.",
+      "notes": "This is now the primary milestone. Build the environment independently of cross-rig animation retargeting. Camera control patch: add a persistent viewport-bottom legend for WASD movement, Q/E altitude, Shift sprint, left-drag orbit, right-drag pan, and wheel zoom. Q/E now use the same base flight speed and Shift multiplier as WASD. Browser verification pending. Keyboard focus fix: clicking Resolve CORE world left focus on its button, and the global flight handler treated BUTTON as an editable target, suppressing WASD/QE. Buttons are no longer classified as text-editing targets; browser verification pending.",
       "section": "environment"
     },
     {
