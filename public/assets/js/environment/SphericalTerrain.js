@@ -198,9 +198,9 @@ export class SphericalTerrainGenerator {
     group.add(mesh);
 
     const waterGeometry = new THREE.BufferGeometry();
-    waterGeometry.setAttribute('position', new THREE.BufferAttribute(waterPositions, 3));
+    waterGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(waterPositions), 3));
     waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(waterAlphas, 1));
-    waterGeometry.setAttribute('depth', new THREE.BufferAttribute(waterDepths, 1));
+    waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
     waterGeometry.setIndex(indices);
     waterGeometry.computeVertexNormals();
     const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
@@ -314,38 +314,69 @@ export class SphericalTerrainGenerator {
     // crossing test limits 3x sampling to actual shoreline chunks.
     const coastalChunk = minRawHeight < -0.25 && maxRawHeight > 0.25;
     const waterSegments = segments * (coastalChunk ? 3 : 2);
-    const waterSide = waterSegments + 1;
-    const waterCount = waterSide * waterSide;
-    const waterPositions = new Float32Array(waterCount * 3);
-    const waterAlphas = new Float32Array(waterCount);
-    const waterDepths = new Float32Array(waterCount);
+    // Clip each water-grid triangle against the actual generated sea-level
+    // contour. Edge crossings are located by bisection against sampleHeight,
+    // rather than linearly interpolating a coarse signed-depth attribute.
+    // This makes the visible shoreline follow the terrain height field instead
+    // of the straight edges of the water grid.
+    const waterPositions = [];
+    const waterDepths = [];
     const waterIndices = [];
-    for (let row = 0; row <= waterSegments; row++) {
-      const localZ = -half + row / waterSegments * width;
-      const worldZ = chunkZ * width + localZ;
-      for (let col = 0; col <= waterSegments; col++) {
-        const localX = -half + col / waterSegments * width;
-        const worldX = chunkX * width + localX;
-        const index = row * waterSide + col;
-        const rawHeight = this.sampleHeight(worldX, worldZ);
-        const depth = Math.max(0, -rawHeight);
-        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
-        waterPositions[index * 3] = localX;
-        waterPositions[index * 3 + 1] = -curvature + 0.12;
-        waterPositions[index * 3 + 2] = localZ;
-        waterDepths[index] = -rawHeight; // preserve signed shoreline elevation for water coverage
-        waterAlphas[index] = 1;
+    const sampleWaterVertex = (localX, localZ) => ({
+      x: localX,
+      z: localZ,
+      height: this.sampleHeight(chunkX * width + localX, chunkZ * width + localZ)
+    });
+    const shorelineIntersection = (a, b) => {
+      let low = a, high = b;
+      for (let iteration = 0; iteration < 14; iteration++) {
+        const midX = (low.x + high.x) * 0.5;
+        const midZ = (low.z + high.z) * 0.5;
+        const mid = sampleWaterVertex(midX, midZ);
+        if ((mid.height < 0) === (low.height < 0)) low = mid;
+        else high = mid;
       }
-    }
+      const x = (low.x + high.x) * 0.5;
+      const z = (low.z + high.z) * 0.5;
+      return { x, z, height: this.sampleHeight(chunkX * width + x, chunkZ * width + z) };
+    };
+    const addWaterTriangle = triangle => {
+      const clipped = [];
+      for (let i = 0; i < triangle.length; i++) {
+        const current = triangle[i];
+        const next = triangle[(i + 1) % triangle.length];
+        const currentWet = current.height < 0;
+        const nextWet = next.height < 0;
+        if (currentWet) clipped.push(current);
+        if (currentWet !== nextWet) clipped.push(shorelineIntersection(current, next));
+      }
+      if (clipped.length < 3) return;
+      const base = waterPositions.length / 3;
+      for (const vertex of clipped) {
+        const worldX = chunkX * width + vertex.x;
+        const worldZ = chunkZ * width + vertex.z;
+        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
+        waterPositions.push(vertex.x, -curvature + 0.12, vertex.z);
+        waterDepths.push(Math.max(0, -vertex.height));
+      }
+      for (let i = 1; i < clipped.length - 1; i++) {
+        waterIndices.push(base, base + i, base + i + 1);
+      }
+    };
+    const grid = Array.from({ length: waterSide }, (_, row) =>
+      Array.from({ length: waterSide }, (_, col) =>
+        sampleWaterVertex(-half + col / waterSegments * width, -half + row / waterSegments * width)
+      )
+    );
     for (let row = 0; row < waterSegments; row++) {
       for (let col = 0; col < waterSegments; col++) {
-        const a = row * waterSide + col;
-        const b = a + 1;
-        const c = a + waterSide;
-        const d = c + 1;
-        waterIndices.push(a, c, b, b, c, d);
+        const a = grid[row][col], b = grid[row][col + 1];
+        const d = grid[row + 1][col + 1], e = grid[row + 1][col];
+        addWaterTriangle([a, e, b]);
+        addWaterTriangle([b, e, d]);
       }
     }
+    const waterVertexCount = waterDepths.length;
     const waterGeometry = new THREE.BufferGeometry();
     waterGeometry.setAttribute('position', new THREE.BufferAttribute(waterPositions, 3));
     waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(waterAlphas, 1));
@@ -365,7 +396,7 @@ export class SphericalTerrainGenerator {
     this.environmentGroup.add(terrain);
     this.chunks.set(chunkX + ',' + chunkZ, {
       mesh: terrain, geometry, waterMesh, waterGeometry, minElevation, maxElevation,
-      waterVertices: waterCount, waterTriangles: waterIndices.length / 3, coastalChunk
+      waterVertices: waterVertexCount, waterTriangles: waterIndices.length / 3, coastalChunk
     });
     if (!this.terrainGeometry) this.terrainGeometry = geometry;
   }
