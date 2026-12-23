@@ -9,6 +9,7 @@ function fixture(overrides = {}) {
     size: 5, atmosphere: 5, hydrographics: 5, uwp: 'B55531F0', type: 'terrestrial'
   };
   const parameters = {
+    algorithm: 'core_domain_warped_fractal_v3',
     hydrographics_fraction: 0.5, surface_water_allowed: true, atmosphere_code: 5,
     elevation_scale_km: 30, relief_exaggeration: 2.5, ocean_depth_scale_km: 11.2,
     continental_frequency: 1.6, regional_frequency: 3, mountain_frequency: 11,
