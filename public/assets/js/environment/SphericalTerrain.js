@@ -39,6 +39,9 @@ export class SphericalTerrainGenerator {
     this.lastStreamBuildMs = 0;
     this.lastStreamChunksCreated = 0;
     this.lastStreamChunksRemoved = 0;
+    this.maxStreamBuildMs = 0;
+    this.lastStreamTimestamp = 0;
+    this.pendingStreamTasks = 0;
     this.pendingChunkKeys = [];
     this.pendingRemovalKeys = [];
     this.requiredChunkKeys = new Set();
@@ -103,6 +106,7 @@ export class SphericalTerrainGenerator {
     const low = new THREE.Color(0x71845d);
     const mid = new THREE.Color(0x9a916e);
     const high = new THREE.Color(0xc0b9a8);
+    const hazeColor = new THREE.Color(0xaec7d2);
     const color = new THREE.Color();
     const half = outerExtent;
 
@@ -122,6 +126,8 @@ export class SphericalTerrainGenerator {
         if (rawHeight < 0) color.copy(water).lerp(low, THREE.MathUtils.clamp((rawHeight + this.parameters.oceanDepthMetres) / this.parameters.oceanDepthMetres, 0, 1));
         else if (rawHeight < this.parameters.hillHeightMetres) color.copy(low).lerp(mid, rawHeight / this.parameters.hillHeightMetres);
         else color.copy(mid).lerp(high, THREE.MathUtils.clamp((rawHeight - this.parameters.hillHeightMetres) / Math.max(1, this.parameters.mountainHeightMetres - this.parameters.hillHeightMetres), 0, 1));
+        const haze = THREE.MathUtils.smoothstep(Math.hypot(localX, localZ), 12000, 96000) * 0.72;
+        color.lerp(hazeColor, haze);
         colors[index * 3] = color.r;
         colors[index * 3 + 1] = color.g;
         colors[index * 3 + 2] = color.b;
@@ -185,7 +191,8 @@ export class SphericalTerrainGenerator {
       { inner: 2100, outer: 6000, segments: 120, name: 'CORE_LOD_01_0_6KM' },
       { inner: 6000, outer: 12000, segments: 120, name: 'CORE_LOD_02_6_12KM' },
       { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_03_12_24KM' },
-      { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' }
+      { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' },
+      { inner: 48000, outer: 96000, segments: 160, name: 'CORE_LOD_05_48_96KM' }
     ];
     let vertices = 0;
     let triangles = 0;
@@ -194,7 +201,7 @@ export class SphericalTerrainGenerator {
       vertices += result.vertices;
       triangles += result.triangles;
     }
-    this.lodMetrics = { rings: rings.length, vertices, triangles, maximumDistanceMetres: 48000 };
+    this.lodMetrics = { rings: rings.length, vertices, triangles, maximumDistanceMetres: 96000 };
   }
 
   disposeCurrent() {
@@ -419,7 +426,8 @@ export class SphericalTerrainGenerator {
           { inner: 2100, outer: 6000, segments: 120, name: 'CORE_LOD_01_0_6KM' },
           { inner: 6000, outer: 12000, segments: 120, name: 'CORE_LOD_02_6_12KM' },
           { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_03_12_24KM' },
-          { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' }
+          { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' },
+      { inner: 48000, outer: 96000, segments: 160, name: 'CORE_LOD_05_48_96KM' }
         ];
       }
       if (this.pendingDistantRings.length) {
@@ -452,9 +460,17 @@ export class SphericalTerrainGenerator {
       }
     }
 
-    this.lastStreamBuildMs = changed ? performance.now() - streamStarted : 0;
-    this.lastStreamChunksCreated = createdChunks;
-    this.lastStreamChunksRemoved = removedChunks;
+    if (changed) {
+      this.lastStreamBuildMs = performance.now() - streamStarted;
+      this.lastStreamChunksCreated = createdChunks;
+      this.lastStreamChunksRemoved = removedChunks;
+      this.maxStreamBuildMs = Math.max(this.maxStreamBuildMs, this.lastStreamBuildMs);
+      this.lastStreamTimestamp = performance.now();
+    }
+    this.pendingStreamTasks = this.pendingChunkKeys.length
+      + this.pendingRemovalKeys.length
+      + this.pendingDistantRings.length
+      + (this.pendingDistantCenter ? 1 : 0);
     return changed;
   }
 
@@ -600,7 +616,7 @@ export class SphericalTerrainGenerator {
         uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() }
       },
       vertexShader: `attribute float alpha; attribute float depth;
-        varying float vAlpha; varying float vDepth; varying vec3 vWorld;
+        varying float vAlpha; varying float vDepth; varying vec3 vWorld; varying float vDistance;
         uniform float uTime;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
@@ -611,14 +627,19 @@ export class SphericalTerrainGenerator {
           float waveA = sin(dot(p.xz, vec2(0.82, 0.57)) * 0.072 + uTime * 1.35) * 0.42;
           float waveB = sin(dot(p.xz, vec2(-0.34, 0.94)) * 0.145 - uTime * 1.85) * 0.20;
           float waveC = sin(dot(p.xz, vec2(0.97, -0.24)) * 0.31 + uTime * 2.4) * 0.08;
-          p.y += (waveA + waveB + waveC) * shoreFade;
+          float cameraDistance = distance(cameraPosition, p);
+          // Fine wave displacement aliases on the very large distant LOD
+          // triangles. Fade it out before it becomes visible as shimmer.
+          float waveFade = 1.0 - smoothstep(1800.0, 12000.0, cameraDistance);
+          p.y += (waveA + waveB + waveC) * shoreFade * waveFade;
           vAlpha = smoothstep(0.0, 0.22, depth);
           vDepth = depth;
           vWorld = p;
+          vDistance = cameraDistance;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: `uniform vec3 uSunDirection; uniform float uUnderwater;
-        varying float vAlpha; varying float vDepth; varying vec3 vWorld;
+        varying float vAlpha; varying float vDepth; varying vec3 vWorld; varying float vDistance;
         void main() {
           if (vAlpha < 0.5) discard;
           vec3 normal = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
@@ -635,8 +656,9 @@ export class SphericalTerrainGenerator {
           float specular = pow(max(dot(reflected, viewDirection), 0.0), 96.0) * 1.35;
           float broadGlint = pow(max(dot(reflected, viewDirection), 0.0), 18.0) * 0.22;
           waterColor *= diffuse;
-          waterColor = mix(waterColor, vec3(0.58, 0.82, 1.0), fresnel * 0.58);
-          waterColor += vec3(1.0, 0.88, 0.68) * (specular + broadGlint);
+          float distantWaterFade = 1.0 - smoothstep(2500.0, 16000.0, vDistance);
+          waterColor = mix(waterColor, vec3(0.58, 0.82, 1.0), fresnel * 0.58 * distantWaterFade);
+          waterColor += vec3(1.0, 0.88, 0.68) * (specular + broadGlint) * distantWaterFade;
           // From below the surface, keep the water sheet translucent so the
           // seabed remains visible through it instead of becoming a dark wall.
           waterColor = mix(waterColor, vec3(0.12, 0.42, 0.56), uUnderwater * 0.35);
