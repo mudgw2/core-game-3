@@ -134,15 +134,12 @@ export class SphericalTerrainGenerator {
     const count = (segments + 1) * (segments + 1);
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
-    const waterPositions = new Float32Array(count * 3);
-    const waterAlphas = new Float32Array(count);
-    const waterDepths = new Float32Array(count);
     const indices = [];
     const palette = this.getTerrainPalette();
     const hazeColor = new THREE.Color(0xaec7d2);
     const color = new THREE.Color();
     const half = outerExtent;
-
+    const grid = Array.from({ length: segments + 1 }, () => new Array(segments + 1));
     for (let row = 0; row <= segments; row++) {
       const localZ = -half + row * step;
       const worldZ = centerZ + localZ;
@@ -152,44 +149,32 @@ export class SphericalTerrainGenerator {
         const index = row * (segments + 1) + col;
         const rawHeight = this.sampleHeight(worldX, worldZ);
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
-        const y = rawHeight - curvature;
         positions[index * 3] = localX;
-        positions[index * 3 + 1] = y;
+        positions[index * 3 + 1] = rawHeight - curvature;
         positions[index * 3 + 2] = localZ;
         this.setTerrainColor(rawHeight, color, palette);
-        const haze = THREE.MathUtils.smoothstep(Math.hypot(localX, localZ), 18000, 160000) * 0.82;
-        color.lerp(hazeColor, haze);
+        color.lerp(hazeColor, THREE.MathUtils.smoothstep(Math.hypot(localX, localZ), 18000, 160000) * 0.82);
         colors[index * 3] = color.r;
         colors[index * 3 + 1] = color.g;
         colors[index * 3 + 2] = color.b;
-        waterPositions[index * 3] = localX;
-        waterPositions[index * 3 + 1] = -curvature + 0.12;
-        waterPositions[index * 3 + 2] = localZ;
-        waterDepths[index] = -rawHeight; // signed depth preserves the generated shoreline
-        waterAlphas[index] = 1;
+        grid[row][col] = { x: localX, z: localZ, height: rawHeight };
       }
     }
-
-    for (let row = 0; row < segments; row++) {
-      const localZ = -half + (row + 0.5) * step;
-      for (let col = 0; col < segments; col++) {
-        const localX = -half + (col + 0.5) * step;
-        // Leave a precise square opening for the next higher-resolution ring.
-        if (Math.abs(localX) < innerExtent && Math.abs(localZ) < innerExtent) continue;
-        const a = row * (segments + 1) + col;
-        const b = a + 1;
-        const c = a + segments + 1;
-        const d = c + 1;
-        indices.push(a, c, b, b, c, d);
-      }
-    }
-
     const group = new THREE.Group();
     group.name = name;
     group.position.set(centerX, 0, centerZ);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    for (let row = 0; row < segments; row++) {
+      const localZ = -half + (row + 0.5) * step;
+      for (let col = 0; col < segments; col++) {
+        const localX = -half + (col + 0.5) * step;
+        if (Math.abs(localX) < innerExtent && Math.abs(localZ) < innerExtent) continue;
+        const a = row * (segments + 1) + col, b = a + 1, c = a + segments + 1, d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const mesh = new THREE.Mesh(geometry, this.terrainMaterial);
@@ -197,11 +182,56 @@ export class SphericalTerrainGenerator {
     mesh.receiveShadow = false;
     group.add(mesh);
 
+    // Clip each distant-ring water triangle to the sampled sea-level contour.
+    // Terrain grid resolution is unchanged; only submerged triangle portions
+    // are emitted, with crossings solved against the procedural height field.
+    const waterPositions = [], waterDepths = [], waterIndices = [];
+    const intersection = (a, b) => {
+      let low = a, high = b;
+      for (let iteration = 0; iteration < 14; iteration++) {
+        const x = (low.x + high.x) * 0.5, z = (low.z + high.z) * 0.5;
+        const h = this.sampleHeight(centerX + x, centerZ + z);
+        const mid = { x, z, height: h };
+        if ((h < 0) === (low.height < 0)) low = mid;
+        else high = mid;
+      }
+      const x = (low.x + high.x) * 0.5, z = (low.z + high.z) * 0.5;
+      return { x, z, height: this.sampleHeight(centerX + x, centerZ + z) };
+    };
+    const clipTriangle = triangle => {
+      const clipped = [];
+      for (let i = 0; i < 3; i++) {
+        const current = triangle[i], next = triangle[(i + 1) % 3];
+        const currentWet = current.height < 0, nextWet = next.height < 0;
+        if (currentWet) clipped.push(current);
+        if (currentWet !== nextWet) clipped.push(intersection(current, next));
+      }
+      if (clipped.length < 3) return;
+      const base = waterDepths.length;
+      for (const v of clipped) {
+        const wx = centerX + v.x, wz = centerZ + v.z;
+        const curvature = (wx * wx + wz * wz) / (2 * this.planetRadiusMetres);
+        waterPositions.push(v.x, -curvature + 0.12, v.z);
+        waterDepths.push(Math.max(0, -v.height));
+      }
+      for (let i = 1; i < clipped.length - 1; i++) waterIndices.push(base, base + i, base + i + 1);
+    };
+    for (let row = 0; row < segments; row++) {
+      const localZ = -half + (row + 0.5) * step;
+      for (let col = 0; col < segments; col++) {
+        const localX = -half + (col + 0.5) * step;
+        if (Math.abs(localX) < innerExtent && Math.abs(localZ) < innerExtent) continue;
+        const a = grid[row][col], b = grid[row][col + 1];
+        const c = grid[row + 1][col], d = grid[row + 1][col + 1];
+        clipTriangle([a, c, b]);
+        clipTriangle([b, c, d]);
+      }
+    }
     const waterGeometry = new THREE.BufferGeometry();
     waterGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(waterPositions), 3));
-    waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(waterAlphas, 1));
+    waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(waterDepths.length).fill(1), 1));
     waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
-    waterGeometry.setIndex(indices);
+    waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
     const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
     waterMesh.name = name + '_Water';
@@ -212,7 +242,6 @@ export class SphericalTerrainGenerator {
     this.lodGroups.push(group);
     return { vertices: count, triangles: indices.length / 3 };
   }
-
   updateDistantRings(centerX, centerZ) {
     if (centerX === this.lodCenterX && centerZ === this.lodCenterZ) return;
     this.disposeDistantRings();
