@@ -30,13 +30,29 @@ test('stage-one scene creates metre-scale terrain and a visible scale beacon', (
   const generator = new SphericalTerrainGenerator(scene);
   const metrics = generator.generate({ worldData: fixture(), detail: 4 });
   assert.equal(metrics.unit, 'metre');
-  assert.equal(metrics.playableWidthMetres, 600);
+  assert.equal(metrics.chunkWidthMetres, 600);
+  assert.equal(metrics.playableWidthMetres, 1800);
+  assert.equal(metrics.loadedWidthMetres, 1800);
+  assert.equal(metrics.loadedChunks, 9);
   assert.equal(metrics.planetRadiusKm, 4000);
   assert.ok(metrics.triangles > 10000);
   assert.ok(metrics.maxElevation - metrics.minElevation > 10);
   assert.ok(generator.mesh.getObjectByName('CORE_Terrain'));
   assert.ok(scene.getObjectByName('CORE_Scale_Reference_Beacon'));
   assert.equal(generator.groundHeightAt(0, 0), generator.referenceGroup.position.y);
+  generator.dispose();
+});
+
+test('terrain streams neighbouring chunks as the player travels', () => {
+  const generator = new SphericalTerrainGenerator(new THREE.Scene());
+  generator.generate({ worldData: fixture(), detail: 3 });
+  assert.equal(generator.chunks.size, 9);
+  const initialKeys = new Set(generator.chunks.keys());
+  generator.updateStreaming(650, 0);
+  assert.equal(generator.chunks.size, 9);
+  assert.ok(![...initialKeys].every(key => generator.chunks.has(key)));
+  assert.ok(generator.chunks.has('2,-1'));
+  assert.equal(generator.groundHeightAt(600, 0), generator.groundHeightAt(600, 0));
   generator.dispose();
 });
 
