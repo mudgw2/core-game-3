@@ -683,41 +683,40 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
-    // Sky reflection is supplied by EnvironmentRuntime through a low-resolution
-    // cube render target. Water retains depth absorption beneath the reflection.
+    // Animated shallow waves with live sky reflection; distant wave motion fades out.
     this.waterMaterial = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: {
         uUnderwater: { value: 0 },
         uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() },
-        uSkyReflection: { value: null },
-        uReflectionReady: { value: 0 }
+        uSkyReflection: { value: null }, uReflectionReady: { value: 0 }, uTime: { value: 0 }
       },
       vertexShader: `attribute float depth;
-        varying float vDepth;
-        varying vec3 vWorld;
+        uniform float uTime;
+        varying float vDepth; varying vec3 vWorld; varying vec3 vNormal;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
-          vDepth = depth;
-          vWorld = world.xyz;
+          float waveFade = 1.0 - smoothstep(1400.0, 4200.0, distance(cameraPosition, world.xyz));
+          float p1 = world.x * 0.055 + uTime * 0.82;
+          float p2 = world.z * 0.039 - uTime * 0.61;
+          float p3 = (world.x + world.z) * 0.022 + uTime * 0.43;
+          world.y += (sin(p1) * 0.62 + sin(p2) * 0.38 + sin(p3) * 0.22) * waveFade;
+          float dx = (cos(p1) * 0.0341 + cos(p3) * 0.00484) * waveFade;
+          float dz = (cos(p2) * 0.01482 + cos(p3) * 0.00484) * waveFade;
+          vNormal = normalize(vec3(-dx, 1.0, -dz));
+          vDepth = depth; vWorld = world.xyz;
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
-      fragmentShader: `uniform vec3 uSunDirection;
-        uniform float uUnderwater;
-        uniform samplerCube uSkyReflection;
-        uniform float uReflectionReady;
-        varying float vDepth;
-        varying vec3 vWorld;
+      fragmentShader: `uniform float uUnderwater;
+        uniform samplerCube uSkyReflection; uniform float uReflectionReady;
+        varying float vDepth; varying vec3 vWorld; varying vec3 vNormal;
         void main() {
           if (vDepth < 0.22) discard;
           float depthFactor = smoothstep(0.0, 42.0, vDepth);
           vec3 absorption = mix(vec3(0.018, 0.055, 0.075), vec3(0.004, 0.012, 0.025), depthFactor);
-          vec3 normal = vec3(0.0, 1.0, 0.0);
+          vec3 normal = normalize(vNormal);
           vec3 viewDirection = normalize(cameraPosition - vWorld);
-          vec3 reflectionDirection = reflect(-viewDirection, normal);
-          vec3 reflectedSky = textureCube(uSkyReflection, reflectionDirection).rgb;
+          vec3 reflectedSky = textureCube(uSkyReflection, reflect(-viewDirection, normal)).rgb;
           float fresnel = 0.035 + 0.965 * pow(1.0 - max(dot(normal, viewDirection), 0.0), 5.0);
           vec3 waterColor = mix(absorption, reflectedSky, fresnel * uReflectionReady);
           float opacity = mix(0.40, 0.86, depthFactor);
@@ -764,8 +763,9 @@ export class SphericalTerrainGenerator {
   }
 
   update(timeSeconds) {
-    // Static reflection baseline; wave animation can be reintroduced after
-    // shallow-water transparency and shoreline appearance are verified.
+    if (this.waterMaterial?.uniforms?.uTime) {
+      this.waterMaterial.uniforms.uTime.value = Number(timeSeconds) || 0;
+    }
   }
 
   setWireframe(enabled) {
