@@ -248,7 +248,7 @@ export class SphericalTerrainGenerator {
     this.lodCenterX = centerX;
     this.lodCenterZ = centerZ;
     const rings = [
-      { inner: 2100, outer: 6000, segments: 120, name: 'CORE_LOD_01_0_6KM' },
+      { inner: 4200, outer: 6000, segments: 120, name: 'CORE_LOD_01_0_6KM' },
       { inner: 6000, outer: 12000, segments: 120, name: 'CORE_LOD_02_6_12KM' },
       { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_03_12_24KM' },
       { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' },
@@ -530,7 +530,7 @@ export class SphericalTerrainGenerator {
         this.lodCenterX = this.pendingDistantCenter.x;
         this.lodCenterZ = this.pendingDistantCenter.z;
         this.pendingDistantRings = [
-          { inner: 2100, outer: 6000, segments: 120, name: 'CORE_LOD_01_0_6KM' },
+          { inner: 4200, outer: 6000, segments: 120, name: 'CORE_LOD_01_0_6KM' },
           { inner: 6000, outer: 12000, segments: 120, name: 'CORE_LOD_02_6_12KM' },
           { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_03_12_24KM' },
           { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' },
@@ -597,7 +597,7 @@ export class SphericalTerrainGenerator {
         coastalChunks: chunks.filter(chunk => chunk.coastal).length,
         terrainResolution: [...new Set(chunks.map(chunk => chunk.terrainSegments))].sort((a, b) => a - b),
         chunks,
-        nearestDistantRingMetres: 2100,
+        nearestDistantRingMetres: 4200,
         distantRingSegments: this.lodGroups.map(group => ({
           name: group.name,
           terrainGrid: group.children.find(child => child.name.endsWith('_Terrain'))?.geometry?.attributes?.position?.count ?? 0
