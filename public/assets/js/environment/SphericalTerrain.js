@@ -132,7 +132,7 @@ export class SphericalTerrainGenerator {
         colors[index * 3 + 1] = color.g;
         colors[index * 3 + 2] = color.b;
         waterPositions[index * 3] = localX;
-        waterPositions[index * 3 + 1] = -curvature + 0.12;
+        waterPositions[index * 3 + 1] = -curvature + 2.0;
         waterPositions[index * 3 + 2] = localZ;
         waterDepths[index] = -rawHeight; // signed depth preserves the generated shoreline
         waterAlphas[index] = 1;
@@ -300,7 +300,7 @@ export class SphericalTerrainGenerator {
         const depth = Math.max(0, -rawHeight);
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
         waterPositions[index * 3] = localX;
-        waterPositions[index * 3 + 1] = -curvature + 0.12;
+        waterPositions[index * 3 + 1] = -curvature + 2.0;
         waterPositions[index * 3 + 2] = localZ;
         waterDepths[index] = -rawHeight; // preserve signed shoreline elevation for water coverage
         waterAlphas[index] = 1;
@@ -615,8 +615,8 @@ export class SphericalTerrainGenerator {
     // whether the remaining shimmer comes from shader animation or geometry,
     // depth overlap, and shoreline/LOD boundaries.
     this.waterMaterial = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
+      transparent: false,
+      depthWrite: true,
       side: THREE.DoubleSide,
       uniforms: {
         uUnderwater: { value: 0 }
