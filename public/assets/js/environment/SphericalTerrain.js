@@ -514,7 +514,7 @@ export class SphericalTerrainGenerator {
       continentalFrequency, regionalFrequency, mountainFrequency, detailFrequency, warp,
       mountainThreshold, hillThreshold, spawnLand,
       elevationMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 12, 220),
-      oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth * 0.003, 8, 140),
+      oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth, 100, 12000),
       hillHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.0009, 8, 55),
       mountainHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 20, 220)
     };
@@ -631,7 +631,7 @@ export class SphericalTerrainGenerator {
       fragmentShader: `uniform float uUnderwater;
         varying float vDepth;
         void main() {
-          if (vDepth < 0.22) discard;
+          if (vDepth <= 0.0) discard;
           // Keep the diagnostic surface spatially uniform. Depth-driven colour
           // was still sampling the noisy procedural seabed and creating visible
           // concentric/banded patterns even after animation and lighting were removed.
