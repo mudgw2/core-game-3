@@ -12,7 +12,7 @@ export class EnvironmentRuntime {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9eb5c2);
     this.scene.fog = null;
-    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 120000);
+    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 260000);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -59,7 +59,7 @@ export class EnvironmentRuntime {
 
   createSky() {
     this.skyColor = new THREE.Color(0x8fb6d0);
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16),
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(250000, 48, 24),
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false,
         uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 } },
@@ -81,7 +81,7 @@ export class EnvironmentRuntime {
       const y = ((state >>> 0) / 4294967295) * 1.7 - 0.35;
       state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
       const a = ((state >>> 0) / 4294967295) * Math.PI * 2;
-      const radius = 7800;
+      const radius = 245000;
       const horizontal = Math.sqrt(Math.max(0,1-y*y));
       starPositions.push(Math.cos(a)*horizontal*radius, y*radius, Math.sin(a)*horizontal*radius);
     }
@@ -102,7 +102,7 @@ export class EnvironmentRuntime {
     if (this.terrain?.waterMaterial?.uniforms?.uSunDirection) {
       this.terrain.waterMaterial.uniforms.uSunDirection.value.copy(direction);
     }
-    this.sunDisc.position.copy(direction).multiplyScalar(7000);
+    this.sunDisc.position.copy(direction).multiplyScalar(245000);
     this.sun.intensity = 0.12 + daylight * 2.9;
     this.sun.color.setRGB(1,0.72+daylight*0.18,0.48+daylight*0.42);
     this.hemisphere.intensity = 0.18 + daylight * 1.65;
