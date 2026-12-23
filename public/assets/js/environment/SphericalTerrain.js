@@ -123,6 +123,9 @@ export class SphericalTerrainGenerator {
     if (!this.environmentGroup || !this.terrainMaterial) return;
     const centerX = Math.floor(worldX / this.chunkWidth);
     const centerZ = Math.floor(worldZ / this.chunkWidth);
+    if (centerX === this.centerChunkX && centerZ === this.centerChunkZ) return false;
+    this.centerChunkX = centerX;
+    this.centerChunkZ = centerZ;
     const required = new Set();
 
     for (let z = centerZ - this.chunkRadius; z <= centerZ + this.chunkRadius; z++) {
@@ -149,6 +152,7 @@ export class SphericalTerrainGenerator {
       this.metrics.minElevation = Math.min(...Array.from(this.chunks.values(), chunk => chunk.minElevation));
       this.metrics.maxElevation = Math.max(...Array.from(this.chunks.values(), chunk => chunk.maxElevation));
     }
+    return true;
   }
 
   generate({ worldData, detail = 5, wireframe = false } = {}) {
