@@ -12,7 +12,7 @@ export class EnvironmentRuntime {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9eb5c2);
     this.scene.fog = null;
-    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 12000);
+    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 60000);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -335,6 +335,8 @@ export class EnvironmentRuntime {
     this.updateCamera();
     this.sky.position.copy(this.camera.position);
     this.terrain.update(this.timer.getElapsed());
+    this.camera.far = 60000;
+    this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
     const position = this.camera.position;
     const readout = this.element('camera-readout');
