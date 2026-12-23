@@ -349,7 +349,7 @@
       "title": "Improve procedural terrain naturalism",
       "area": "Environment Generation",
       "phase": "Terrain generation",
-      "status": "needs_testing",
+      "status": "in_progress",
       "priority": "high",
       "blocksEnvironment": false,
       "description": "Improve the scale and distribution of procedural landforms while preserving deterministic world generation and existing coast/water behavior.",
@@ -360,7 +360,7 @@
         "Confirm coastlines, ocean depth, water rendering, camera, and distant horizon are unchanged.",
         "Compare performance telemetry and verify no terrain task backlog."
       ],
-      "notes": "Patch adds a secondary regional noise octave, slightly reduces broad relief dominance, and increases fine-detail amplitude. Browser visual acceptance pending."
+      "notes": "Patch adds a secondary regional noise octave, slightly reduces broad relief dominance, and increases fine-detail amplitude. Browser visual acceptance pending. Browser verification: user confirms the revised terrain has more natural rolling variation and no longer looks strangely flat. This validates the regional variation change; broader terrain quality and coastline/material appearance remain open for further iteration."
     }
   ]
 }
