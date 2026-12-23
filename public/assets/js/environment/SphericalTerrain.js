@@ -282,6 +282,8 @@ export class SphericalTerrainGenerator {
         const worldX = chunkX * width + localX;
         const index = row * (segments + 1) + col;
         const rawHeight = this.sampleHeight(worldX, worldZ);
+        minRawHeight = Math.min(minRawHeight, rawHeight);
+        maxRawHeight = Math.max(maxRawHeight, rawHeight);
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
         const y = rawHeight - curvature;
         positions[index * 3] = localX;
