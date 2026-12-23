@@ -34,7 +34,7 @@ export class EnvironmentRuntime {
     this.scene.add(this.sun);
 
     this.createSky();
-    this.reflectionTarget = new THREE.WebGLCubeRenderTarget(256, {
+    this.reflectionTarget = new THREE.WebGLCubeRenderTarget(512, {
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
       magFilter: THREE.LinearFilter,
@@ -96,9 +96,23 @@ export class EnvironmentRuntime {
     }
     const starGeometry = new THREE.BufferGeometry();
     starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
-    this.stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({
-      color: 0xe5efff, size: 2.4, sizeAttenuation: false,
-      transparent: true, opacity: 0, depthWrite: false, fog: false
+    this.stars = new THREE.Points(starGeometry, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false, fog: false,
+      uniforms: { uOpacity: { value: 0 }, uColor: { value: new THREE.Color(0xdce8ff) } },
+      vertexShader: `void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = 2.0;
+      }`,
+      fragmentShader: `uniform float uOpacity; uniform vec3 uColor;
+        void main() {
+          float radius = length(gl_PointCoord - vec2(0.5));
+          float core = 1.0 - smoothstep(0.12, 0.34, radius);
+          float halo = 1.0 - smoothstep(0.22, 0.50, radius);
+          float alpha = max(core, halo * 0.22) * uOpacity;
+          if (alpha < 0.008) discard;
+          gl_FragColor = vec4(uColor, alpha);
+        }`
     }));
     this.stars.name = 'CORE_Starfield';
     this.scene.add(this.stars);
@@ -176,7 +190,7 @@ export class EnvironmentRuntime {
     this.skyColor.copy(horizon);
     this.sunDisc.visible = elevation > -0.12;
     this.sunDisc.material.color.setRGB(1,0.68+daylight*0.25,0.42+daylight*0.48);
-    this.stars.material.opacity = night * 0.98;
+    this.stars.material.uniforms.uOpacity.value = night * 0.92;
     this.updateMoonPositions();
     const output=this.element('time-value');
     if(output) output.textContent=String(Math.floor(this.dayTime)).padStart(2,'0')+':'+String(Math.round((this.dayTime%1)*60)).padStart(2,'0');
@@ -429,7 +443,7 @@ export class EnvironmentRuntime {
     const material = this.terrain?.waterMaterial;
     if (!material?.uniforms?.uSkyReflection) return;
     this.reflectionElapsed += deltaSeconds;
-    // A 256px cube map updated at 4 Hz captures the live sky, stars, sun and moons
+    // A 512px cube map updated at 4 Hz captures the live sky, stars, sun and moons
     // without paying the six-face render cost on every animation frame.
     if (this.reflectionElapsed < 0.25 && material.uniforms.uReflectionReady.value > 0) return;
     this.reflectionElapsed = 0;
@@ -455,6 +469,7 @@ export class EnvironmentRuntime {
     this.lastFrameTime = now;
     this.timer.update();
     this.updateMovement(deltaSeconds);
+    this.terrain.update(this.timer.getElapsed());
     const terrainShifted = this.terrain.updateStreaming(this.target.x, this.target.z);
     if (terrainShifted && this.terrain.metrics) {
       const metrics = this.terrain.metrics;
@@ -468,7 +483,6 @@ export class EnvironmentRuntime {
     this.sky.position.copy(this.camera.position);
     this.stars.position.copy(this.camera.position);
     this.moonGroup.position.copy(this.camera.position);
-    this.terrain.update(this.timer.getElapsed());
     this.updateWaterReflection(deltaSeconds);
     this.renderer.render(this.scene, this.camera);
     this.recordPerformance(now, frameElapsedMs);
