@@ -632,10 +632,10 @@ export class SphericalTerrainGenerator {
         varying float vDepth;
         void main() {
           if (vDepth < 0.22) discard;
-          float depthFactor = smoothstep(0.0, 42.0, vDepth);
-          vec3 shallow = vec3(0.055, 0.48, 0.72);
-          vec3 deep = vec3(0.006, 0.055, 0.20);
-          vec3 waterColor = mix(shallow, deep, depthFactor);
+          // Keep the diagnostic surface spatially uniform. Depth-driven colour
+          // was still sampling the noisy procedural seabed and creating visible
+          // concentric/banded patterns even after animation and lighting were removed.
+          vec3 waterColor = vec3(0.018, 0.30, 0.52);
           waterColor = mix(waterColor, vec3(0.12, 0.42, 0.56), uUnderwater * 0.35);
           float surfaceOpacity = mix(1.0, 0.16, uUnderwater);
           gl_FragColor = vec4(waterColor, surfaceOpacity);
