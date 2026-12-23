@@ -75,6 +75,42 @@ export class SphericalTerrainGenerator {
     return THREE.MathUtils.lerp(a, b, fz);
   }
 
+  getTerrainPalette() {
+    if (!this.terrainPalette) {
+      this.terrainPalette = {
+        deepSeabed: new THREE.Color(0x263a43),
+        shallowSeabed: new THREE.Color(0x59665f),
+        sand: new THREE.Color(0xc8b487),
+        grass: new THREE.Color(0x718b50),
+        lowland: new THREE.Color(0x687b45),
+        upland: new THREE.Color(0x8b8760),
+        rock: new THREE.Color(0xb0aa98)
+      };
+    }
+    return this.terrainPalette;
+  }
+
+  setTerrainColor(elevation, target, palette = this.getTerrainPalette()) {
+    const depth = this.parameters.oceanDepthMetres;
+    const hillHeight = this.parameters.hillHeightMetres;
+    const mountainHeight = this.parameters.mountainHeightMetres;
+
+    if (elevation < 0) {
+      const depthBlend = THREE.MathUtils.smoothstep(-elevation, 0, depth);
+      target.copy(palette.shallowSeabed).lerp(palette.deepSeabed, depthBlend);
+    } else if (elevation < 3) {
+      // A narrow beach band immediately above sea level.
+      target.copy(palette.sand).lerp(palette.grass, THREE.MathUtils.smoothstep(elevation, 0.8, 3));
+    } else if (elevation < 14) {
+      // Sand gives way to green quickly as the land rises inland.
+      target.copy(palette.grass).lerp(palette.lowland, THREE.MathUtils.smoothstep(elevation, 3, 14));
+    } else if (elevation < hillHeight) {
+      target.copy(palette.lowland).lerp(palette.upland, THREE.MathUtils.clamp((elevation - 14) / Math.max(1, hillHeight - 14), 0, 1));
+    } else {
+      target.copy(palette.upland).lerp(palette.rock, THREE.MathUtils.clamp((elevation - hillHeight) / Math.max(1, mountainHeight - hillHeight), 0, 1));
+    }
+  }
+
   surfaceHeightAt(x, z) {
     const radius = this.planetRadiusMetres;
     const distanceSquared = x * x + z * z;
@@ -102,10 +138,7 @@ export class SphericalTerrainGenerator {
     const waterAlphas = new Float32Array(count);
     const waterDepths = new Float32Array(count);
     const indices = [];
-    const water = new THREE.Color(0x344f62);
-    const low = new THREE.Color(0x71845d);
-    const mid = new THREE.Color(0x9a916e);
-    const high = new THREE.Color(0xc0b9a8);
+    const palette = this.getTerrainPalette();
     const hazeColor = new THREE.Color(0xaec7d2);
     const color = new THREE.Color();
     const half = outerExtent;
@@ -123,9 +156,7 @@ export class SphericalTerrainGenerator {
         positions[index * 3] = localX;
         positions[index * 3 + 1] = y;
         positions[index * 3 + 2] = localZ;
-        if (rawHeight < 0) color.copy(water).lerp(low, THREE.MathUtils.clamp((rawHeight + this.parameters.oceanDepthMetres) / this.parameters.oceanDepthMetres, 0, 1));
-        else if (rawHeight < this.parameters.hillHeightMetres) color.copy(low).lerp(mid, rawHeight / this.parameters.hillHeightMetres);
-        else color.copy(mid).lerp(high, THREE.MathUtils.clamp((rawHeight - this.parameters.hillHeightMetres) / Math.max(1, this.parameters.mountainHeightMetres - this.parameters.hillHeightMetres), 0, 1));
+        this.setTerrainColor(rawHeight, color, palette);
         const haze = THREE.MathUtils.smoothstep(Math.hypot(localX, localZ), 18000, 160000) * 0.82;
         color.lerp(hazeColor, haze);
         colors[index * 3] = color.r;
@@ -237,10 +268,7 @@ export class SphericalTerrainGenerator {
     const colors = new Float32Array(positions.length);
     const indices = [];
     let minElevation = Infinity, maxElevation = -Infinity;
-    const water = new THREE.Color(0x344f62);
-    const low = new THREE.Color(0x71845d);
-    const mid = new THREE.Color(0x9a916e);
-    const high = new THREE.Color(0xc0b9a8);
+    const palette = this.getTerrainPalette();
     const color = new THREE.Color();
 
     for (let row = 0; row <= segments; row++) {
@@ -256,9 +284,7 @@ export class SphericalTerrainGenerator {
         positions[index * 3] = localX;
         positions[index * 3 + 1] = y;
         positions[index * 3 + 2] = localZ;
-        if (y < 0) color.copy(water).lerp(low, THREE.MathUtils.clamp((y + this.parameters.oceanDepthMetres) / this.parameters.oceanDepthMetres, 0, 1));
-        else if (y < this.parameters.hillHeightMetres) color.copy(low).lerp(mid, y / this.parameters.hillHeightMetres);
-        else color.copy(mid).lerp(high, THREE.MathUtils.clamp((y - this.parameters.hillHeightMetres) / Math.max(1, this.parameters.mountainHeightMetres - this.parameters.hillHeightMetres), 0, 1));
+        this.setTerrainColor(rawHeight, color, palette);
         colors[index * 3] = color.r;
         colors[index * 3 + 1] = color.g;
         colors[index * 3 + 2] = color.b;
