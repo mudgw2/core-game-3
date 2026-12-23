@@ -489,7 +489,7 @@ export class SphericalTerrainGenerator {
     this.disposeCurrent();
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     this.waterMaterial = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      transparent: false, depthWrite: true, side: THREE.DoubleSide,
       uniforms: {
         uTime: { value: 0 },
         uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() }
@@ -500,13 +500,13 @@ export class SphericalTerrainGenerator {
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
           vec3 p = world.xyz;
-          float tide = sin(uTime * 0.075) * 0.55;
-          float shoreFade = smoothstep(-0.55, 3.2, depth + tide);
-          float waveA = sin(dot(p.xz, vec2(0.82, 0.57)) * 0.072 + uTime * 1.35) * 0.62;
-          float waveB = sin(dot(p.xz, vec2(-0.34, 0.94)) * 0.145 - uTime * 1.85) * 0.28;
-          float waveC = sin(dot(p.xz, vec2(0.97, -0.24)) * 0.31 + uTime * 2.4) * 0.11;
+          float tide = sin(uTime * 0.075) * 1.15;
+          float shoreFade = smoothstep(0.0, 2.0, depth + tide);
+          float waveA = sin(dot(p.xz, vec2(0.82, 0.57)) * 0.072 + uTime * 1.35) * 0.42;
+          float waveB = sin(dot(p.xz, vec2(-0.34, 0.94)) * 0.145 - uTime * 1.85) * 0.20;
+          float waveC = sin(dot(p.xz, vec2(0.97, -0.24)) * 0.31 + uTime * 2.4) * 0.08;
           p.y += tide + (waveA + waveB + waveC) * shoreFade;
-          vAlpha = alpha * smoothstep(-0.55, 4.0, depth + tide);
+          vAlpha = smoothstep(-0.08, 0.12, depth + tide);
           vDepth = depth;
           vWorld = p;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -514,14 +514,14 @@ export class SphericalTerrainGenerator {
       fragmentShader: `uniform vec3 uSunDirection;
         varying float vAlpha; varying float vDepth; varying vec3 vWorld;
         void main() {
-          if (vAlpha < 0.015) discard;
+          if (vAlpha < 0.5) discard;
           vec3 normal = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
           if (normal.y < 0.0) normal = -normal;
           vec3 viewDirection = normalize(cameraPosition - vWorld);
           float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.2);
           float depthFactor = smoothstep(0.0, 42.0, vDepth);
-          vec3 shallow = vec3(0.16, 0.53, 0.59);
-          vec3 deep = vec3(0.018, 0.105, 0.19);
+          vec3 shallow = vec3(0.055, 0.48, 0.72);
+          vec3 deep = vec3(0.006, 0.055, 0.20);
           vec3 waterColor = mix(shallow, deep, depthFactor);
           float lambert = max(dot(normal, normalize(uSunDirection)), 0.0);
           float diffuse = 0.38 + lambert * 0.62;
@@ -529,9 +529,9 @@ export class SphericalTerrainGenerator {
           float specular = pow(max(dot(reflected, viewDirection), 0.0), 96.0) * 1.35;
           float broadGlint = pow(max(dot(reflected, viewDirection), 0.0), 18.0) * 0.22;
           waterColor *= diffuse;
-          waterColor = mix(waterColor, vec3(0.72, 0.86, 0.96), fresnel * 0.48);
+          waterColor = mix(waterColor, vec3(0.58, 0.82, 1.0), fresnel * 0.58);
           waterColor += vec3(1.0, 0.88, 0.68) * (specular + broadGlint);
-          gl_FragColor = vec4(waterColor, vAlpha * 0.88);
+          gl_FragColor = vec4(waterColor, 1.0);
         }`
     });
     const group = new THREE.Group();
