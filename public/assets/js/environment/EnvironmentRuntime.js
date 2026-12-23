@@ -12,7 +12,7 @@ export class EnvironmentRuntime {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9eb5c2);
     this.scene.fog = null;
-    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 60000);
+    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 120000);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -409,7 +409,9 @@ export class EnvironmentRuntime {
       'Geometries: ' + info.memory.geometries,
       'Textures: ' + info.memory.textures,
       'Last chunk stream: ' + this.terrain.lastStreamBuildMs.toFixed(2) + ' ms',
+      'Maximum chunk stream: ' + this.terrain.maxStreamBuildMs.toFixed(2) + ' ms',
       'Chunks created/removed: ' + this.terrain.lastStreamChunksCreated + '/' + this.terrain.lastStreamChunksRemoved,
+      'Pending terrain tasks: ' + this.terrain.pendingStreamTasks,
       'World UWP: ' + (this.worldData?.world?.uwp ?? 'unknown'),
       'World seed: ' + (this.worldData?.universe?.seed ?? 'unknown'),
       'Terrain detail: ' + (this.value('detail') ?? 'unknown'),
@@ -466,7 +468,7 @@ export class EnvironmentRuntime {
     set('perf-frame', averageMs.toFixed(1) + ' ms avg · ' + p95Ms.toFixed(1) + ' ms p95');
     set('perf-draw', info.render.calls.toLocaleString() + ' calls · ' + info.render.triangles.toLocaleString() + ' tris');
     set('perf-memory', info.memory.geometries.toLocaleString() + ' geo · ' + info.memory.textures.toLocaleString() + ' tex');
-    set('perf-stream', this.terrain.lastStreamBuildMs.toFixed(1) + ' ms · +' + this.terrain.lastStreamChunksCreated + ' / −' + this.terrain.lastStreamChunksRemoved + ' chunks');
+    set('perf-stream', this.terrain.lastStreamBuildMs.toFixed(1) + ' ms · +' + this.terrain.lastStreamChunksCreated + ' / −' + this.terrain.lastStreamChunksRemoved + ' · ' + this.terrain.pendingStreamTasks + ' pending');
   }
 
   dispose() {
