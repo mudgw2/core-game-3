@@ -24,6 +24,8 @@ function environmentWorldRequest(array $query): array
 [$statusB, $second] = environmentWorldRequest(['seed' => '1337', 'system' => '1', 'world' => '1']);
 if ($statusA !== 200 || $statusB !== 200) throw new RuntimeException('Valid CORE world request did not return HTTP 200.');
 if ($first !== $second) throw new RuntimeException('Identical CORE generation inputs did not return identical world data.');
+if (($first['system']['id'] ?? '') !== 'sys_a3bde272508e8746') throw new RuntimeException('Universe 1337 System 01 no longer matches its fixed system identity fixture.');
+if (($first['world']['moons'][0]['test_fixture'] ?? '') !== 'universe-1337-system-01') throw new RuntimeException('Universe 1337 System 01 World 01 is missing its controlled test moon fixture.');
 if (!preg_match('/^WLD-[A-F0-9]{24}$/', $first['world']['seed'] ?? '')) throw new RuntimeException('World seed does not match the established CORE seed format.');
 if (!preg_match('/^[ABCDEX][0-9A-F]{7}$/', $first['world']['uwp'] ?? '')) throw new RuntimeException('Generated UWP is not an eight-character hexadecimal profile.');
 if (!isset($first['world']['physical']['radius_km'], $first['world']['moons']) || !is_array($first['world']['moons'])) {
