@@ -8,7 +8,7 @@
       "id": "environment-water-quality",
       "title": "Water surface, waves, and shoreline quality",
       "area": "Environment / Rendering",
-      "phase": "Phase 1 — Active",
+      "phase": "Phase 1 — Active (implementation committed; browser verification pending)",
       "status": "in_progress",
       "priority": "high",
       "blocksEnvironment": true,
@@ -23,7 +23,7 @@
         "Keep the implementation performant and dispose of water geometry/material resources when regenerating or streaming chunks.",
         "Verify the result in the browser at close, medium, and distant camera ranges, including coastlines and fully hydrographic test worlds."
       ],
-      "notes": "Current implementation has a separate per-chunk sea-level mesh with vertex-sampled alpha and a simple shader ripple. The user reports that water is present but lacks convincing waves/effects and has visibly low-resolution ground interaction at the shoreline. This is the next active rendering task; do not mark complete until browser acceptance.",
+      "notes": "Water patch 1 is committed: nearby water now uses an independently sampled 2x grid with depth-aware shoreline alpha and wave damping near shore; the shader layers three directional wave bands, depth-based shallow/deep colour, Fresnel response, and sun highlights. Water specular direction follows the Environment Lab day/night sun. Distant LOD water retains the shared material and sea-level curvature. Not yet verified in-browser; inspect coastlines, open water, distant transitions, day/night highlights, and performance before closing this milestone.",
       "section": "environment"
     },
     {
