@@ -428,7 +428,7 @@ export class SphericalTerrainGenerator {
     });
     const shorelineIntersection = (a, b) => {
       let low = a, high = b;
-      for (let iteration = 0; iteration < 14; iteration++) {
+      for (let iteration = 0; iteration < 18; iteration++) {
         const midX = (low.x + high.x) * 0.5;
         const midZ = (low.z + high.z) * 0.5;
         const mid = sampleWaterVertex(midX, midZ);
@@ -462,55 +462,39 @@ export class SphericalTerrainGenerator {
         waterIndices.push(base, base + i, base + i + 1);
       }
     };
-    const cellEdgeIntersection = (a, b) => shorelineIntersection(a, b);
-    const addMarchingSquaresCell = (a, b, d, e) => {
-      // Clockwise corner order: top-left, top-right, bottom-right, bottom-left.
-      const corners = [a, b, d, e];
-      const wet = corners.map(vertex => vertex.height < 0);
-      const wetCount = wet.filter(Boolean).length;
-      if (wetCount === 0) return;
-      if (wetCount === 4) {
-        addWaterPolygon(corners);
-        return;
-      }
-      const crossings = corners.map((corner, index) => {
-        const next = (index + 1) % 4;
-        return wet[index] !== wet[next] ? cellEdgeIntersection(corner, corners[next]) : null;
-      });
-      const center = sampleWaterVertex(
-        (a.x + d.x) * 0.5,
-        (a.z + d.z) * 0.5
-      );
-      // Walk each contiguous run of wet corners. Opposite-corner cases are
-      // disambiguated by the sampled cell centre, producing two regions that
-      // either remain separate or meet at the centre instead of a fixed
-      // triangle diagonal.
-      const starts = [];
-      for (let i = 0; i < 4; i++) {
-        if (wet[i] && !wet[(i + 3) % 4]) starts.push(i);
-      }
-      for (const first of starts) {
-        const run = [];
-        let index = first;
-        while (wet[index] && run.length < 4) {
-          run.push(corners[index]);
-          index = (index + 1) % 4;
+    // Use the exact same cell diagonal and triangle clipping order as the
+    // coastal land mesh above. Both surfaces therefore share identical
+    // sea-level intersections instead of independently approximating a contour.
+    const clipWaterTriangle = triangle => {
+      const polygon = [];
+      for ( (let i = 0; i < 3; i++) {
+        const current = triangle[i], next = triangle[(i + 1) % 3];
+        const currentWet = current.height < 0, nextWet = next.height < 0;
+        if (currentWet) polygon.push(current);
+        if (currentWet !== nextWet) {
+          const point = shorelineIntersection(current, next);
+          polygon.push({ ...point, height: 0 });
         }
-        const last = (first + run.length - 1) % 4;
-        const polygon = [...run];
-        const exitCrossing = crossings[last];
-        const entryCrossing = crossings[(first + 3) % 4];
-        if (exitCrossing) polygon.push(exitCrossing);
-        if (starts.length > 1 && center.height < 0) polygon.push(center);
-        if (entryCrossing) polygon.push(entryCrossing);
-        addWaterPolygon(polygon);
+      }
+      if (polygon.length < 3) return;
+      const base = waterDepths.length;
+      for (const vertex of polygon) {
+        const worldX = chunkX * width + vertex.x;
+        const worldZ = chunkZ * width + vertex.z;
+        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
+        waterPositions.push(vertex.x, -curvature + 0.12, vertex.z);
+        waterDepths.push(Math.max(0, -vertex.height));
+      }
+      for (let i = 1; i < polygon.length - 1; i++) {
+        waterIndices.push(base, base + i, base + i + 1);
       }
     };
     for (let row = 0; row < waterSegments; row++) {
       for (let col = 0; col < waterSegments; col++) {
         const a = grid[row][col], b = grid[row][col + 1];
-        const d = grid[row + 1][col + 1], e = grid[row + 1][col];
-        addMarchingSquaresCell(a, b, d, e);
+        const c = grid[row + 1][col], d = grid[row + 1][col + 1];
+        clipWaterTriangle([a, c, b]);
+        clipWaterTriangle([b, c, d]);
       }
     }
     const waterVertexCount = waterDepths.length;
