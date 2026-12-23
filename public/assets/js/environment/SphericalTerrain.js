@@ -121,7 +121,7 @@ export class SphericalTerrainGenerator {
         waterPositions[index * 3 + 1] = -curvature + 0.12;
         waterPositions[index * 3 + 2] = localZ;
         waterDepths[index] = Math.max(0, -rawHeight);
-        waterAlphas[index] = THREE.MathUtils.smoothstep(waterDepths[index], 0.5, 7.5);
+        waterAlphas[index] = THREE.MathUtils.smoothstep(waterDepths[index], 0.08, 4.0);
       }
     }
 
@@ -282,7 +282,7 @@ export class SphericalTerrainGenerator {
         waterPositions[index * 3 + 1] = -curvature + 0.12;
         waterPositions[index * 3 + 2] = localZ;
         waterDepths[index] = depth;
-        waterAlphas[index] = THREE.MathUtils.smoothstep(depth, 0.35, 5.5);
+        waterAlphas[index] = THREE.MathUtils.smoothstep(depth, 0.08, 4.0);
       }
     }
     for (let row = 0; row < waterSegments; row++) {
@@ -446,16 +446,24 @@ export class SphericalTerrainGenerator {
       const isSpawnIsland = p.spawnLand && p.hydro >= 1 && p.waterAllowed;
       const spawnRadiusMetres = isSpawnIsland ? Math.max(1000, Number(p.spawnLand.radius_km || 500) * 1000) : 0;
       const spawnLandInfluence = isSpawnIsland ? THREE.MathUtils.smoothstep(spawnRadiusMetres - Math.hypot(x, z), -spawnRadiusMetres * 0.08, spawnRadiusMetres * 0.08) : 0;
-      const isOcean = p.waterAllowed && continental > waterThreshold && spawnLandInfluence < 0.5;
-      if (isOcean) {
-        const depth = p.oceanDepthMetres * THREE.MathUtils.clamp((continental - waterThreshold) / Math.max(0.08, 1 - waterThreshold), 0.12, 1);
-        return -depth + region * 2.5 + detailNoise * 0.8;
-      }
+      // Build a continuous signed coastline. The previous binary ocean/land
+      // branch put a fixed positive elevation on one side of the threshold and
+      // a deep negative value on the other, creating cliff-like shorelines.
+      const coastSpan = Math.max(0.12, Math.min(0.45, (1 - waterThreshold) * 0.42));
+      const signedCoast = waterThreshold - continental;
       const landSignal = !p.waterAllowed
         ? 1
-        : (p.hydro >= 1 && spawnLandInfluence > 0
-          ? Math.max(0.08, spawnLandInfluence)
-          : THREE.MathUtils.clamp((waterThreshold - continental) / Math.max(0.15, waterThreshold + 1), 0, 1));
+        : THREE.MathUtils.smoothstep(signedCoast, 0, coastSpan);
+      const oceanSignal = p.waterAllowed
+        ? THREE.MathUtils.smoothstep(-signedCoast, 0, Math.max(0.08, 1 - waterThreshold))
+        : 0;
+      const islandLandSignal = p.hydro >= 1 ? spawnLandInfluence : 0;
+      const blendedLandSignal = Math.max(landSignal, islandLandSignal);
+      if (p.waterAllowed && blendedLandSignal < 0.5) {
+        const depth = p.oceanDepthMetres * oceanSignal;
+        const seabedVariation = region * 1.4 + detailNoise * 0.35;
+        return Math.min(-0.05, -depth + seabedVariation * oceanSignal);
+      }
       const mountainRegion = THREE.MathUtils.smoothstep(mountainRegionNoise, -0.42, 0.48);
       const mountainSignal = THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.99) * mountainRegion;
       const hillSignal = THREE.MathUtils.smoothstep(region, -0.48, 0.58);
@@ -464,12 +472,15 @@ export class SphericalTerrainGenerator {
       // regional hills, then narrower ridge systems. Signed noise is retained
       // in the first two layers so valleys remain visible instead of forming
       // thresholded plateaus. Small detail is deliberately subordinate.
-      const plains = broadRelief * p.hillHeightMetres * 0.72;
-      const hills = region * p.hillHeightMetres * 1.65 * landSignal
-        + hillSignal * p.hillHeightMetres * 0.42 * landSignal;
-      const mountains = mountainSignal * p.mountainHeightMetres * landSignal * atmosphereFactor;
-      const detail = detailNoise * Math.min(5, p.hillHeightMetres * 0.12);
-      return Math.max(1, p.hillHeightMetres * 1.15 + plains + hills + mountains + detail);
+      const plains = broadRelief * p.hillHeightMetres * 0.48;
+      const hills = region * p.hillHeightMetres * 1.05 * blendedLandSignal
+        + hillSignal * p.hillHeightMetres * 0.30 * blendedLandSignal;
+      const mountains = mountainSignal * p.mountainHeightMetres * blendedLandSignal * atmosphereFactor;
+      const detail = detailNoise * Math.min(2.5, p.hillHeightMetres * 0.06) * blendedLandSignal;
+      const coastalBase = p.hillHeightMetres * 0.42 * blendedLandSignal;
+      // Elevation approaches sea level smoothly at the shoreline instead of
+      // snapping to a fixed-height land plateau.
+      return Math.max(0, coastalBase + (plains + hills + mountains + detail) * blendedLandSignal);
     };
     this.planetRadiusMetres = planetRadiusKm * 1000;
     this.groundHeightAt = (x, z) => this.surfaceHeightAt(Number(x) || 0, Number(z) || 0);
@@ -488,10 +499,10 @@ export class SphericalTerrainGenerator {
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
           vec3 p = world.xyz;
-          float shoreFade = smoothstep(0.35, 4.5, depth);
-          float waveA = sin(dot(p.xz, vec2(0.82, 0.57)) * 0.105 + uTime * 1.15) * 0.13;
-          float waveB = sin(dot(p.xz, vec2(-0.34, 0.94)) * 0.19 - uTime * 1.62) * 0.075;
-          float waveC = sin(dot(p.xz, vec2(0.97, -0.24)) * 0.39 + uTime * 2.05) * 0.028;
+          float shoreFade = smoothstep(0.08, 3.2, depth);
+          float waveA = sin(dot(p.xz, vec2(0.82, 0.57)) * 0.072 + uTime * 1.35) * 0.62;
+          float waveB = sin(dot(p.xz, vec2(-0.34, 0.94)) * 0.145 - uTime * 1.85) * 0.28;
+          float waveC = sin(dot(p.xz, vec2(0.97, -0.24)) * 0.31 + uTime * 2.4) * 0.11;
           p.y += (waveA + waveB + waveC) * shoreFade;
           vAlpha = alpha;
           vDepth = depth;
@@ -505,17 +516,17 @@ export class SphericalTerrainGenerator {
           vec3 normal = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
           if (normal.y < 0.0) normal = -normal;
           vec3 viewDirection = normalize(cameraPosition - vWorld);
-          float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 4.0);
+          float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.2);
           float depthFactor = smoothstep(0.0, 42.0, vDepth);
           vec3 shallow = vec3(0.16, 0.53, 0.59);
           vec3 deep = vec3(0.018, 0.105, 0.19);
           vec3 waterColor = mix(shallow, deep, depthFactor);
-          float diffuse = 0.72 + max(dot(normal, normalize(uSunDirection)), 0.0) * 0.28;
+          float lambert = max(dot(normal, normalize(uSunDirection)), 0.0);\n          float diffuse = 0.38 + lambert * 0.62;
           vec3 reflected = reflect(-normalize(uSunDirection), normal);
-          float specular = pow(max(dot(reflected, viewDirection), 0.0), 72.0) * 0.9;
-          float broadGlint = pow(max(dot(reflected, viewDirection), 0.0), 14.0) * 0.12;
+          float specular = pow(max(dot(reflected, viewDirection), 0.0), 96.0) * 1.35;
+          float broadGlint = pow(max(dot(reflected, viewDirection), 0.0), 18.0) * 0.22;
           waterColor *= diffuse;
-          waterColor = mix(waterColor, vec3(0.78, 0.9, 0.96), fresnel * 0.32);
+          waterColor = mix(waterColor, vec3(0.72, 0.86, 0.96), fresnel * 0.48);
           waterColor += vec3(1.0, 0.88, 0.68) * (specular + broadGlint);
           gl_FragColor = vec4(waterColor, vAlpha * 0.88);
         }`
