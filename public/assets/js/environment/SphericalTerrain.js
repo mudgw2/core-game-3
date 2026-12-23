@@ -385,7 +385,7 @@ export class SphericalTerrainGenerator {
     const addWaterTriangle = (triangle, refinement = 0) => {
       const wetCount = triangle.reduce((count, vertex) => count + (vertex.height < 0 ? 1 : 0), 0);
       if (wetCount === 0) return;
-      if (wetCount !== 3 && refinement < 2) {
+      if (wetCount !== 3 && refinement < 3) {
         const [a, b, c] = triangle;
         const ab = sampleWaterVertex((a.x + b.x) * 0.5, (a.z + b.z) * 0.5);
         const bc = sampleWaterVertex((b.x + c.x) * 0.5, (b.z + c.z) * 0.5);
