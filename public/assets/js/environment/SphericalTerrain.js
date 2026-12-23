@@ -103,7 +103,9 @@ export class SphericalTerrainGenerator {
     const planetRadiusKm=Number(definition.world?.radius_km??geography.planet?.radius_km??0);
     if(!(planetRadiusKm>0))throw new Error('Authoritative planetary radius is invalid.');
 
-    const radius=100;
+    // Gameplay coordinates use metres: 1 Three.js unit = 1 metre.
+    // Keep the authoritative planetary radius; never substitute a display-sized sphere.
+    const radius=planetRadiusKm*1000;
     const detailLevel=THREE.MathUtils.clamp(Math.round(Number(detail)||5),2,8);
     const detailStrength=(detailLevel-2)/6;
     const segments=64+detailLevel*18;
@@ -111,8 +113,8 @@ export class SphericalTerrainGenerator {
     const map=this.mapCells(geography);
     const spawn=params.spawn_land?.model==='generated_starter_island'?params.spawn_land:null;
     const waterAllowed=Boolean(params.surface_water_allowed);
-    const elevationScale=Math.max(.35,Math.min(7,(Number(params.elevation_scale_km)||planetRadiusKm*.0075)/planetRadiusKm*radius*Number(params.relief_exaggeration||2.5)));
-    const oceanDepth=Math.max(.12,Math.min(3,(Number(params.ocean_depth_scale_km)||planetRadiusKm*.0028)/planetRadiusKm*radius));
+    const elevationScale=(Number(params.elevation_scale_km)||planetRadiusKm*.0075)*1000*Number(params.relief_exaggeration||2.5);
+    const oceanDepth=(Number(params.ocean_depth_scale_km)||planetRadiusKm*.0028)*1000;
     const continentalFrequency=Number(params.continental_frequency)||1.6;
     const regionalFrequency=Number(params.regional_frequency)||3;
     const mountainFrequency=Number(params.mountain_frequency)||11;
@@ -213,7 +215,7 @@ export class SphericalTerrainGenerator {
       vertices:total,triangles:segments*segments*4,minElevation,maxElevation,
       waterVertexFraction:waterVertices/total,landVertexFraction:landVertices/total,
       waterVertices,landVertices,segments,detailLevel,detailStrength,seed:seedText,planetRadiusKm,
-      elevationByType,renderRadius:radius,referenceMarkerHeight:5.4,detailReliefAmplitude:.065+detailStrength*.6
+      elevationByType,renderRadius:radius,referenceMarkerHeight:5.4,unit:'metre',detailReliefAmplitude:.065+detailStrength*.6
     };
     return this.metrics;
   }
