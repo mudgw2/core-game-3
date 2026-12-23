@@ -366,7 +366,8 @@ export class EnvironmentRuntime {
     if (this.disposed) return;
     requestAnimationFrame(() => this.animate());
     const now = performance.now();
-    const deltaSeconds = Math.min((now - this.lastFrameTime) / 1000, 0.05);
+    const frameElapsedMs = Math.max(0, now - this.lastFrameTime);
+    const deltaSeconds = Math.min(frameElapsedMs / 1000, 0.05);
     this.lastFrameTime = now;
     this.timer.update();
     this.updateMovement(deltaSeconds);
@@ -383,7 +384,7 @@ export class EnvironmentRuntime {
     this.sky.position.copy(this.camera.position);
     this.terrain.update(this.timer.getElapsed());
     this.renderer.render(this.scene, this.camera);
-    this.recordPerformance(now, deltaSeconds);
+    this.recordPerformance(now, frameElapsedMs);
     const position = this.camera.position;
     const readout = this.element('camera-readout');
     if (readout) readout.textContent =
@@ -391,8 +392,8 @@ export class EnvironmentRuntime {
       ' m · Z ' + position.z.toFixed(0) + ' m · DRAW ' + this.renderer.info.render.calls;
   }
 
-  recordPerformance(now, deltaSeconds) {
-    const frameMs = Math.max(0, deltaSeconds * 1000);
+  recordPerformance(now, frameMs) {
+    frameMs = Math.max(0, frameMs);
     this.frameSamples.push(frameMs);
     if (this.frameSamples.length > 120) this.frameSamples.shift();
     if (now - this.lastStatsUpdate < 300) return;
