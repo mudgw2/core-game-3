@@ -522,7 +522,8 @@ export class SphericalTerrainGenerator {
           vec3 shallow = vec3(0.16, 0.53, 0.59);
           vec3 deep = vec3(0.018, 0.105, 0.19);
           vec3 waterColor = mix(shallow, deep, depthFactor);
-          float lambert = max(dot(normal, normalize(uSunDirection)), 0.0);\n          float diffuse = 0.38 + lambert * 0.62;
+          float lambert = max(dot(normal, normalize(uSunDirection)), 0.0);
+          float diffuse = 0.38 + lambert * 0.62;
           vec3 reflected = reflect(-normalize(uSunDirection), normal);
           float specular = pow(max(dot(reflected, viewDirection), 0.0), 96.0) * 1.35;
           float broadGlint = pow(max(dot(reflected, viewDirection), 0.0), 18.0) * 0.22;
