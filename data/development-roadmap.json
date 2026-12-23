@@ -1,7 +1,7 @@
 {
   "title": "CORE 3.0 Development Roadmap",
   "updated": "2026-12-23",
-  "focus": "Environment — water rendering and shoreline quality",
+  "focus": "Environment — camera flight controls and water verification",
   "decision": "Avatar retargeting is no longer a prerequisite for environment work. Use the existing approved CORE Humanoid GLB as the temporary environment-test actor. Keep its own compatible clips when available; do not block terrain, camera, movement, ground contact, or collision work on cross-rig conversion.",
   "items": [
     {
@@ -62,11 +62,12 @@
         "Render a real GLB avatar at a consistent, measured world scale.",
         "Add visible ground/terrain, sky or atmosphere, and intentional scene lighting.",
         "Place the avatar correctly relative to the ground and maintain ground contact.",
-        "Provide usable camera and input controls in the integrated scene.",
         "Demonstrate movement and basic collision/navigation constraints.",
-        "Verify initialization, resize, reload, cleanup, and useful diagnostics in the actual browser."
+        "Verify initialization, resize, reload, cleanup, and useful diagnostics in the actual browser.",
+        "Show a persistent on-screen legend for all camera/flight inputs, including Q/E altitude controls.",
+        "Verify Q/E vertical flight speed matches WASD and Shift sprint speed."
       ],
-      "notes": "This is now the primary milestone. Build the environment independently of cross-rig animation retargeting.",
+      "notes": "This is now the primary milestone. Build the environment independently of cross-rig animation retargeting. Camera control patch: add a persistent viewport-bottom legend for WASD movement, Q/E altitude, Shift sprint, left-drag orbit, right-drag pan, and wheel zoom. Q/E now use the same base flight speed and Shift multiplier as WASD. Browser verification pending.",
       "section": "environment"
     },
     {
