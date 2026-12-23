@@ -1,8 +1,15 @@
 import * as THREE from 'three';
 
 /**
- * Deterministic streamed terrain. All coordinates are world metres; chunks
- * sample the same world-space height function so neighbouring edges match.
+ * CORE terrain v3: deterministic, domain-warped fractal terrain.
+ *
+ * The server owns generation identity and UWP interpretation. This renderer
+ * consumes the authoritative terrain_seed and the server's resolved parameter
+ * set; it never substitutes a browser-generated seed or UWP profile.
+ *
+ * Frequency units are cycles per 10 km of local surface distance. Elevations
+ * are metres. Chunk vertices are sampled in absolute world coordinates so
+ * shared edges are identical.
  */
 export class SphericalTerrainGenerator {
   constructor(scene) {
@@ -19,6 +26,7 @@ export class SphericalTerrainGenerator {
     this.segments = 108;
     this.seed = 0;
     this.seedText = '';
+    this.parameters = null;
     this.sampleHeight = () => 0;
     this.groundHeightAt = () => 0;
     this.wireframe = false;
@@ -26,15 +34,28 @@ export class SphericalTerrainGenerator {
 
   hash(text) {
     let value = 2166136261;
-    for (const char of String(text)) value = Math.imul(value ^ char.charCodeAt(0), 16777619);
+    for (let i = 0; i < String(text).length; i++) {
+      value = Math.imul(value ^ String(text).charCodeAt(i), 16777619);
+    }
     return value >>> 0;
   }
 
-  noise(x, z, seed) {
-    const a = Math.sin(x * .019 + seed * .000013) * Math.cos(z * .016 - seed * .000021);
-    const b = Math.sin((x + z) * .043 + seed * .000007) * .32;
-    const c = Math.cos(x * .071 - z * .052 + seed * .000011) * .13;
-    return a * 13 + b * 7 + c * 3;
+  lattice(ix, iz, salt = 0) {
+    let value = this.seed ^ Math.imul(ix, 0x1f123bb5) ^ Math.imul(iz, 0x5f356495) ^ salt;
+    value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
+    value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
+    value ^= value >>> 16;
+    return (value >>> 0) / 2147483647.5 - 1;
+  }
+
+  smooth(t) { return t * t * (3 - 2 * t); }
+
+  noise(x, z, salt = 0) {
+    const ix = Math.floor(x), iz = Math.floor(z);
+    const fx = this.smooth(x - ix), fz = this.smooth(z - iz);
+    const a = THREE.MathUtils.lerp(this.lattice(ix, iz, salt), this.lattice(ix + 1, iz, salt), fx);
+    const b = THREE.MathUtils.lerp(this.lattice(ix, iz + 1, salt), this.lattice(ix + 1, iz + 1, salt), fx);
+    return THREE.MathUtils.lerp(a, b, fz);
   }
 
   disposeCurrent() {
@@ -46,31 +67,24 @@ export class SphericalTerrainGenerator {
     if (this.referenceGroup) {
       this.referenceGroup.traverse(object => {
         if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
-        else if (object.material && object.material !== this.terrainMaterial) object.material.dispose();
+        else if (object.material) object.material.dispose();
       });
     }
     this.chunks.clear();
-    this.mesh = null;
-    this.environmentGroup = null;
-    this.terrainGeometry = null;
-    this.terrainMaterial = null;
-    this.referenceGroup = null;
-    this.centerChunkX = null;
-    this.centerChunkZ = null;
+    this.mesh = this.environmentGroup = this.terrainGeometry = this.terrainMaterial = this.referenceGroup = null;
+    this.centerChunkX = this.centerChunkZ = null;
   }
 
   createChunk(chunkX, chunkZ) {
-    const segments = this.segments;
-    const width = this.chunkWidth;
-    const half = width / 2;
+    const segments = this.segments, width = this.chunkWidth, half = width / 2;
     const positions = new Float32Array((segments + 1) * (segments + 1) * 3);
     const colors = new Float32Array(positions.length);
     const indices = [];
-    let minElevation = Infinity;
-    let maxElevation = -Infinity;
-    const low = new THREE.Color(0x647b59);
-    const mid = new THREE.Color(0x8c8968);
-    const high = new THREE.Color(0xb0aaa0);
+    let minElevation = Infinity, maxElevation = -Infinity;
+    const water = new THREE.Color(0x344f62);
+    const low = new THREE.Color(0x71845d);
+    const mid = new THREE.Color(0x9a916e);
+    const high = new THREE.Color(0xc0b9a8);
     const color = new THREE.Color();
 
     for (let row = 0; row <= segments; row++) {
@@ -84,9 +98,9 @@ export class SphericalTerrainGenerator {
         positions[index * 3] = localX;
         positions[index * 3 + 1] = y;
         positions[index * 3 + 2] = localZ;
-        if (y < 2) color.copy(low);
-        else if (y < 12) color.copy(low).lerp(mid, (y - 2) / 10);
-        else color.copy(mid).lerp(high, THREE.MathUtils.clamp((y - 12) / 12, 0, 1));
+        if (y < 0) color.copy(water).lerp(low, THREE.MathUtils.clamp((y + this.parameters.oceanDepthMetres) / this.parameters.oceanDepthMetres, 0, 1));
+        else if (y < this.parameters.hillHeightMetres) color.copy(low).lerp(mid, y / this.parameters.hillHeightMetres);
+        else color.copy(mid).lerp(high, THREE.MathUtils.clamp((y - this.parameters.hillHeightMetres) / Math.max(1, this.parameters.mountainHeightMetres - this.parameters.hillHeightMetres), 0, 1));
         colors[index * 3] = color.r;
         colors[index * 3 + 1] = color.g;
         colors[index * 3 + 2] = color.b;
@@ -97,10 +111,7 @@ export class SphericalTerrainGenerator {
 
     for (let row = 0; row < segments; row++) {
       for (let col = 0; col < segments; col++) {
-        const a = row * (segments + 1) + col;
-        const b = a + 1;
-        const c = a + segments + 1;
-        const d = c + 1;
+        const a = row * (segments + 1) + col, b = a + 1, c = a + segments + 1, d = c + 1;
         indices.push(a, c, b, b, c, d);
       }
     }
@@ -110,26 +121,21 @@ export class SphericalTerrainGenerator {
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-
     const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
     terrain.name = chunkX === 0 && chunkZ === 0 ? 'CORE_Terrain' : 'CORE_Terrain_' + chunkX + '_' + chunkZ;
     terrain.position.set(chunkX * width, 0, chunkZ * width);
-    terrain.receiveShadow = true;
-    terrain.castShadow = true;
+    terrain.receiveShadow = terrain.castShadow = true;
     this.environmentGroup.add(terrain);
     this.chunks.set(chunkX + ',' + chunkZ, { mesh: terrain, geometry, minElevation, maxElevation });
     if (!this.terrainGeometry) this.terrainGeometry = geometry;
   }
 
   updateStreaming(worldX, worldZ) {
-    if (!this.environmentGroup || !this.terrainMaterial) return;
-    const centerX = Math.floor(worldX / this.chunkWidth);
-    const centerZ = Math.floor(worldZ / this.chunkWidth);
+    if (!this.environmentGroup || !this.terrainMaterial) return false;
+    const centerX = Math.floor(worldX / this.chunkWidth), centerZ = Math.floor(worldZ / this.chunkWidth);
     if (centerX === this.centerChunkX && centerZ === this.centerChunkZ) return false;
-    this.centerChunkX = centerX;
-    this.centerChunkZ = centerZ;
+    this.centerChunkX = centerX; this.centerChunkZ = centerZ;
     const required = new Set();
-
     for (let z = centerZ - this.chunkRadius; z <= centerZ + this.chunkRadius; z++) {
       for (let x = centerX - this.chunkRadius; x <= centerX + this.chunkRadius; x++) {
         const key = x + ',' + z;
@@ -137,56 +143,128 @@ export class SphericalTerrainGenerator {
         if (!this.chunks.has(key)) this.createChunk(x, z);
       }
     }
-
     for (const [key, chunk] of this.chunks) {
       if (required.has(key)) continue;
       this.environmentGroup.remove(chunk.mesh);
       chunk.geometry.dispose();
       this.chunks.delete(key);
     }
-
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
     if (this.metrics) {
-      this.metrics.loadedChunks = this.chunks.size;
+      const chunks = [...this.chunks.values()];
+      this.metrics.loadedChunks = chunks.length;
       this.metrics.loadedWidthMetres = (this.chunkRadius * 2 + 1) * this.chunkWidth;
-      this.metrics.vertices = this.chunks.size * (this.segments + 1) ** 2;
-      this.metrics.triangles = this.chunks.size * this.segments * this.segments * 2;
-      this.metrics.minElevation = Math.min(...Array.from(this.chunks.values(), chunk => chunk.minElevation));
-      this.metrics.maxElevation = Math.max(...Array.from(this.chunks.values(), chunk => chunk.maxElevation));
+      this.metrics.vertices = chunks.length * (this.segments + 1) ** 2;
+      this.metrics.triangles = chunks.length * this.segments * this.segments * 2;
+      this.metrics.minElevation = Math.min(...chunks.map(chunk => chunk.minElevation));
+      this.metrics.maxElevation = Math.max(...chunks.map(chunk => chunk.maxElevation));
     }
     return true;
   }
 
+  resolveParameters(definition, world) {
+    const source = definition.generator?.parameters;
+    if (!source || typeof source !== 'object') throw new Error('Authoritative terrain parameters are missing.');
+    const number = (key, fallback, min, max) => {
+      const value = Number(source[key] ?? fallback);
+      if (!Number.isFinite(value) || value < min || value > max) throw new Error('Invalid terrain parameter: ' + key);
+      return value;
+    };
+    const uwp = String(world.uwp ?? '').toUpperCase();
+    const hex = '0123456789ABCDEF';
+    const uwpAtmosphere = hex.indexOf(uwp[2]);
+    const uwpHydro = hex.indexOf(uwp[3]);
+    if (uwp.length < 4 || uwpAtmosphere < 0 || uwpHydro < 0) throw new Error('World UWP is missing valid atmosphere or hydrographics codes.');
+    const atmosphere = number('atmosphere_code', uwpAtmosphere, 0, 15);
+    const hydro = number('hydrographics_fraction', uwpHydro / 10, 0, 1);
+    if (Math.round(atmosphere) !== uwpAtmosphere || Math.abs(hydro - uwpHydro / 10) > 0.000001) {
+      throw new Error('Terrain parameters do not match the authoritative world UWP.');
+    }
+    const waterAllowed = Boolean(source.surface_water_allowed) && atmosphere > 0 && hydro > 0;
+    const elevationScale = number('elevation_scale_km', 8, 0.1, 100) * 1000;
+    const oceanDepth = number('ocean_depth_scale_km', 2, 0.05, 50) * 1000;
+    const exaggeration = number('relief_exaggeration', 1, 0.1, 10);
+    const mountainFrequency = number('mountain_frequency', 8, 0.1, 100);
+    const regionalFrequency = number('regional_frequency', 3, 0.1, 100);
+    const continentalFrequency = number('continental_frequency', 1.6, 0.1, 100);
+    const detailFrequency = number('detail_frequency', 24, 0.1, 200);
+    const warp = number('domain_warp_strength', 0.22, 0, 1);
+    const mountainThreshold = number('mountain_threshold', 0.8, 0, 1);
+    const hillThreshold = number('hill_threshold', 0.58, 0, 1);
+    const spawnLand = source.spawn_land && typeof source.spawn_land === 'object' ? source.spawn_land : null;
+    return {
+      atmosphere, hydro, waterAllowed,
+      continentalFrequency, regionalFrequency, mountainFrequency, detailFrequency, warp,
+      mountainThreshold, hillThreshold, spawnLand,
+      elevationMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 12, 220),
+      oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth * 0.003, 8, 140),
+      hillHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.0009, 8, 55),
+      mountainHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 20, 220)
+    };
+  }
+
   generate({ worldData, detail = 5, wireframe = false } = {}) {
-    const world = worldData?.world;
-    const geography = worldData?.geography;
-    const definition = worldData?.terrain;
+    const world = worldData?.world, geography = worldData?.geography, definition = worldData?.terrain;
     if (!world || !geography || !definition) throw new Error('World, geography, and terrain records are required.');
     const seedText = String(definition.world?.terrain_seed ?? '');
     if (!seedText) throw new Error('Authoritative terrain seed is missing.');
     const planetRadiusKm = Number(definition.world?.radius_km ?? geography.planet?.radius_km ?? 0);
     if (!(planetRadiusKm > 0)) throw new Error('Authoritative planetary radius is invalid.');
+    if (String(definition.world?.id ?? '') !== String(world.id ?? '') ||
+        String(definition.world?.seed ?? '') !== String(world.seed ?? '')) {
+      throw new Error('Terrain definition identity does not match the resolved world.');
+    }
 
     const detailLevel = THREE.MathUtils.clamp(Math.round(Number(detail) || 5), 2, 8);
     this.segments = 48 + detailLevel * 12;
     this.seedText = seedText;
+    // Hash only converts the server-provided terrain_seed into a numeric lattice
+    // key. The seed string itself is not re-derived or replaced.
     this.seed = this.hash(seedText);
+    this.parameters = this.resolveParameters(definition, world);
     this.wireframe = Boolean(wireframe);
+    const p = this.parameters;
+    const waterThreshold = p.waterAllowed ? 1 - 2 * p.hydro : Infinity;
+    const frequency = value => value / 10; // frequency values are cycles per 10 km.
     this.sampleHeight = (x, z) => {
-      const broad = this.noise(x * .72, z * .72, this.seed);
-      const ridge = Math.max(0, Math.abs(this.noise(x * 1.6, z * 1.6, this.seed + 71)) - 5);
-      return broad + ridge * .55;
+      const kmX = x / 10000, kmZ = z / 10000;
+      const warpX = this.noise(kmX * frequency(p.regionalFrequency), kmZ * frequency(p.regionalFrequency), 0x12a5) * p.warp;
+      const warpZ = this.noise(kmX * frequency(p.regionalFrequency) + 17.3, kmZ * frequency(p.regionalFrequency) - 9.1, 0x71c3) * p.warp;
+      const cx = kmX * frequency(p.continentalFrequency) + warpX;
+      const cz = kmZ * frequency(p.continentalFrequency) + warpZ;
+      const continental = this.noise(cx, cz, 0x1021) * 0.72
+        + this.noise(cx * 2.03, cz * 2.03, 0x2043) * 0.20
+        + this.noise(cx * 4.07, cz * 4.07, 0x4087) * 0.08;
+      const region = this.noise(kmX * frequency(p.regionalFrequency) + warpX, kmZ * frequency(p.regionalFrequency) + warpZ, 0x519b);
+      const ridgeNoise = this.noise(kmX * frequency(p.mountainFrequency), kmZ * frequency(p.mountainFrequency), 0x6a09);
+      const ridges = 1 - Math.abs(ridgeNoise);
+      const detailNoise = this.noise(kmX * frequency(p.detailFrequency), kmZ * frequency(p.detailFrequency), 0xbb67);
+      const isSpawnIsland = p.spawnLand && p.hydro >= 1 && p.waterAllowed;
+      const spawnRadiusMetres = isSpawnIsland ? Math.max(1000, Number(p.spawnLand.radius_km || 500) * 1000) : 0;
+      const spawnLandInfluence = isSpawnIsland ? THREE.MathUtils.smoothstep(spawnRadiusMetres - Math.hypot(x, z), -spawnRadiusMetres * 0.08, spawnRadiusMetres * 0.08) : 0;
+      const isOcean = p.waterAllowed && continental > waterThreshold && spawnLandInfluence < 0.5;
+      if (isOcean) {
+        const depth = p.oceanDepthMetres * THREE.MathUtils.clamp((continental - waterThreshold) / Math.max(0.08, 1 - waterThreshold), 0.12, 1);
+        return -depth + region * 1.5 + detailNoise * 0.6;
+      }
+      const landSignal = p.hydro >= 1 && spawnLandInfluence > 0
+        ? Math.max(0.08, spawnLandInfluence)
+        : THREE.MathUtils.clamp((waterThreshold - continental) / Math.max(0.15, waterThreshold + 1), 0, 1);
+      const mountainSignal = THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.98);
+      const hillSignal = THREE.MathUtils.smoothstep(Math.abs(region), p.hillThreshold, 0.98);
+      const atmosphereFactor = p.atmosphere >= 10 ? 0.72 : (p.atmosphere <= 1 ? 1.18 : 1);
+      const plains = region * p.hillHeightMetres * 0.22 + detailNoise * Math.min(4, p.hillHeightMetres * 0.08);
+      const hills = hillSignal * p.hillHeightMetres * landSignal;
+      const mountains = mountainSignal * p.mountainHeightMetres * landSignal * atmosphereFactor;
+      return Math.max(0.25, plains + hills + mountains);
     };
     this.groundHeightAt = (x, z) => this.sampleHeight(Number(x) || 0, Number(z) || 0);
 
     this.disposeCurrent();
-    this.terrainMaterial = new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe
-    });
+    this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     const group = new THREE.Group();
     group.name = 'CORE_Environment';
-    this.environmentGroup = group;
-    this.mesh = group;
+    this.environmentGroup = this.mesh = group;
     this.scene.add(group);
 
     const beacon = new THREE.Group();
@@ -205,21 +283,16 @@ export class SphericalTerrainGenerator {
     this.referenceGroup = beacon;
 
     this.metrics = {
-      vertices: 0,
-      triangles: 0,
-      segments: this.segments,
-      detailLevel,
-      minElevation: 0,
-      maxElevation: 0,
-      planetRadiusKm,
+      vertices: 0, triangles: 0, segments: this.segments, detailLevel,
+      minElevation: 0, maxElevation: 0, planetRadiusKm,
       playableWidthMetres: this.chunkWidth * (this.chunkRadius * 2 + 1),
-      chunkWidthMetres: this.chunkWidth,
-      loadedWidthMetres: 0,
-      loadedChunks: 0,
-      referenceMarkerHeight: 5.55,
-      unit: 'metre',
-      seed: seedText,
-      model: 'streamed_world_space_terrain'
+      chunkWidthMetres: this.chunkWidth, loadedWidthMetres: 0, loadedChunks: 0,
+      referenceMarkerHeight: 5.55, unit: 'metre', seed: seedText,
+      terrainGeneratorVersion: Number(definition.generator?.version ?? 0),
+      uwp: String(world.uwp ?? ''),
+      hydrographicsFraction: p.hydro,
+      atmosphereCode: p.atmosphere,
+      model: 'core_domain_warped_fractal_terrain_v3'
     };
     this.updateStreaming(0, 0);
     return this.metrics;
@@ -230,7 +303,5 @@ export class SphericalTerrainGenerator {
     if (this.terrainMaterial) this.terrainMaterial.wireframe = this.wireframe;
   }
 
-  dispose() {
-    this.disposeCurrent();
-  }
+  dispose() { this.disposeCurrent(); }
 }
