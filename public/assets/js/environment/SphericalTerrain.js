@@ -293,24 +293,36 @@ export class SphericalTerrainGenerator {
 
   createChunk(chunkX, chunkZ) {
     const segments = this.segments, width = this.chunkWidth, half = width / 2;
-    const positions = new Float32Array((segments + 1) * (segments + 1) * 3);
-    const colors = new Float32Array(positions.length);
-    const indices = [];
-    let minElevation = Infinity, maxElevation = -Infinity;
     let minRawHeight = Infinity, maxRawHeight = -Infinity;
-    const palette = this.getTerrainPalette();
-    const color = new THREE.Color();
-
+    // Classify with the existing grid first, then refine the actual land mesh
+    // only where the sampled terrain crosses sea level.
     for (let row = 0; row <= segments; row++) {
       const localZ = -half + row / segments * width;
       const worldZ = chunkZ * width + localZ;
       for (let col = 0; col <= segments; col++) {
         const localX = -half + col / segments * width;
-        const worldX = chunkX * width + localX;
-        const index = row * (segments + 1) + col;
-        const rawHeight = this.sampleHeight(worldX, worldZ);
+        const rawHeight = this.sampleHeight(chunkX * width + localX, worldZ);
         minRawHeight = Math.min(minRawHeight, rawHeight);
         maxRawHeight = Math.max(maxRawHeight, rawHeight);
+      }
+    }
+    const coastalChunk = minRawHeight < -0.25 && maxRawHeight > 0.25;
+    const terrainSegments = segments * (coastalChunk ? 3 : 1);
+    const positions = new Float32Array((terrainSegments + 1) * (terrainSegments + 1) * 3);
+    const colors = new Float32Array(positions.length);
+    const indices = [];
+    let minElevation = Infinity, maxElevation = -Infinity;
+    const palette = this.getTerrainPalette();
+    const color = new THREE.Color();
+
+    for (let row = 0; row <= terrainSegments; row++) {
+      const localZ = -half + row / terrainSegments * width;
+      const worldZ = chunkZ * width + localZ;
+      for (let col = 0; col <= terrainSegments; col++) {
+        const localX = -half + col / terrainSegments * width;
+        const worldX = chunkX * width + localX;
+        const index = row * (terrainSegments + 1) + col;
+        const rawHeight = this.sampleHeight(worldX, worldZ);
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
         const y = rawHeight - curvature;
         positions[index * 3] = localX;
@@ -325,9 +337,9 @@ export class SphericalTerrainGenerator {
       }
     }
 
-    for (let row = 0; row < segments; row++) {
-      for (let col = 0; col < segments; col++) {
-        const a = row * (segments + 1) + col, b = a + 1, c = a + segments + 1, d = c + 1;
+    for (let row = 0; row < terrainSegments; row++) {
+      for (let col = 0; col < terrainSegments; col++) {
+        const a = row * (terrainSegments + 1) + col, b = a + 1, c = a + terrainSegments + 1, d = c + 1;
         indices.push(a, c, b, b, c, d);
       }
     }
@@ -338,10 +350,7 @@ export class SphericalTerrainGenerator {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
-    // Refine only chunks that genuinely cross sea level. The earlier broad
-    // +/-8m test classified too many chunks as coastal; this narrow signed
-    // crossing test limits 3x sampling to actual shoreline chunks.
-    const coastalChunk = minRawHeight < -0.25 && maxRawHeight > 0.25;
+    // Coastal land and water now share the same 3x sampling resolution.
     const waterSegments = segments * (coastalChunk ? 3 : 2);
     // Clip each water-grid triangle against the actual generated sea-level
     // contour. Edge crossings are located by bisection against sampleHeight,
