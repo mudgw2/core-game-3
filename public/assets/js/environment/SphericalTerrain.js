@@ -514,7 +514,7 @@ export class SphericalTerrainGenerator {
       continentalFrequency, regionalFrequency, mountainFrequency, detailFrequency, warp,
       mountainThreshold, hillThreshold, spawnLand,
       elevationMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 12, 220),
-      oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth * 0.003, 8, 140),
+      oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth, 250, 12000),
       hillHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.0009, 8, 55),
       mountainHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 20, 220)
     };
@@ -576,15 +576,23 @@ export class SphericalTerrainGenerator {
       const landSignal = !p.waterAllowed
         ? 1
         : THREE.MathUtils.smoothstep(signedCoast, 0, coastSpan);
-      const oceanSignal = p.waterAllowed
-        ? THREE.MathUtils.smoothstep(-signedCoast, 0, Math.max(0.08, 1 - waterThreshold))
+      // Use a narrow continental-shelf transition: once the coastline is
+      // crossed, the seabed falls away quickly instead of spending a broad
+      // noise band at a few metres below sea level.
+      const oceanShelfSpan = 0.12;
+      const oceanCoverage = p.waterAllowed
+        ? THREE.MathUtils.smoothstep(-signedCoast, 0, oceanShelfSpan)
         : 0;
+      const oceanSignal = Math.pow(oceanCoverage, 0.42);
       const islandLandSignal = p.hydro >= 1 ? spawnLandInfluence : 0;
       const blendedLandSignal = Math.max(landSignal, islandLandSignal);
       if (p.waterAllowed && signedCoast <= 0 && islandLandSignal < 0.5) {
-        const depth = p.oceanDepthMetres * oceanSignal;
-        const seabedVariation = region * 1.4 + detailNoise * 0.35;
-        return Math.min(-0.05, -depth + seabedVariation * oceanSignal);
+        // Establish a meaningful minimum drop below the waterline, then reach
+        // the configured ocean depth rapidly. This avoids broad, unstable
+        // ankle-deep shelves while retaining modest seabed variation.
+        const depth = Math.max(30, p.oceanDepthMetres * oceanSignal);
+        const seabedVariation = (region * 1.4 + detailNoise * 0.35) * oceanSignal;
+        return Math.min(-2, -depth + seabedVariation);
       }
       const mountainRegion = THREE.MathUtils.smoothstep(mountainRegionNoise, -0.42, 0.48);
       const mountainSignal = THREE.MathUtils.smoothstep(ridges, p.mountainThreshold, 0.99) * mountainRegion;
