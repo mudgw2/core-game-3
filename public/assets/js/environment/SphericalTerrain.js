@@ -152,6 +152,7 @@ export class SphericalTerrainGenerator {
         positions[index * 3] = localX;
         positions[index * 3 + 1] = rawHeight - curvature;
         positions[index * 3 + 2] = localZ;
+        heights[index] = rawHeight;
         this.setTerrainColor(rawHeight, color, palette);
         color.lerp(hazeColor, THREE.MathUtils.smoothstep(Math.hypot(localX, localZ), 18000, 160000) * 0.82);
         colors[index * 3] = color.r;
@@ -310,6 +311,7 @@ export class SphericalTerrainGenerator {
     const terrainSegments = segments * (coastalChunk ? 3 : 1);
     const positions = new Float32Array((terrainSegments + 1) * (terrainSegments + 1) * 3);
     const colors = new Float32Array(positions.length);
+    const heights = new Float32Array((terrainSegments + 1) * (terrainSegments + 1));
     const indices = [];
     let minElevation = Infinity, maxElevation = -Infinity;
     const palette = this.getTerrainPalette();
@@ -337,20 +339,78 @@ export class SphericalTerrainGenerator {
       }
     }
 
-    for (let row = 0; row < terrainSegments; row++) {
-      for (let col = 0; col < terrainSegments; col++) {
-        const a = row * (terrainSegments + 1) + col, b = a + 1, c = a + terrainSegments + 1, d = c + 1;
-        indices.push(a, c, b, b, c, d);
+    let geometry;
+    let terrain;
+    if (coastalChunk) {
+      // Clip coastal land triangles to the dry side of sea level. This removes
+      // the submerged triangle corners that were creating the sawtooth edge.
+      const clippedPositions = [];
+      const clippedColors = [];
+      const readVertex = index => ({
+        x: positions[index * 3], z: positions[index * 3 + 2],
+        height: heights[index],
+        color: [colors[index * 3], colors[index * 3 + 1], colors[index * 3 + 2]]
+      });
+      const crossing = (a, b) => {
+        let low = a, high = b;
+        for (let iteration = 0; iteration < 18; iteration++) {
+          const x = (low.x + high.x) * 0.5;
+          const z = (low.z + high.z) * 0.5;
+          const height = this.sampleHeight(chunkX * width + x, chunkZ * width + z);
+          const mid = { x, z, height };
+          if ((height >= 0) === (low.height >= 0)) low = mid;
+          else high = mid;
+        }
+        return { x: (low.x + high.x) * 0.5, z: (low.z + high.z) * 0.5,
+          height: 0, color: [palette.sand.r, palette.sand.g, palette.sand.b] };
+      };
+      const emit = vertex => {
+        const worldX = chunkX * width + vertex.x;
+        const worldZ = chunkZ * width + vertex.z;
+        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
+        clippedPositions.push(vertex.x, -curvature, vertex.z);
+        clippedColors.push(vertex.color[0], vertex.color[1], vertex.color[2]);
+      };
+      const clipTriangle = triangle => {
+        const polygon = [];
+        for (let i = 0; i < 3; i++) {
+          const current = triangle[i], next = triangle[(i + 1) % 3];
+          const currentDry = current.height >= 0, nextDry = next.height >= 0;
+          if (currentDry) polygon.push(current);
+          if (currentDry !== nextDry) polygon.push(crossing(current, next));
+        }
+        for (let i = 1; i < polygon.length - 1; i++) {
+          emit(polygon[0]); emit(polygon[i]); emit(polygon[i + 1]);
+        }
+      };
+      for (let row = 0; row < terrainSegments; row++) {
+        for (let col = 0; col < terrainSegments; col++) {
+          const a = row * (terrainSegments + 1) + col;
+          const b = a + 1, c = a + terrainSegments + 1, d = c + 1;
+          clipTriangle([readVertex(a), readVertex(c), readVertex(b)]);
+          clipTriangle([readVertex(b), readVertex(c), readVertex(d)]);
+        }
       }
+      geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(clippedPositions, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(clippedColors, 3));
+      geometry.computeVertexNormals();
+      terrain = new THREE.Mesh(geometry, this.terrainMaterial);
+    } else {
+      for (let row = 0; row < terrainSegments; row++) {
+        for (let col = 0; col < terrainSegments; col++) {
+          const a = row * (terrainSegments + 1) + col, b = a + 1, c = a + terrainSegments + 1, d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+      geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      terrain = new THREE.Mesh(geometry, this.terrainMaterial);
     }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
-    // Coastal land and water now share the same 3x sampling resolution.
+    // Coastal land and water use matching 3x sampling resolution.
     const waterSegments = segments * (coastalChunk ? 3 : 2);
     // Clip each water-grid triangle against the actual generated sea-level
     // contour. Edge crossings are located by bisection against sampleHeight,
