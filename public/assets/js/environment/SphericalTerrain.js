@@ -36,6 +36,9 @@ export class SphericalTerrainGenerator {
     this.lodCenterX = null;
     this.lodCenterZ = null;
     this.wireframe = false;
+    this.lastStreamBuildMs = 0;
+    this.lastStreamChunksCreated = 0;
+    this.lastStreamChunksRemoved = 0;
   }
 
   hash(text) {
@@ -320,12 +323,15 @@ export class SphericalTerrainGenerator {
     const centerX = Math.floor(worldX / this.chunkWidth), centerZ = Math.floor(worldZ / this.chunkWidth);
     if (centerX === this.centerChunkX && centerZ === this.centerChunkZ) return false;
     this.centerChunkX = centerX; this.centerChunkZ = centerZ;
+    const streamStarted = performance.now();
+    let createdChunks = 0;
+    let removedChunks = 0;
     const required = new Set();
     for (let z = centerZ - this.chunkRadius; z <= centerZ + this.chunkRadius; z++) {
       for (let x = centerX - this.chunkRadius; x <= centerX + this.chunkRadius; x++) {
         const key = x + ',' + z;
         required.add(key);
-        if (!this.chunks.has(key)) this.createChunk(x, z);
+        if (!this.chunks.has(key)) { this.createChunk(x, z); createdChunks++; }
       }
     }
     for (const [key, chunk] of this.chunks) {
@@ -336,6 +342,7 @@ export class SphericalTerrainGenerator {
       chunk.geometry.dispose();
       chunk.waterGeometry.dispose();
       this.chunks.delete(key);
+      removedChunks++;
     }
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
     this.updateDistantRings(centerX * this.chunkWidth, centerZ * this.chunkWidth);
@@ -351,6 +358,9 @@ export class SphericalTerrainGenerator {
       this.metrics.minElevation = Math.min(...chunks.map(chunk => chunk.minElevation));
       this.metrics.maxElevation = Math.max(...chunks.map(chunk => chunk.maxElevation));
     }
+    this.lastStreamBuildMs = performance.now() - streamStarted;
+    this.lastStreamChunksCreated = createdChunks;
+    this.lastStreamChunksRemoved = removedChunks;
     return true;
   }
 
