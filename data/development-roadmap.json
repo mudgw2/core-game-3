@@ -1,7 +1,7 @@
 {
   "title": "CORE 3.0 Development Roadmap",
   "updated": "2026-12-23",
-  "focus": "Environment — camera flight controls and water verification",
+  "focus": "Environment — coastline blending, tidal water motion, and reflective low-poly shading",
   "decision": "Avatar retargeting is no longer a prerequisite for environment work. Use the existing approved CORE Humanoid GLB as the temporary environment-test actor. Keep its own compatible clips when available; do not block terrain, camera, movement, ground contact, or collision work on cross-rig conversion.",
   "items": [
     {
@@ -16,6 +16,9 @@
       "acceptance": [
         "Use the authoritative world hydrographics and terrain height field; do not invent water coverage independently in the renderer.",
         "Improve wave motion with layered directional waves at multiple scales rather than a single small sine displacement.",
+        "Animate a slow tidal level that visibly advances and retreats over low coastal terrain.",
+        "Use reflective Phong-style diffuse/specular lighting, Fresnel response, sun glints, and depth-aware colour while preserving the intended low-poly look.",
+        "Blend terrain elevation continuously through sea level so coastlines do not form abrupt vertical walls or cookie-cutter plateaus.",
         "Add readable surface lighting, sun highlights, depth-dependent water colour, and subtle specular response.",
         "Remove visible low-resolution or stepped shoreline interaction; blend the water edge smoothly against terrain without covering dry land.",
         "Keep water level and curvature consistent across nearby terrain chunks and distant LOD rings.",
@@ -23,7 +26,7 @@
         "Keep the implementation performant and dispose of water geometry/material resources when regenerating or streaming chunks.",
         "Verify the result in the browser at close, medium, and distant camera ranges, including coastlines and fully hydrographic test worlds."
       ],
-      "notes": "Water patch 1 added the higher-resolution shoreline mask, layered waves, depth colour, Fresnel response, and sun highlights, but the user reports that no water is visible in the browser. Follow-up patch derives surface-water eligibility directly from the validated UWP atmosphere and hydrographics codes rather than allowing an optional/stale generator flag to suppress all water. Browser verification remains outstanding: test a hydrographics-positive UWP, a dry UWP, coastlines, distant LOD, and day/night. Do not mark complete until visible water is confirmed.",
+      "notes": "Follow-up renderer patch removes the binary sea/land elevation jump: land elevation now approaches sea level continuously at the coastline, and seabed depth fades from the same signed continental boundary. Water now has larger layered travelling waves, a slow oscillating tidal level that can wash over low coastal terrain, signed shoreline depth, stronger Phong-style specular highlights, Fresnel reflection, and depth colour. These are code changes only; no browser result has been observed yet. Verify the user-reported cliff/cookie-cutter shoreline, visible wave and tide movement, reflective highlights, dry-world exclusion, and close/medium/distant LOD before completion."
       "section": "environment"
     },
     {
