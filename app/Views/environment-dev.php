@@ -10,9 +10,9 @@ $bundleReady = is_file($bundlePath);
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Environment Workbench</title>
-<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261223-50">
+<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261224-03">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-02"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-03"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -53,5 +53,5 @@ $bundleReady = is_file($bundlePath);
 <section class="control-section"><div class="section-title"><h2>Environment effects</h2><span>03</span></div>
 <label>Weather<select id="weather-type"><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select></label>
 <label>Wind strength <output id="wind-value">0</output><input id="wind-strength" type="range" min="0" max="100" value="0"></label></section>
-<footer class="controls-footer"><div id="world-stats">CORE world metrics will appear after resolution.</div><a href="/core-game-3/roadmap.php">DEVELOPMENT ROADMAP ↗</a></footer>
+<section class="control-section water-editor-section"><div class="section-title"><h2>Water material</h2><span>04</span></div><p class="control-hint">Tune the water shader live. Changes affect the current preview only until you download and replace the JSON configuration.</p><div id="water-editor-controls"></div></section>\n<footer class="controls-footer"><div id="world-stats">CORE world metrics will appear after resolution.</div><a href="/core-game-3/roadmap.php">DEVELOPMENT ROADMAP ↗</a></footer>
 </aside></main></body></html>
