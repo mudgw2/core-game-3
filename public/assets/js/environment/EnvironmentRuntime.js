@@ -61,7 +61,6 @@ export class EnvironmentRuntime {
     this.actor = null;
     this.generate();
     this.focusBeacon();
-    this.createGroundModeControl();
     this.bindControls();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.host);
@@ -422,24 +421,17 @@ export class EnvironmentRuntime {
     this.renderer.setSize(width, height, false);
   }
 
-  createGroundModeControl() {
-    const button = document.getElementById('ground-mode');
-    if (!button) return;
-    this.groundModeButton = button;
-    button.addEventListener('click', () => {
-      this.grounded = !this.grounded;
-      button.textContent = this.grounded ? 'Return to flight' : 'Walk mode';
-      button.setAttribute('aria-pressed', String(this.grounded));
-      this.keys.clear();
-      if (this.grounded) {
-        if (!this.actor) this.createGroundActor();
-        this.spawnGroundActor();
-        this.setZoom(25);
-      } else {
-        this.setZoom(230);
-      }
-      if (this.actor) this.actor.visible = this.grounded;
-    });
+  setGrounded(enabled) {
+    this.grounded = enabled;
+    this.keys.clear();
+    if (enabled) {
+      if (!this.actor) this.createGroundActor();
+      this.spawnGroundActor();
+      this.setZoom(25);
+    } else {
+      this.setZoom(230);
+    }
+    if (this.actor) this.actor.visible = enabled;
   }
 
   createGroundActor() {
@@ -636,7 +628,6 @@ export class EnvironmentRuntime {
   dispose() {
     this.disposed = true;
     this.resizeObserver?.disconnect();
-    // The keyboard controls button belongs to the PHP view.
     if (this.actor) {
       this.scene.remove(this.actor);
       this.actor.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
