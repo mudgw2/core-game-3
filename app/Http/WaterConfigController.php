@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Core\\Http;
+namespace Core\Http;
 
 final class WaterConfigController
 {
@@ -26,12 +26,10 @@ final class WaterConfigController
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         header('X-Content-Type-Options: nosniff');
-
         if (!$this->startSession()) {
             $this->respond(503, ['success' => false, 'error' => 'Editor session could not be started.']);
             return;
         }
-
         if ($method === 'GET') {
             $this->respond(200, [
                 'authenticated' => !empty($_SESSION['core_water_editor_authenticated']),
@@ -39,7 +37,6 @@ final class WaterConfigController
             ]);
             return;
         }
-
         if ($method !== 'POST' || !$this->sameOrigin()) {
             $this->respond($method === 'POST' ? 403 : 405, ['success' => false, 'error' => 'Request not allowed.']);
             return;
@@ -59,7 +56,7 @@ final class WaterConfigController
             return;
         }
         try { $payload = json_decode($raw, true, 8, JSON_THROW_ON_ERROR); }
-        catch (\\JsonException) {
+        catch (\JsonException) {
             $this->respond(400, ['success' => false, 'error' => 'Malformed JSON.']);
             return;
         }
@@ -67,13 +64,11 @@ final class WaterConfigController
             $this->respond(400, ['success' => false, 'error' => 'Invalid request body.']);
             return;
         }
-
-        $action = $payload['action'] ?? '';
-        if ($action === 'login') {
+        if (($payload['action'] ?? '') === 'login') {
             $this->login($payload);
             return;
         }
-        if ($action !== 'save') {
+        if (($payload['action'] ?? '') !== 'save') {
             $this->respond(400, ['success' => false, 'error' => 'Unknown action.']);
             return;
         }
@@ -87,8 +82,7 @@ final class WaterConfigController
             $this->respond(403, ['success' => false, 'error' => 'Security token expired. Reload the page and try again.']);
             return;
         }
-        $config = $payload['config'] ?? null;
-        $validated = $this->validateConfig($config);
+        $validated = $this->validateConfig($payload['config'] ?? null);
         if ($validated === null) {
             $this->respond(422, ['success' => false, 'error' => 'Water settings contain missing, unknown, or invalid values.']);
             return;
@@ -159,17 +153,17 @@ final class WaterConfigController
         }
         $temporary = $directory . '/.water-' . bin2hex(random_bytes(12)) . '.tmp';
         try {
-            $json = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\\n";
+            $json = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
             $handle = fopen($temporary, 'xb');
-            if ($handle === false) throw new \\RuntimeException('Could not create temporary configuration.');
+            if ($handle === false) throw new \RuntimeException('Could not create temporary configuration.');
             try {
                 if (fwrite($handle, $json) !== strlen($json) || !fflush($handle)) {
-                    throw new \\RuntimeException('Could not write complete configuration.');
+                    throw new \RuntimeException('Could not write complete configuration.');
                 }
             } finally { fclose($handle); }
-            if (!rename($temporary, $target)) throw new \\RuntimeException('Could not replace water configuration.');
+            if (!rename($temporary, $target)) throw new \RuntimeException('Could not replace water configuration.');
             $this->respond(200, ['success' => true, 'saved' => true, 'updated_at' => gmdate('c')]);
-        } catch (\\Throwable $error) {
+        } catch (\Throwable $error) {
             if (is_file($temporary)) @unlink($temporary);
             $this->respond(500, ['success' => false, 'error' => 'Could not save water configuration.']);
         } finally {
