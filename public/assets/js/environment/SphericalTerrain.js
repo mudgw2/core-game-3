@@ -761,13 +761,8 @@ export class SphericalTerrainGenerator {
     const p = this.parameters;
     const waterThreshold = p.waterAllowed ? 1 - 2 * p.hydro : Infinity;
     const frequency = value => value / 10; // frequency values are cycles per 10 km.
+    const coastSpan = Math.max(0.12, Math.min(0.45, (1 - waterThreshold) * 0.42));
     this.sampleContinental = (x, z) => {
-      const kmX = x / 1000, kmZ = z / 1000;
-      const continentalSample = this.sampleContinental(x, z);
-      const { continental, warpX, warpZ } = continentalSample;
-      return { continental, warpX, warpZ };
-    };
-    this.sampleHeight = (x, z) => {
       const kmX = x / 1000, kmZ = z / 1000;
       const warpX = this.noise(kmX * frequency(p.regionalFrequency), kmZ * frequency(p.regionalFrequency), 0x12a5) * p.warp;
       const warpZ = this.noise(kmX * frequency(p.regionalFrequency) + 17.3, kmZ * frequency(p.regionalFrequency) - 9.1, 0x71c3) * p.warp;
@@ -776,6 +771,11 @@ export class SphericalTerrainGenerator {
       const continental = this.noise(cx, cz, 0x1021) * 0.72
         + this.noise(cx * 2.03, cz * 2.03, 0x2043) * 0.20
         + this.noise(cx * 4.07, cz * 4.07, 0x4087) * 0.08;
+      return { continental, warpX, warpZ };
+    };
+    this.sampleHeight = (x, z) => {
+      const kmX = x / 1000, kmZ = z / 1000;
+      const { continental, warpX, warpZ } = this.sampleContinental(x, z);
       const region = this.noise(kmX * frequency(p.regionalFrequency) + warpX, kmZ * frequency(p.regionalFrequency) + warpZ, 0x519b);
       const broadRelief = this.noise(kmX * frequency(p.continentalFrequency * 0.75), kmZ * frequency(p.continentalFrequency * 0.75), 0x31d7);
       // A secondary regional octave breaks up oversized smooth hills without
@@ -829,7 +829,6 @@ export class SphericalTerrainGenerator {
       // Build a continuous signed coastline. The previous binary ocean/land
       // branch put a fixed positive elevation on one side of the threshold and
       // a deep negative value on the other, creating cliff-like shorelines.
-      const coastSpan = Math.max(0.12, Math.min(0.45, (1 - waterThreshold) * 0.42));
       const signedCoast = waterThreshold - continental;
       const landSignal = !p.waterAllowed
         ? 1
