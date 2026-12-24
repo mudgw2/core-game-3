@@ -629,6 +629,51 @@ export class SphericalTerrainGenerator {
         terrainSegments: chunk.terrainSegments,
         rawHeightRange: [Number(chunk.minRawHeight.toFixed(2)), Number(chunk.maxRawHeight.toFixed(2))]
       }));
+      const profileChunks = [...this.chunks.keys()].sort().map(key => {
+        const [chunkX, chunkZ] = key.split(',').map(Number);
+        const continentalValues = [], heightValues = [];
+        let landSamples = 0, oceanSamples = 0;
+        // Five-by-five samples per chunk expose macro land/ocean coverage
+        // without changing terrain generation or mesh construction.
+        for (let row = 0; row < 5; row++) {
+          for (let col = 0; col < 5; col++) {
+            const x = chunkX * this.chunkWidth - this.chunkWidth / 2 + col * this.chunkWidth / 4;
+            const z = chunkZ * this.chunkWidth - this.chunkWidth / 2 + row * this.chunkWidth / 4;
+            const profile = this.sampleTerrainProfile(x, z);
+            continentalValues.push(profile.continental);
+            heightValues.push(profile.height);
+            if (profile.landSignal >= 0.5) landSamples++; else oceanSamples++;
+          }
+        }
+        return {
+          key,
+          landSamples,
+          oceanSamples,
+          landPercent: Number((landSamples / 25 * 100).toFixed(1)),
+          continentalRange: [Number(Math.min(...continentalValues).toFixed(3)), Number(Math.max(...continentalValues).toFixed(3))],
+          heightRange: [Number(Math.min(...heightValues).toFixed(2)), Number(Math.max(...heightValues).toFixed(2))]
+        };
+      });
+      console.info('[CORE terrain profile diagnostic]', {
+        worldUwp: this.metrics?.uwp,
+        terrainSeed: this.seedText,
+        parameters: {
+          hydrographicsFraction: this.parameters.hydro,
+          atmosphereCode: this.parameters.atmosphere,
+          waterAllowed: this.parameters.waterAllowed,
+          continentalFrequency: this.parameters.continentalFrequency,
+          regionalFrequency: this.parameters.regionalFrequency,
+          domainWarpStrength: this.parameters.warp,
+          oceanDepthMetres: this.parameters.oceanDepthMetres,
+          hillHeightMetres: this.parameters.hillHeightMetres,
+          mountainHeightMetres: this.parameters.mountainHeightMetres
+        },
+        landThreshold: Number((1 - 2 * this.parameters.hydro).toFixed(3)),
+        profileSampleCount: profileChunks.length * 25,
+        totalLandSamples: profileChunks.reduce((sum, chunk) => sum + chunk.landSamples, 0),
+        totalOceanSamples: profileChunks.reduce((sum, chunk) => sum + chunk.oceanSamples, 0),
+        chunks: profileChunks
+      });
       console.info('[CORE shoreline diagnostic]', {
         chunkWidthMetres: this.chunkWidth,
         loadedChunks: chunks.length,
@@ -716,6 +761,12 @@ export class SphericalTerrainGenerator {
     const p = this.parameters;
     const waterThreshold = p.waterAllowed ? 1 - 2 * p.hydro : Infinity;
     const frequency = value => value / 10; // frequency values are cycles per 10 km.
+    this.sampleContinental = (x, z) => {
+      const kmX = x / 1000, kmZ = z / 1000;
+      const continentalSample = this.sampleContinental(x, z);
+      const { continental, warpX, warpZ } = continentalSample;
+      return { continental, warpX, warpZ };
+    };
     this.sampleHeight = (x, z) => {
       const kmX = x / 1000, kmZ = z / 1000;
       const warpX = this.noise(kmX * frequency(p.regionalFrequency), kmZ * frequency(p.regionalFrequency), 0x12a5) * p.warp;
@@ -821,6 +872,17 @@ export class SphericalTerrainGenerator {
       // Elevation approaches sea level smoothly at the shoreline instead of
       // snapping to a fixed-height land plateau.
       return Math.max(0, coastalBase + landRelief);
+    };
+    this.sampleTerrainProfile = (x, z) => {
+      const continental = this.sampleContinental(x, z).continental;
+      const signedCoast = waterThreshold - continental;
+      const landSignal = !p.waterAllowed ? 1 : THREE.MathUtils.smoothstep(signedCoast, 0, coastSpan);
+      return {
+        continental,
+        signedCoast,
+        landSignal,
+        height: this.sampleHeight(x, z)
+      };
     };
     this.planetRadiusMetres = planetRadiusKm * 1000;
     this.groundHeightAt = (x, z) => this.surfaceHeightAt(Number(x) || 0, Number(z) || 0);
