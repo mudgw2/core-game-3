@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GrassSystem } from './GrassSystem.js';
 
 /**
  * CORE terrain v3: deterministic, domain-warped fractal terrain.
@@ -20,6 +21,7 @@ export class SphericalTerrainGenerator {
     this.terrainMaterial = null;
     this.waterMaterial = null;
     this.waterMeshes = new Set();
+    this.grass = null;
     this.referenceGroup = null;
     this.metrics = null;
     this.chunks = new Map();
@@ -266,6 +268,8 @@ export class SphericalTerrainGenerator {
   }
 
   disposeCurrent() {
+    this.grass?.dispose();
+    this.grass = null;
     if (this.environmentGroup) {
       this.scene.remove(this.environmentGroup);
       this.environmentGroup.traverse(object => object.geometry?.dispose());
@@ -476,6 +480,7 @@ export class SphericalTerrainGenerator {
       waterVertices: waterVertexCount, waterTriangles: waterIndices.length / 3, coastalChunk,
       terrainSegments, minRawHeight, maxRawHeight
     });
+    this.grass?.createChunk(chunkX, chunkZ);
     if (!this.terrainGeometry) this.terrainGeometry = geometry;
   }
 
@@ -517,6 +522,8 @@ export class SphericalTerrainGenerator {
     if (!chunk) return false;
     this.environmentGroup.remove(chunk.mesh);
     this.environmentGroup.remove(chunk.waterMesh);
+    const [chunkX, chunkZ] = key.split(',').map(Number);
+    this.grass?.removeChunk(chunkX, chunkZ);
     this.waterMeshes.delete(chunk.waterMesh);
     chunk.geometry.dispose();
     chunk.waterGeometry.dispose();
@@ -1093,6 +1100,16 @@ export class SphericalTerrainGenerator {
     this.environmentGroup = this.mesh = group;
     this.scene.add(group);
 
+    const uwp = String(world.uwp ?? '').toUpperCase();
+    const atmosphereCode = Number.parseInt(uwp[2], 16);
+    const hydrographicsCode = Number.parseInt(uwp[3], 16);
+    const solidWorld = !['gas_giant', 'asteroid'].includes(String(world.type ?? '').toLowerCase());
+    const vegetationAllowed = solidWorld && Number.isFinite(atmosphereCode)
+      && atmosphereCode >= 4 && atmosphereCode <= 9
+      && Number.isFinite(hydrographicsCode) && hydrographicsCode > 0;
+    this.grass = new GrassSystem(this.scene, this);
+    this.grass.setEnabled(vegetationAllowed);
+
     const beacon = new THREE.Group();
     beacon.name = 'CORE_Scale_Reference_Beacon';
     const metal = new THREE.MeshStandardMaterial({ color: 0xb9c4c0, metalness: .65, roughness: .32 });
@@ -1126,6 +1143,7 @@ export class SphericalTerrainGenerator {
   }
 
   update(timeSeconds) {
+    this.grass?.update(timeSeconds);
     if (this.waterMaterial?.uniforms?.uTime) {
       this.waterMaterial.uniforms.uTime.value = Number(timeSeconds) || 0;
     }
