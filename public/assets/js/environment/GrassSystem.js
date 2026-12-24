@@ -122,12 +122,15 @@ export class GrassSystem {
       const i10 = i00 + 1;
       const i01 = i00 + segments + 1;
       const i11 = i01 + 1;
+      const read = (attribute, index, component) => component === 0
+        ? attribute.getX(index)
+        : component === 1 ? attribute.getY(index) : attribute.getZ(index);
       const blend = (attribute, component) => {
-        const a = THREE.MathUtils.lerp(attribute.getX(i00 + component), attribute.getX(i10 + component), tx);
-        const b = THREE.MathUtils.lerp(attribute.getX(i01 + component), attribute.getX(i11 + component), tx);
+        const a = THREE.MathUtils.lerp(read(attribute, i00, component), read(attribute, i10, component), tx);
+        const b = THREE.MathUtils.lerp(read(attribute, i01, component), read(attribute, i11, component), tx);
         return THREE.MathUtils.lerp(a, b, tz);
       };
-      const y = blend(position, 0);
+      const y = blend(position, 1);
       const r = blend(terrainColor, 0);
       const g = blend(terrainColor, 1);
       const b = blend(terrainColor, 2);
