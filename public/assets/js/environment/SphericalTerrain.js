@@ -1026,15 +1026,20 @@ export class SphericalTerrainGenerator {
           vec3 viewDir = normalize(cameraPosition - vWorld);
           float fresnel = 0.035 + 0.965*pow(1.0-max(dot(normal,viewDir),0.0),5.0);
           vec3 sky = textureCube(uSkyReflection, reflect(-viewDir,normal)).rgb;
-          water = mix(water, sky, fresnel*uReflectionReady*0.65);
+          // Keep shallow water luminous rather than mirroring a dark horizon.
+          float reflectionStrength = mix(0.12, 0.65, smoothstep(1.0, 12.0, vDepth));
+          water = mix(water, sky, fresnel*uReflectionReady*reflectionStrength);
           float spec = pow(max(dot(reflect(-normalize(uSunDirection), normal), viewDir), 0.0), 90.0);
           water += vec3(1.0,0.90,0.68)*spec*0.45;
-          float edge = 1.0-smoothstep(0.15, 1.6 + n*1.5, vDepth);
-          float ribbon = 1.0-smoothstep(0.04, 0.20, abs(vDepth-(2.0+n*1.4+sin(uTime*0.8)*0.35)));
-          float foam = max(edge*(0.55+0.45*fine), ribbon*smoothstep(0.38,0.7,fine)*0.65);
+          // Narrow, broken surf; avoid a continuous pale band across the shallows.
+          float edge = 1.0-smoothstep(0.08, 0.65 + n*0.45, vDepth);
+          float ribbon = 1.0-smoothstep(0.025, 0.13, abs(vDepth-(1.1+n*0.65+sin(uTime*0.8)*0.25)));
+          float foam = max(edge*smoothstep(0.28,0.68,fine)*0.75,
+                           ribbon*smoothstep(0.52,0.78,fine)*0.45);
           float glints = smoothstep(0.78,0.94,n)*smoothstep(0.55,0.85,fine)*0.18;
           water = mix(water, vec3(0.83,0.98,0.95), max(foam,glints));
-          float opacity = mix(0.34,0.86,depthFactor);
+          // A little more turquoise coverage masks muddy seabed colors.
+          float opacity = mix(0.52,0.86,depthFactor);
           opacity = mix(opacity, 0.95, foam) * smoothstep(0.02,0.35,vDepth);
           water = mix(water, vec3(0.015,0.045,0.06), uUnderwater*0.55);
           opacity = mix(opacity, 0.18, uUnderwater);
