@@ -16,7 +16,7 @@ $bundleReady = is_file($bundlePath);
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
-<div id="environment-loading" class="environment-loading" role="status" aria-live="polite" aria-label="Environment loading progress"><div class="environment-loading-track"><span id="environment-loading-fill"></span></div><span id="environment-loading-label">RESOLVING WORLD</span></div>
+<div id="environment-loading" class="environment-loading" role="status" aria-live="polite" aria-label="Environment loading progress"><div class="environment-loading-track"><span id="environment-loading-fill"></span></div><span id="environment-loading-label" class="environment-loading-label">INITIALIZING ENVIRONMENT</span></div>
 <header class="stage-header"><a class="core-mark" href="/core-game-3/">CORE <span>3.0</span></a><div class="stage-meta"><span>ENVIRONMENT DEVELOPMENT</span><span>BUILD <?= $build ?></span><span>THREE r<?= substr($version, 2) ?></span></div></header>
 <aside class="performance-overlay" aria-label="Live rendering performance">
 <div class="performance-heading"><span>RENDER TELEMETRY</span><span class="performance-heading-actions"><span class="performance-live">LIVE</span><button id="perf-copy" type="button">COPY</button></span></div>
@@ -74,6 +74,7 @@ $bundleReady = is_file($bundlePath);
   const label = document.getElementById("environment-loading-label");
   window.addEventListener("core-environment-progress", event => {
     const { percent = 0, complete = false } = event.detail || {};
+    meter.classList.add("has-progress");
     fill.style.width = Math.max(0, Math.min(100, percent)) + "%";
     meter.setAttribute("aria-valuenow", String(percent));
     label.textContent = complete ? "ENVIRONMENT READY" : "BUILDING ENVIRONMENT · " + percent + "%";
