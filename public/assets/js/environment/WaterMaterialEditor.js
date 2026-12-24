@@ -61,6 +61,7 @@ export class WaterMaterialEditor {
     this.runtime = runtime;
     this.defaults = { ...DEFAULTS, ...initialConfig };
     this.config = { ...this.defaults };
+    this.selectedPreset = '';
     this.csrfToken = null;
     this.serverAuthenticated = false;
     if (!root) return;
@@ -82,13 +83,22 @@ export class WaterMaterialEditor {
     }
   }
 
+  markCustom() {
+    this.selectedPreset = '';
+    const selector = this.root.querySelector('.water-preset-select');
+    if (selector) selector.value = '';
+  }
+
   render() {
     this.root.innerHTML = '';
     const presetLabel = document.createElement('label');
     presetLabel.textContent = 'Starting preset';
     const preset = document.createElement('select');
+    preset.className = 'water-preset-select';
     preset.innerHTML = '<option value="">Custom</option><option value="tropical">Tropical</option><option value="temperate">Temperate</option><option value="arctic">Arctic</option><option value="deepOcean">Deep ocean</option>';
+    preset.value = this.selectedPreset;
     preset.addEventListener('change', () => {
+      this.selectedPreset = preset.value;
       if (preset.value) this.setValues({ ...this.defaults, ...PRESETS[preset.value] });
     });
     presetLabel.append(preset);
@@ -101,7 +111,7 @@ export class WaterMaterialEditor {
       wrap.textContent = label;
       const input = document.createElement('input');
       input.type = 'color'; input.value = this.config[key];
-      input.addEventListener('input', () => { this.config[key] = input.value; this.apply(); });
+      input.addEventListener('input', () => { this.markCustom(); this.config[key] = input.value; this.apply(); });
       wrap.append(input); colors.append(wrap);
     }
     this.root.append(colors);
@@ -115,6 +125,7 @@ export class WaterMaterialEditor {
       const input = document.createElement('input');
       input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = this.config[key];
       input.addEventListener('input', () => {
+        this.markCustom();
         this.config[key] = Number(input.value);
         output.textContent = this.format(this.config[key]);
         this.apply();
@@ -127,7 +138,7 @@ export class WaterMaterialEditor {
     actions.className = 'water-editor-actions';
     const downloadButton = this.button('Download JSON', () => this.download());
     const load = this.button('Load JSON', () => this.fileInput.click());
-    const reset = this.button('Reset defaults', () => this.setValues(this.defaults));
+    const reset = this.button('Reset defaults', () => { this.selectedPreset = ''; this.setValues(this.defaults); });
     const saveServer = this.button('Save to Server', () => this.saveToServer());
     actions.append(downloadButton, load, reset, saveServer); this.root.append(actions);
     this.fileInput = document.createElement('input');
@@ -163,6 +174,7 @@ export class WaterMaterialEditor {
       for (const key of Object.keys(next)) {
         if (parsed[key] !== undefined) next[key] = parsed[key];
       }
+      this.selectedPreset = '';
       this.setValues(next);
       this.status.textContent = 'Loaded ' + file.name + ' · applied live.';
     } catch (error) {
@@ -170,7 +182,6 @@ export class WaterMaterialEditor {
     }
     this.fileInput.value = '';
   }
-
 
   async requestServerState() {
     const response = await fetch('/core-game-3/water-config.php', {
