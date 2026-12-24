@@ -92,10 +92,16 @@ html,body{width:100%;height:100%;margin:0;background:#0a1115;color:#e6ece9;font-
 
 
 /* Fine environment loading indicator beneath the CORE banner */
-.environment-loading{position:absolute;z-index:5;top:63px;left:0;right:0;display:grid;gap:4px;padding:0 26px;pointer-events:none}
-.environment-loading-track{height:2px;overflow:hidden;background:rgba(205,220,211,.16)}
-.environment-loading-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#8cae9a,#e4d0a5);box-shadow:0 0 8px rgba(212,188,140,.45);transition:width .18s ease}
+.environment-loading{position:absolute;z-index:5;top:68px;left:0;right:0;display:grid;gap:5px;padding:0 26px;pointer-events:none}
+.environment-loading-track{height:3px;overflow:hidden;background:rgba(205,220,211,.32);box-shadow:0 0 0 1px rgba(5,10,13,.35)}
+.environment-loading-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#8cae9a,#e4d0a5);box-shadow:0 0 8px rgba(212,188,140,.65);transition:width .18s ease}
 .environment-loading-label{justify-self:end;color:#c5d2cc;font:7px/1.2 ui-monospace,monospace;letter-spacing:.13em;text-shadow:0 1px 5px #071014}
 .environment-loading.is-complete{opacity:.82}
 .environment-loading.is-complete .environment-loading-track span{background:#9bc9a5;box-shadow:none}
 @media(max-width:760px){.environment-loading{top:48px;padding:0 15px}}
+
+/* Keep the meter visibly alive before the first measured progress event. */
+.environment-loading:not(.has-progress) .environment-loading-track span{width:26%;animation:environment-loading-pulse 1.15s ease-in-out infinite alternate}
+@keyframes environment-loading-pulse{from{transform:translateX(-35%);opacity:.55}to{transform:translateX(285%);opacity:1}}
+.environment-loading-label{display:block;min-height:9px}
+@media(prefers-reduced-motion:reduce){.environment-loading:not(.has-progress) .environment-loading-track span{animation:none;width:18%}}
