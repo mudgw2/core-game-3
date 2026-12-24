@@ -642,7 +642,7 @@ export class SphericalTerrainGenerator {
             const profile = this.sampleTerrainProfile(x, z);
             continentalValues.push(profile.continental);
             heightValues.push(profile.height);
-            if (profile.landSignal >= 0.5) landSamples++; else oceanSamples++;
+            if (profile.height > 0.001) landSamples++; else oceanSamples++;
           }
         }
         return {
@@ -668,7 +668,15 @@ export class SphericalTerrainGenerator {
           hillHeightMetres: this.parameters.hillHeightMetres,
           mountainHeightMetres: this.parameters.mountainHeightMetres
         },
-        landThreshold: Number((1 - 2 * this.parameters.hydro).toFixed(3)),
+        landThreshold: Number(this.waterThresholdAt(0, 0).toFixed(3)),
+        globalLandThreshold: Number((1 - 2 * this.parameters.hydro).toFixed(3)),
+        startingRegionWaterThreshold: Number(this.startingRegionWaterThreshold.toFixed(3)),
+        startingRegionTargetLandPercent: this.parameters.startingRegion
+          ? this.parameters.startingRegion.targetLandFraction * 100 : null,
+        startingRegionRadiusMetres: this.parameters.startingRegion
+          ? this.parameters.startingRegion.radiusKm * 1000 : 0,
+        startingRegionTransitionMetres: this.parameters.startingRegion
+          ? this.parameters.startingRegion.transitionRadiusKm * 1000 : 0,
         profileSampleCount: profileChunks.length * 25,
         totalLandSamples: profileChunks.reduce((sum, chunk) => sum + chunk.landSamples, 0),
         totalOceanSamples: profileChunks.reduce((sum, chunk) => sum + chunk.oceanSamples, 0),
@@ -724,10 +732,24 @@ export class SphericalTerrainGenerator {
     const mountainThreshold = number('mountain_threshold', 0.8, 0, 1);
     const hillThreshold = number('hill_threshold', 0.58, 0, 1);
     const spawnLand = source.spawn_land && typeof source.spawn_land === 'object' ? source.spawn_land : null;
+    const startingRegionSource = source.starting_region && typeof source.starting_region === 'object' ? source.starting_region : null;
+    let startingRegion = null;
+    if (startingRegionSource) {
+      if (startingRegionSource.model !== 'balanced_land_ocean_v1') throw new Error('Unsupported starting-region terrain model.');
+      const targetLandFraction = Number(startingRegionSource.target_land_fraction);
+      const radiusKm = Number(startingRegionSource.radius_km);
+      const transitionRadiusKm = Number(startingRegionSource.transition_radius_km);
+      if (!Number.isFinite(targetLandFraction) || targetLandFraction < 0.4 || targetLandFraction > 0.6
+          || !Number.isFinite(radiusKm) || radiusKm < 1 || radiusKm > 50
+          || !Number.isFinite(transitionRadiusKm) || transitionRadiusKm <= radiusKm || transitionRadiusKm > 100) {
+        throw new Error('Invalid authoritative starting-region terrain parameters.');
+      }
+      startingRegion = { targetLandFraction, radiusKm, transitionRadiusKm };
+    }
     return {
       atmosphere, hydro, waterAllowed,
       continentalFrequency, regionalFrequency, mountainFrequency, detailFrequency, warp,
-      mountainThreshold, hillThreshold, spawnLand,
+      mountainThreshold, hillThreshold, spawnLand, startingRegion,
       elevationMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 12, 220),
       oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth * 0.003, 8, 140),
       hillHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.0009, 8, 55),
@@ -762,6 +784,16 @@ export class SphericalTerrainGenerator {
     const waterThreshold = p.waterAllowed ? 1 - 2 * p.hydro : Infinity;
     const frequency = value => value / 10; // frequency values are cycles per 10 km.
     const coastSpan = Math.max(0.12, Math.min(0.45, (1 - waterThreshold) * 0.42));
+    let startingRegionWaterThreshold = waterThreshold;
+    const startingRegionRadiusMetres = p.startingRegion ? p.startingRegion.radiusKm * 1000 : 0;
+    const startingRegionTransitionMetres = p.startingRegion ? p.startingRegion.transitionRadiusKm * 1000 : 0;
+    const waterThresholdAt = (x, z) => {
+      if (!p.startingRegion || !p.waterAllowed) return waterThreshold;
+      const influence = 1 - THREE.MathUtils.smoothstep(Math.hypot(x, z), startingRegionRadiusMetres, startingRegionTransitionMetres);
+      return THREE.MathUtils.lerp(waterThreshold, startingRegionWaterThreshold, influence);
+    };
+    this.waterThresholdAt = waterThresholdAt;
+    this.globalWaterThreshold = waterThreshold;
     this.sampleContinental = (x, z) => {
       const kmX = x / 1000, kmZ = z / 1000;
       const warpX = this.noise(kmX * frequency(p.regionalFrequency), kmZ * frequency(p.regionalFrequency), 0x12a5) * p.warp;
@@ -829,7 +861,7 @@ export class SphericalTerrainGenerator {
       // Build a continuous signed coastline. The previous binary ocean/land
       // branch put a fixed positive elevation on one side of the threshold and
       // a deep negative value on the other, creating cliff-like shorelines.
-      const signedCoast = waterThreshold - continental;
+      const signedCoast = waterThresholdAt(x, z) - continental;
       const landSignal = !p.waterAllowed
         ? 1
         : THREE.MathUtils.smoothstep(signedCoast, 0, coastSpan);
@@ -872,9 +904,43 @@ export class SphericalTerrainGenerator {
       // snapping to a fixed-height land plateau.
       return Math.max(0, coastalBase + landRelief);
     };
+    // Calibrate the local sea-level threshold against actual sampled elevations,
+    // so the target applies to dry land rather than an intermediate noise signal.
+    if (p.startingRegion && p.waterAllowed) {
+      const points = [];
+      let minimum = Infinity, maximum = -Infinity;
+      for (let chunkZ = -3; chunkZ <= 3; chunkZ++) {
+        for (let chunkX = -3; chunkX <= 3; chunkX++) {
+          for (let row = 0; row < 5; row++) {
+            for (let col = 0; col < 5; col++) {
+              const x = chunkX * this.chunkWidth - this.chunkWidth / 2 + col * this.chunkWidth / 4;
+              const z = chunkZ * this.chunkWidth - this.chunkWidth / 2 + row * this.chunkWidth / 4;
+              const continental = this.sampleContinental(x, z).continental;
+              points.push([x, z]);
+              minimum = Math.min(minimum, continental);
+              maximum = Math.max(maximum, continental);
+            }
+          }
+        }
+      }
+      let low = minimum - 0.5;
+      let high = maximum + 0.5;
+      for (let iteration = 0; iteration < 22; iteration++) {
+        const candidate = (low + high) * 0.5;
+        startingRegionWaterThreshold = candidate;
+        let landCount = 0;
+        for (const [x, z] of points) {
+          if (this.sampleHeight(x, z) > 0.001) landCount++;
+        }
+        if (landCount / points.length < p.startingRegion.targetLandFraction) low = candidate;
+        else high = candidate;
+      }
+      startingRegionWaterThreshold = high;
+    }
+    this.startingRegionWaterThreshold = startingRegionWaterThreshold;
     this.sampleTerrainProfile = (x, z) => {
       const continental = this.sampleContinental(x, z).continental;
-      const signedCoast = waterThreshold - continental;
+      const signedCoast = waterThresholdAt(x, z) - continental;
       const landSignal = !p.waterAllowed ? 1 : THREE.MathUtils.smoothstep(signedCoast, 0, coastSpan);
       return {
         continental,
