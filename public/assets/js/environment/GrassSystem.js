@@ -98,85 +98,130 @@ export class GrassSystem {
 
   createChunk(chunkX, chunkZ) {
     const key = chunkX + ',' + chunkZ;
-    if (!this.enabled || this.chunks.has(key)) return null;
+    if (!this.enabled || this.chunks.has(key) || this.pendingChunks?.has(key)) return null;
+
+    const terrainChunk = this.terrain.chunks.get(key);
+    if (!terrainChunk) return null;
 
     const width = this.terrain.chunkWidth;
-    const baseX = chunkX * width;
-    const baseZ = chunkZ * width;
-    const hillLimit = this.terrain.parameters.hillHeightMetres;
-    const palette = [
-      new THREE.Color(0x496b32), new THREE.Color(0x5f813b),
-      new THREE.Color(0x739348), new THREE.Color(0x879b55),
-      new THREE.Color(0x3f602d)
-    ];
+    const half = width * 0.5;
+    const segments = terrainChunk.terrainSegments;
+    const position = terrainChunk.geometry.getAttribute('position');
+    const terrainColor = terrainChunk.geometry.getAttribute('color');
+    if (!position || !terrainColor || !segments) return null;
+
+    // Sample the already-built terrain mesh instead of evaluating the full
+    // procedural noise stack five times for every grass candidate.
+    const sampleTerrain = (localX, localZ) => {
+      const gx = THREE.MathUtils.clamp((localX + half) / width * segments, 0, segments);
+      const gz = THREE.MathUtils.clamp((localZ + half) / width * segments, 0, segments);
+      const x0 = Math.min(segments - 1, Math.floor(gx));
+      const z0 = Math.min(segments - 1, Math.floor(gz));
+      const tx = gx - x0, tz = gz - z0;
+      const i00 = z0 * (segments + 1) + x0;
+      const i10 = i00 + 1;
+      const i01 = i00 + segments + 1;
+      const i11 = i01 + 1;
+      const blend = (attribute, component) => {
+        const a = THREE.MathUtils.lerp(attribute.getX(i00 + component), attribute.getX(i10 + component), tx);
+        const b = THREE.MathUtils.lerp(attribute.getX(i01 + component), attribute.getX(i11 + component), tx);
+        return THREE.MathUtils.lerp(a, b, tz);
+      };
+      const y = blend(position, 0);
+      const r = blend(terrainColor, 0);
+      const g = blend(terrainColor, 1);
+      const b = blend(terrainColor, 2);
+      return { y, green: g > r * 1.08 && g > b * 1.05 };
+    };
+
     const count = this.bladesPerChunk;
     const columns = Math.ceil(Math.sqrt(count));
     const step = width / columns;
+    const capacity = count;
     const attributes = {
-      offset: [], height: [], bladeWidth: [], phase: [], yaw: [],
-      color: [], lean: []
+      offset: new Float32Array(capacity * 3),
+      height: new Float32Array(capacity),
+      bladeWidth: new Float32Array(capacity),
+      phase: new Float32Array(capacity),
+      yaw: new Float32Array(capacity),
+      color: new Float32Array(capacity * 3),
+      lean: new Float32Array(capacity * 2)
     };
+    const palette = [0x496b32, 0x5f813b, 0x739348, 0x879b55, 0x3f602d].map(value => new THREE.Color(value));
+    const job = { cancelled: false, cursor: 0, bladeCount: 0, attributes };
+    this.pendingChunks ??= new Map();
+    this.pendingChunks.set(key, job);
 
-    for (let row = 0; row < columns; row++) {
-      for (let col = 0; col < columns; col++) {
-        const cell = row * columns + col;
-        if (cell >= count) continue;
-        const chance = this.hash(chunkX * 10000 + col, chunkZ * 10000 + row, 0x9e37);
-        if (chance > 0.94) continue;
+    const processBatch = () => {
+      if (job.cancelled || this.pendingChunks.get(key) !== job || this.activeChunkKey !== key) return;
+      const stop = Math.min(count, job.cursor + 12000);
+      for (; job.cursor < stop; job.cursor++) {
+        const cell = job.cursor;
+        const row = Math.floor(cell / columns);
+        const col = cell - row * columns;
+        const x = (col + 0.12 + this.hash(cell, chunkX, 0x1234) * 0.76) * step;
+        const z = (row + 0.12 + this.hash(cell, chunkZ, 0x5678) * 0.76) * step;
+        const sample = sampleTerrain(x - half, z - half);
+        if (!sample.green) continue;
 
-        const x = baseX + (col + 0.12 + this.hash(cell, chunkX, 0x1234) * 0.76) * step;
-        const z = baseZ + (row + 0.12 + this.hash(cell, chunkZ, 0x5678) * 0.76) * step;
-        const ground = this.terrain.sampleHeight(x, z);
-        if (ground < 0.8 || ground > hillLimit * 1.35) continue;
-
-        const slopeX = this.terrain.sampleHeight(x + 3, z) - this.terrain.sampleHeight(x - 3, z);
-        const slopeZ = this.terrain.sampleHeight(x, z + 3) - this.terrain.sampleHeight(x, z - 3);
-        if (Math.hypot(slopeX, slopeZ) > 18) continue;
-
-        const curvature = (x * x + z * z) / (2 * this.terrain.planetRadiusMetres);
+        const worldX = chunkX * width + x;
+        const worldZ = chunkZ * width + z;
+        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.terrain.planetRadiusMetres);
+        const index = job.bladeCount++;
         const roll = this.hash(cell, chunkX + chunkZ, 0xabc1);
         const shade = 0.86 + this.hash(cell, chunkZ, 0x1111) * 0.28;
-        const color = palette[Math.floor(roll * palette.length)].clone().multiplyScalar(shade);
+        const bladeColor = palette[Math.floor(roll * palette.length)];
+        const offset = index * 3;
+        const lean = index * 2;
         const leanAngle = this.hash(cell, chunkX, 0x71a2) * Math.PI * 2;
         const leanAmount = 0.08 + this.hash(cell, chunkZ, 0x82b3) * 0.16;
 
-        attributes.offset.push(x - baseX, ground - curvature + 0.018, z - baseZ);
-        attributes.height.push(0.72 + this.hash(cell, chunkZ, 0xdef2) * 0.9);
-        attributes.bladeWidth.push(0.72 + this.hash(cell, chunkX, 0x7654) * 0.62);
-        attributes.phase.push(this.hash(cell, chunkX + chunkZ, 0x3456) * Math.PI * 2);
-        attributes.yaw.push(this.hash(cell, chunkZ, 0x7654) * Math.PI * 2);
-        attributes.color.push(color.r, color.g, color.b);
-        attributes.lean.push(Math.cos(leanAngle) * leanAmount, Math.sin(leanAngle) * leanAmount);
+        attributes.offset[offset] = x;
+        attributes.offset[offset + 1] = sample.y + curvature + 0.018;
+        attributes.offset[offset + 2] = z;
+        attributes.height[index] = 0.72 + this.hash(cell, chunkZ, 0xdef2) * 0.9;
+        attributes.bladeWidth[index] = 0.72 + this.hash(cell, chunkX, 0x7654) * 0.62;
+        attributes.phase[index] = this.hash(cell, chunkX + chunkZ, 0x3456) * Math.PI * 2;
+        attributes.yaw[index] = this.hash(cell, chunkZ, 0x7654) * Math.PI * 2;
+        attributes.color[offset] = bladeColor.r * shade;
+        attributes.color[offset + 1] = bladeColor.g * shade;
+        attributes.color[offset + 2] = bladeColor.b * shade;
+        attributes.lean[lean] = Math.cos(leanAngle) * leanAmount;
+        attributes.lean[lean + 1] = Math.sin(leanAngle) * leanAmount;
       }
-    }
 
-    const bladeCount = attributes.height.length;
-    if (!bladeCount) return null;
+      if (job.cursor < count) {
+        requestAnimationFrame(processBatch);
+        return;
+      }
 
-    const geometry = this.geometry.clone();
-    const addAttribute = (name, values, itemSize) => {
-      geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(values), itemSize));
+      this.pendingChunks.delete(key);
+      if (job.cancelled || this.activeChunkKey !== key || !job.bladeCount) return;
+      const bladeCount = job.bladeCount;
+      const geometry = this.geometry.clone();
+      const addAttribute = (name, values, itemSize, used) => {
+        geometry.setAttribute(name, new THREE.InstancedBufferAttribute(values.subarray(0, used), itemSize));
+      };
+      addAttribute('aGrassOffset', attributes.offset, 3, bladeCount * 3);
+      addAttribute('aGrassHeight', attributes.height, 1, bladeCount);
+      addAttribute('aGrassWidth', attributes.bladeWidth, 1, bladeCount);
+      addAttribute('aGrassPhase', attributes.phase, 1, bladeCount);
+      addAttribute('aGrassYaw', attributes.yaw, 1, bladeCount);
+      addAttribute('aGrassColor', attributes.color, 3, bladeCount * 3);
+      addAttribute('aGrassLean', attributes.lean, 2, bladeCount * 2);
+      geometry.instanceCount = bladeCount;
+
+      const mesh = new THREE.Mesh(geometry, this.material);
+      mesh.name = 'CORE_Grass_' + key;
+      mesh.position.set(chunkX * width, 0, chunkZ * width);
+      mesh.frustumCulled = false;
+      this.terrain.environmentGroup.add(mesh);
+      this.chunks.set(key, mesh);
     };
-    addAttribute('aGrassOffset', attributes.offset, 3);
-    addAttribute('aGrassHeight', attributes.height, 1);
-    addAttribute('aGrassWidth', attributes.bladeWidth, 1);
-    addAttribute('aGrassPhase', attributes.phase, 1);
-    addAttribute('aGrassYaw', attributes.yaw, 1);
-    addAttribute('aGrassColor', attributes.color, 3);
-    addAttribute('aGrassLean', attributes.lean, 2);
-    geometry.instanceCount = bladeCount;
 
-    const mesh = new THREE.Mesh(geometry, this.material);
-    mesh.name = 'CORE_Grass_' + key;
-    mesh.position.set(baseX, 0, baseZ);
-    // Each mesh is a streamed terrain tile; its geometry contains local
-    // coordinates and can extend no farther than this tile plus blade height.
-    mesh.frustumCulled = false;
-    this.terrain.environmentGroup.add(mesh);
-    this.chunks.set(key, mesh);
-    return mesh;
+    requestAnimationFrame(processBatch);
+    return null;
   }
-
   setActiveChunk(chunkX, chunkZ) {
     const key = chunkX + ',' + chunkZ;
     if (this.activeChunkKey === key) {
@@ -191,6 +236,11 @@ export class GrassSystem {
     if (this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);
   }\n\n  removeChunk(chunkX, chunkZ) {
     const key = chunkX + ',' + chunkZ;
+    const pending = this.pendingChunks?.get(key);
+    if (pending) {
+      pending.cancelled = true;
+      this.pendingChunks.delete(key);
+    }
     const mesh = this.chunks.get(key);
     if (!mesh) return;
     this.terrain.environmentGroup?.remove(mesh);
