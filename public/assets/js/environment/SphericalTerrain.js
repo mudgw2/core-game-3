@@ -783,7 +783,7 @@ export class SphericalTerrainGenerator {
     };
   }
 
-  generate({ worldData, detail = 5, wireframe = false } = {}) {
+  generate({ worldData, detail = 5, wireframe = false, waterConfig = {} } = {}) {
     const world = worldData?.world, geography = worldData?.geography, definition = worldData?.terrain;
     if (!world || !geography || !definition) throw new Error('World, geography, and terrain records are required.');
     if (Number(definition.generator?.version ?? 0) !== 3 || definition.generator?.parameters?.algorithm !== 'core_domain_warped_fractal_v3') {
@@ -980,25 +980,56 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
-    // Animated shallow waves with live sky reflection; distant wave motion fades out.
+    // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
+    const waterSettings = {
+      shallowColor: '#06add1', deepColor: '#04203d', shallowTint: '#04c7e0',
+      shallowTintStrength: 0.62, depthColorStart: 0, depthColorEnd: 35,
+      opacityShallow: 0.62, opacityDeep: 0.86, opacityDepthStart: 0.25, opacityDepthEnd: 18,
+      reflectionStrength: 0.65, reflectionDepthStart: 3, reflectionDepthEnd: 14,
+      waveDistanceStart: 1400, waveDistanceEnd: 4200,
+      waveFrequency1: 0.055, waveFrequency2: 0.039, waveFrequency3: 0.022,
+      waveSpeed1: 0.82, waveSpeed2: -0.61, waveSpeed3: 0.43,
+      waveAmplitude1: 0.62, waveAmplitude2: 0.38, waveAmplitude3: 0.22,
+      foamOpacity: 0.95, foamEdgeStart: 0.08, foamEdgeEnd: 0.65,
+      ...waterConfig
+    };
+    const waterColor = key => new THREE.Color(waterSettings[key]);
     this.waterMaterial = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: {
         uUnderwater: { value: 0 },
         uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() },
-        uSkyReflection: { value: null }, uReflectionReady: { value: 0 }, uTime: { value: 0 }
+        uSkyReflection: { value: null }, uReflectionReady: { value: 0 }, uTime: { value: 0 },
+        uShallowColor: { value: waterColor('shallowColor') }, uDeepColor: { value: waterColor('deepColor') },
+        uShallowTint: { value: waterColor('shallowTint') }, uShallowTintStrength: { value: waterSettings.shallowTintStrength },
+        uDepthColorStart: { value: waterSettings.depthColorStart }, uDepthColorEnd: { value: waterSettings.depthColorEnd },
+        uOpacityShallow: { value: waterSettings.opacityShallow }, uOpacityDeep: { value: waterSettings.opacityDeep },
+        uOpacityDepthStart: { value: waterSettings.opacityDepthStart }, uOpacityDepthEnd: { value: waterSettings.opacityDepthEnd },
+        uReflectionStrength: { value: waterSettings.reflectionStrength },
+        uReflectionDepthStart: { value: waterSettings.reflectionDepthStart }, uReflectionDepthEnd: { value: waterSettings.reflectionDepthEnd },
+        uWaveDistanceStart: { value: waterSettings.waveDistanceStart }, uWaveDistanceEnd: { value: waterSettings.waveDistanceEnd },
+        uWaveFrequency1: { value: waterSettings.waveFrequency1 }, uWaveFrequency2: { value: waterSettings.waveFrequency2 },
+        uWaveFrequency3: { value: waterSettings.waveFrequency3 }, uWaveSpeed1: { value: waterSettings.waveSpeed1 },
+        uWaveSpeed2: { value: waterSettings.waveSpeed2 }, uWaveSpeed3: { value: waterSettings.waveSpeed3 },
+        uWaveAmplitude1: { value: waterSettings.waveAmplitude1 }, uWaveAmplitude2: { value: waterSettings.waveAmplitude2 },
+        uWaveAmplitude3: { value: waterSettings.waveAmplitude3 }, uFoamOpacity: { value: waterSettings.foamOpacity },
+        uFoamEdgeStart: { value: waterSettings.foamEdgeStart }, uFoamEdgeEnd: { value: waterSettings.foamEdgeEnd }
       },
       vertexShader: `attribute float depth;
         uniform float uTime;
+        uniform float uWaveDistanceStart, uWaveDistanceEnd;
+        uniform float uWaveFrequency1, uWaveFrequency2, uWaveFrequency3;
+        uniform float uWaveSpeed1, uWaveSpeed2, uWaveSpeed3;
+        uniform float uWaveAmplitude1, uWaveAmplitude2, uWaveAmplitude3;
         varying float vDepth; varying vec3 vWorld; varying vec3 vNormal;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
-          float waveFade = 1.0 - smoothstep(1400.0, 4200.0, distance(cameraPosition, world.xyz));
-          float p1 = world.x * 0.055 + uTime * 0.82;
-          float p2 = world.z * 0.039 - uTime * 0.61;
-          float p3 = (world.x + world.z) * 0.022 + uTime * 0.43;
+          float waveFade = 1.0 - smoothstep(uWaveDistanceStart, uWaveDistanceEnd, distance(cameraPosition, world.xyz));
+          float p1 = world.x * uWaveFrequency1 + uTime * uWaveSpeed1;
+          float p2 = world.z * uWaveFrequency2 + uTime * uWaveSpeed2;
+          float p3 = (world.x + world.z) * uWaveFrequency3 + uTime * uWaveSpeed3;
           waveFade *= smoothstep(0.0, 3.0, depth);
-          world.y += (sin(p1) * 0.62 + sin(p2) * 0.38 + sin(p3) * 0.22) * waveFade;
+          world.y += (sin(p1) * uWaveAmplitude1 + sin(p2) * uWaveAmplitude2 + sin(p3) * uWaveAmplitude3) * waveFade;
           float dx = (cos(p1) * 0.0341 + cos(p3) * 0.00484) * waveFade;
           float dz = (cos(p2) * 0.01482 + cos(p3) * 0.00484) * waveFade;
           vNormal = normalize(vec3(-dx, 1.0, -dz));
@@ -1008,6 +1039,11 @@ export class SphericalTerrainGenerator {
         fragmentShader: `uniform float uUnderwater; uniform float uTime;
         uniform samplerCube uSkyReflection; uniform float uReflectionReady;
         uniform vec3 uSunDirection;
+        uniform vec3 uShallowColor, uDeepColor, uShallowTint;
+        uniform float uShallowTintStrength, uDepthColorStart, uDepthColorEnd;
+        uniform float uOpacityShallow, uOpacityDeep, uOpacityDepthStart, uOpacityDepthEnd;
+        uniform float uReflectionStrength, uReflectionDepthStart, uReflectionDepthEnd;
+        uniform float uFoamOpacity, uFoamEdgeStart, uFoamEdgeEnd;
         varying float vDepth; varying vec3 vWorld; varying vec3 vNormal;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
@@ -1020,19 +1056,19 @@ export class SphericalTerrainGenerator {
           vec2 p = vWorld.xz;
           float n = noise(p*0.12 + vec2(uTime*0.10, -uTime*0.07));
           float fine = noise(p*0.38 + vec2(-uTime*0.13, uTime*0.09));
-          float depthFactor = smoothstep(0.0, 35.0, vDepth);
-          vec3 water = mix(vec3(0.025, 0.68, 0.82), vec3(0.015, 0.12, 0.24), depthFactor);
+          float depthFactor = smoothstep(uDepthColorStart, uDepthColorEnd, vDepth);
+          vec3 water = mix(uShallowColor, uDeepColor, depthFactor);
           vec3 normal = normalize(vNormal + vec3((n-0.5)*0.12, 0.0, (fine-0.5)*0.12));
           vec3 viewDir = normalize(cameraPosition - vWorld);
           float fresnel = 0.035 + 0.965*pow(1.0-max(dot(normal,viewDir),0.0),5.0);
           vec3 sky = textureCube(uSkyReflection, reflect(-viewDir,normal)).rgb;
           // Keep shallow water luminous rather than mirroring a dark horizon.
-          float reflectionStrength = 0.65 * smoothstep(3.0, 14.0, vDepth);
+          float reflectionStrength = uReflectionStrength * smoothstep(uReflectionDepthStart, uReflectionDepthEnd, vDepth);
           water = mix(water, sky, fresnel*uReflectionReady*reflectionStrength);
           float spec = pow(max(dot(reflect(-normalize(uSunDirection), normal), viewDir), 0.0), 90.0);
           water += vec3(1.0,0.90,0.68)*spec*0.45;
           // Narrow, broken surf; avoid a continuous pale band across the shallows.
-          float edge = 1.0-smoothstep(0.08, 0.65 + n*0.45, vDepth);
+          float edge = 1.0-smoothstep(uFoamEdgeStart, uFoamEdgeEnd + n*0.45, vDepth);
           float ribbon = 1.0-smoothstep(0.025, 0.13, abs(vDepth-(1.1+n*0.65+sin(uTime*0.8)*0.25)));
           float foam = max(edge*smoothstep(0.28,0.68,fine)*0.75,
                            ribbon*smoothstep(0.52,0.78,fine)*0.45);
@@ -1041,9 +1077,9 @@ export class SphericalTerrainGenerator {
           // A little more turquoise coverage masks muddy seabed colors.
           // Keep shallow water visibly turquoise even over dark terrain.
           float shallowCoverage = smoothstep(0.02, 0.35, vDepth) * (1.0 - smoothstep(3.0, 12.0, vDepth));
-          water = mix(water, vec3(0.015, 0.78, 0.88), shallowCoverage * 0.62);
-          float opacity = mix(0.62,0.86,smoothstep(0.25,18.0,vDepth));
-          opacity = mix(opacity, 0.95, foam) * smoothstep(0.02,0.35,vDepth);
+          water = mix(water, uShallowTint, shallowCoverage * uShallowTintStrength);
+          float opacity = mix(uOpacityShallow,uOpacityDeep,smoothstep(uOpacityDepthStart,uOpacityDepthEnd,vDepth));
+          opacity = mix(opacity, uFoamOpacity, foam) * smoothstep(0.02,0.35,vDepth);
           water = mix(water, vec3(0.015,0.045,0.06), uUnderwater*0.55);
           opacity = mix(opacity, 0.18, uUnderwater);
           gl_FragColor = vec4(water, opacity);
