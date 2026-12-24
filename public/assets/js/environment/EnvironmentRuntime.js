@@ -477,7 +477,7 @@ export class EnvironmentRuntime {
     const forward = new THREE.Vector3();
     this.camera.getWorldDirection(forward);
     forward.y = 0;
-    if (forward.lengthSq() < 0.0001) return;
+    if (forward.lengthSq() < 0.0001) forward.set(0, 0, -1);
     forward.normalize();
     const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
     const direction = new THREE.Vector3();
@@ -490,17 +490,13 @@ export class EnvironmentRuntime {
       const speed = (this.grounded ? 4 : 45) * (this.keys.has('shift') ? (this.grounded ? 10 : 30) : 1) * deltaSeconds;
       if (this.grounded && this.actor) {
         const next = this.actor.position.clone().addScaledVector(direction, speed);
-        const nextOnLand = this.terrain.sampleHeight(next.x, next.z) > 0.1;
-        // If no land was found at spawn, allow travel until land is reached.
-        // Once on land, prevent stepping back into the ocean.
-        if (!this.actorOnLand || nextOnLand) {
-          this.actorOnLand = nextOnLand;
-          next.y = this.terrain.groundHeightAt(next.x, next.z);
-          const offset = next.clone().sub(this.actor.position);
-          this.actor.position.copy(next);
-          this.actor.rotation.y = Math.atan2(-direction.x, -direction.z);
-          this.target.add(offset);
-        }
+        // The lab movement test must not freeze at a shoreline.
+        this.actorOnLand = this.terrain.sampleHeight(next.x, next.z) > 0.1;
+        next.y = this.terrain.groundHeightAt(next.x, next.z);
+        const offset = next.clone().sub(this.actor.position);
+        this.actor.position.copy(next);
+        this.actor.rotation.y = Math.atan2(-direction.x, -direction.z);
+        this.target.add(offset);
       } else this.target.addScaledVector(direction, speed);
     }
     if (this.grounded) return;
