@@ -57,8 +57,11 @@ export class EnvironmentRuntime {
     this.disposed = false;
     this.timer = new THREE.Timer();
 
+    this.grounded = false;
+    this.actor = null;
     this.generate();
     this.focusBeacon();
+    this.createGroundModeControl();
     this.bindControls();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.host);
@@ -213,6 +216,7 @@ export class EnvironmentRuntime {
       detail: Number(this.value('detail') || 5),
       wireframe: Boolean(this.element('wireframe-enabled')?.checked)
     });
+    if (this.grounded) this.spawnGroundActor();
     const world = data.world;
     this.element('world-status').textContent = 'STAGE 1 · ENVIRONMENT RENDERED';
     this.element('world-source-readout').textContent =
@@ -418,6 +422,66 @@ export class EnvironmentRuntime {
     this.renderer.setSize(width, height, false);
   }
 
+  createGroundModeControl() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-outline-light btn-sm';
+    button.textContent = 'Walk mode';
+    button.setAttribute('aria-pressed', 'false');
+    this.host.insertAdjacentElement('beforebegin', button);
+    this.groundModeButton = button;
+    button.addEventListener('click', () => {
+      this.grounded = !this.grounded;
+      this.keys.clear();
+      if (this.grounded) {
+        if (!this.actor) this.createGroundActor();
+        this.spawnGroundActor();
+        this.setZoom(25);
+      } else {
+        this.setZoom(230);
+      }
+      this.actor.visible = this.grounded;
+      button.textContent = this.grounded ? 'Return to flight' : 'Walk mode';
+      button.setAttribute('aria-pressed', String(this.grounded));
+    });
+  }
+
+  createGroundActor() {
+    const actor = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.1, 4, 8),
+      new THREE.MeshStandardMaterial({ color: 0xe8b85d }));
+    body.position.y = 0.87;
+    actor.add(body);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.35, 8),
+      new THREE.MeshStandardMaterial({ color: 0x293c51 }));
+    nose.rotation.x = -Math.PI / 2;
+    nose.position.set(0, 1.15, -0.36);
+    actor.add(nose);
+    actor.visible = false;
+    this.scene.add(actor);
+    this.actor = actor;
+  }
+
+  spawnGroundActor() {
+    if (!this.actor) return;
+    let x = 0, z = 0, found = false;
+    for (let radius = 0; radius <= 6000 && !found; radius += 25) {
+      const count = radius === 0 ? 1 : 24;
+      for (let i = 0; i < count; i++) {
+        const angle = i * Math.PI * 2 / count;
+        const px = radius * Math.cos(angle), pz = radius * Math.sin(angle);
+        if (this.terrain.sampleHeight(px, pz) > 1) {
+          x = px; z = pz; found = true; break;
+        }
+      }
+    }
+    this.actor.position.set(x, this.terrain.groundHeightAt(x, z), z);
+    if (this.grounded) {
+      this.target.copy(this.actor.position);
+      this.target.y += 1.5;
+    }
+  }
+
   updateMovement(deltaSeconds) {
     if (!this.keys.size || deltaSeconds <= 0) return;
     const forward = new THREE.Vector3();
@@ -433,9 +497,19 @@ export class EnvironmentRuntime {
     if (this.keys.has('a') || this.keys.has('arrowleft')) direction.sub(right);
     if (direction.lengthSq() > 0) {
       direction.normalize();
-      const speed = 45 * (this.keys.has('shift') ? 30 : 1) * deltaSeconds;
-      this.target.addScaledVector(direction, speed);
+      const speed = (this.grounded ? 4 : 45) * (this.keys.has('shift') ? (this.grounded ? 2 : 30) : 1) * deltaSeconds;
+      if (this.grounded && this.actor) {
+        const next = this.actor.position.clone().addScaledVector(direction, speed);
+        if (this.terrain.sampleHeight(next.x, next.z) > 0.1) {
+          next.y = this.terrain.groundHeightAt(next.x, next.z);
+          const offset = next.clone().sub(this.actor.position);
+          this.actor.position.copy(next);
+          this.actor.rotation.y = Math.atan2(-direction.x, -direction.z);
+          this.target.add(offset);
+        }
+      } else this.target.addScaledVector(direction, speed);
     }
+    if (this.grounded) return;
     // Vertical flight uses the same base speed and sprint multiplier as horizontal flight.
     const vertical = (this.keys.has('shift') ? 30 : 1) * 45 * deltaSeconds;
     if (this.keys.has('e')) this.target.y += vertical;
@@ -577,6 +651,11 @@ export class EnvironmentRuntime {
   dispose() {
     this.disposed = true;
     this.resizeObserver?.disconnect();
+    this.groundModeButton?.remove();
+    if (this.actor) {
+      this.scene.remove(this.actor);
+      this.actor.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
+    }
     this.terrain.dispose();
     this.sky?.geometry.dispose(); this.sky?.material.dispose();
     this.sunDisc?.geometry.dispose(); this.sunDisc?.material.dispose();
