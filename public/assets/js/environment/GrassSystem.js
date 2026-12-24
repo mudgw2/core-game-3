@@ -12,7 +12,10 @@ export class GrassSystem {
     this.chunks = new Map();
     this.time = 0;
     this.enabled = false;
-    // Full-resolution grass belongs to the active terrain chunk only.\n    // 300k instances matches the supplied Three.js reference demo.\n    this.bladesPerChunk = 300000;\n    this.activeChunkKey = null;
+    // Full-resolution grass belongs to the active terrain chunk only.
+    // 300k instances matches the supplied Three.js reference demo.
+    this.bladesPerChunk = 300000;
+    this.activeChunkKey = null;
 
     this.geometry = this.createBladeGeometry();
     this.material = new THREE.MeshStandardMaterial({
@@ -174,7 +177,19 @@ export class GrassSystem {
     return mesh;
   }
 
-  setActiveChunk(chunkX, chunkZ) {\n    const key = chunkX + ',' + chunkZ;\n    if (this.activeChunkKey === key) {\n      if (!this.chunks.has(key) && this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);\n      return;\n    }\n    if (this.activeChunkKey) {\n      const [oldX, oldZ] = this.activeChunkKey.split(',').map(Number);\n      this.removeChunk(oldX, oldZ);\n    }\n    this.activeChunkKey = key;\n    if (this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);\n  }\n\n  removeChunk(chunkX, chunkZ) {
+  setActiveChunk(chunkX, chunkZ) {
+    const key = chunkX + ',' + chunkZ;
+    if (this.activeChunkKey === key) {
+      if (!this.chunks.has(key) && this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);
+      return;
+    }
+    if (this.activeChunkKey) {
+      const [oldX, oldZ] = this.activeChunkKey.split(',').map(Number);
+      this.removeChunk(oldX, oldZ);
+    }
+    this.activeChunkKey = key;
+    if (this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);
+  }\n\n  removeChunk(chunkX, chunkZ) {
     const key = chunkX + ',' + chunkZ;
     const mesh = this.chunks.get(key);
     if (!mesh) return;
