@@ -1100,13 +1100,10 @@ export class SphericalTerrainGenerator {
     this.environmentGroup = this.mesh = group;
     this.scene.add(group);
 
-    const uwp = String(world.uwp ?? '').toUpperCase();
-    const atmosphereCode = Number.parseInt(uwp[2], 16);
-    const hydrographicsCode = Number.parseInt(uwp[3], 16);
-    const solidWorld = !['gas_giant', 'asteroid'].includes(String(world.type ?? '').toLowerCase());
-    const vegetationAllowed = solidWorld && Number.isFinite(atmosphereCode)
-      && atmosphereCode >= 4 && atmosphereCode <= 9
-      && Number.isFinite(hydrographicsCode) && hydrographicsCode > 0;
+    // Use the already-resolved authoritative UWP parameters. The world record's
+    // display UWP is not guaranteed to be present in every environment response.
+    const vegetationAllowed = p.atmosphere >= 4 && p.atmosphere <= 9
+      && p.hydro > 0 && p.waterAllowed;
     this.grass = new GrassSystem(this.scene, this);
     this.grass.setEnabled(vegetationAllowed);
 
