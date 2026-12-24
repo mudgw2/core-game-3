@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { SphericalTerrainGenerator } from '../../public/assets/js/environment/SphericalTerrain.js';
 
+function settleStreaming(generator, worldX = 0, worldZ = 0) {
+  // Streaming deliberately builds one chunk or distant ring per call.
+  for (let i = 0; i < 64; i++) generator.updateStreaming(worldX, worldZ);
+}
+
 function fixture(overrides = {}) {
   const world = {
     id: 'WLD-TEST', seed: 'WLD-SEED-TEST', name: 'Test World',
@@ -76,7 +81,10 @@ test('UWP hydrographics changes ocean coverage and atmospheric profile changes r
     parameters: { hydrographics_fraction: 0, surface_water_allowed: false }
   }), detail: 2 });
   const wetHeights = Array.from(wet.terrainGeometry.getAttribute('position').array);
-  const dryHeights = Array.from(dry.terrainGeometry.getAttribute('position').array);
+  const dryHeights = [];
+  for (let z = -10000; z <= 10000; z += 500) {
+    for (let x = -10000; x <= 10000; x += 500) dryHeights.push(dry.sampleHeight(x, z));
+  }
   let sampledOcean = false;
   for (let z = -10000; z <= 10000 && !sampledOcean; z += 500) {
     for (let x = -10000; x <= 10000; x += 500) {
@@ -84,8 +92,9 @@ test('UWP hydrographics changes ocean coverage and atmospheric profile changes r
     }
   }
   assert.ok(sampledOcean, '50% hydrographics should produce water in the sampled regional surface');
-  assert.ok(dryHeights.every((value, index) => index % 3 !== 1 || value >= 0));
+  assert.ok(dryHeights.every(value => value >= 0), 'a world with no surface water must not generate submerged terrain');
   assert.equal(dry.metrics.hydrographicsFraction, 0);
+  assert.equal([...dry.waterMeshes][0].geometry.getAttribute('position').count, 0, 'a dry world must not emit water vertices');
   wet.dispose(); dry.dispose();
 });
 
@@ -93,8 +102,9 @@ test('scene remains metre-scale and places the beacon on sampled ground', () => 
   const scene = new THREE.Scene();
   const generator = new SphericalTerrainGenerator(scene);
   const metrics = generator.generate({ worldData: fixture(), detail: 4 });
+  settleStreaming(generator);
   assert.equal(metrics.unit, 'metre');
-  assert.equal(metrics.chunkWidthMetres, 600);
+  assert.equal(metrics.chunkWidthMetres, 1200);
   assert.equal(metrics.playableWidthMetres, 4200);
   assert.equal(metrics.loadedWidthMetres, 4200);
   assert.equal(metrics.loadedChunks, 49);
@@ -116,10 +126,13 @@ test('scene remains metre-scale and places the beacon on sampled ground', () => 
 test('streamed neighbouring chunks have exactly matching shared edges', () => {
   const generator = new SphericalTerrainGenerator(new THREE.Scene());
   generator.generate({ worldData: fixture(), detail: 3 });
-  assert.equal(generator.chunks.size, 49);
+  assert.equal(generator.chunks.size, 1, 'generation creates the nearest chunk first');
+  settleStreaming(generator);
+  assert.equal(generator.chunks.size, 49, 'streaming fills the initial 7×7 chunk window');
   const initialKeys = new Set(generator.chunks.keys());
-  generator.updateStreaming(650, 0);
-  assert.equal(generator.chunks.size, 49);
+  generator.updateStreaming(1250, 0);
+  settleStreaming(generator, 1250, 0);
+  assert.equal(generator.chunks.size, 49, 'streaming maintains a 7×7 window after moving into the next chunk');
   assert.ok(![...initialKeys].every(key => generator.chunks.has(key)));
   assert.ok(generator.chunks.has('4,-1'));
   assert.equal(generator.lodGroups.length, 4);
