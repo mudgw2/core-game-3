@@ -690,58 +690,6 @@ export class SphericalTerrainGenerator {
     };
   }
 
-  resolveGeography(geography) {
-    const map = geography?.map;
-    const cells = Array.isArray(map?.hexes) ? map.hexes : [];
-    const columns = Number(map?.columns), rows = Number(map?.rows);
-    const scaleKm = Number(map?.hex_scale_km);
-    if (!Number.isInteger(columns) || !Number.isInteger(rows) ||
-        columns < 1 || rows < 1 || !(scaleKm > 0) || cells.length === 0) {
-      throw new Error('Authoritative geography hex map is missing or invalid.');
-    }
-    const byAxial = new Map();
-    for (const cell of cells) {
-      const q = Number(cell?.q), r = Number(cell?.r);
-      if (!Number.isInteger(q) || !Number.isInteger(r) ||
-          q < 0 || q >= columns || r < 0 || r >= rows ||
-          typeof cell.water !== 'boolean') {
-        throw new Error('Authoritative geography contains an invalid hex cell.');
-      }
-      byAxial.set(q + ':' + r, cell);
-    }
-    if (byAxial.size !== columns * rows) {
-      throw new Error('Authoritative geography hex map is incomplete.');
-    }
-    return { columns, rows, radiusMetres: scaleKm * 500, byAxial };
-  }
-
-  geographyAt(x, z) {
-    const map = this.geographyMap;
-    if (!map) return null;
-    // Geography uses pointy-top axial hexes. The map is centred on the
-    // workbench origin; hex_scale_km is interpreted as point-to-point width.
-    const radius = map.radiusMetres;
-    const localX = x / radius, localZ = z / radius;
-    const fractionalR = (2 / 3) * localZ;
-    const fractionalQ = localX / Math.sqrt(3) - fractionalR / 2;
-    const fractionalS = -fractionalQ - fractionalR;
-    let q = Math.round(fractionalQ), r = Math.round(fractionalR), s = Math.round(fractionalS);
-    const qError = Math.abs(q - fractionalQ), rError = Math.abs(r - fractionalR), sError = Math.abs(s - fractionalS);
-    if (qError > rError && qError > sError) q = -r - s;
-    else if (rError > sError) r = -q - s;
-    const centerQ = (map.columns - 1) / 2, centerR = (map.rows - 1) / 2;
-    const cellQ = q + Math.round(centerQ), cellR = r + Math.round(centerR);
-    const cell = map.byAxial.get(cellQ + ':' + cellR);
-    if (!cell) return null;
-    const centerX = Math.sqrt(3) * radius * (q + r / 2);
-    const centerZ = 1.5 * radius * r;
-    const dx = x - centerX, dz = z - centerZ;
-    const edgeDistance = Math.sqrt(3) * radius / 2 -
-      Math.max(Math.abs(dx), Math.abs(0.5 * dx + Math.sqrt(3) * 0.5 * dz),
-        Math.abs(-0.5 * dx + Math.sqrt(3) * 0.5 * dz));
-    return { cell, edgeDistance };
-  }
-
   generate({ worldData, detail = 5, wireframe = false } = {}) {
     const world = worldData?.world, geography = worldData?.geography, definition = worldData?.terrain;
     if (!world || !geography || !definition) throw new Error('World, geography, and terrain records are required.');
@@ -764,7 +712,6 @@ export class SphericalTerrainGenerator {
     // key. The seed string itself is not re-derived or replaced.
     this.seed = this.hash(seedText);
     this.parameters = this.resolveParameters(definition, world);
-    this.geographyMap = this.resolveGeography(geography);
     this.wireframe = Boolean(wireframe);
     const p = this.parameters;
     const waterThreshold = p.waterAllowed ? 1 - 2 * p.hydro : Infinity;
@@ -833,32 +780,18 @@ export class SphericalTerrainGenerator {
       // a deep negative value on the other, creating cliff-like shorelines.
       const coastSpan = Math.max(0.12, Math.min(0.45, (1 - waterThreshold) * 0.42));
       const signedCoast = waterThreshold - continental;
-      const proceduralLandSignal = !p.waterAllowed
+      const landSignal = !p.waterAllowed
         ? 1
         : THREE.MathUtils.smoothstep(signedCoast, 0, coastSpan);
-      const proceduralOceanSignal = p.waterAllowed
+      const oceanSignal = p.waterAllowed
         ? THREE.MathUtils.smoothstep(-signedCoast, 0, Math.max(0.08, 1 - waterThreshold))
         : 0;
-      const geographySample = this.geographyAt(x, z);
-      // The server's hex classification owns macro land/ocean placement.
-      // Procedural continental noise remains the fallback beyond the supplied
-      // map, while a narrow feather keeps neighbouring hex boundaries usable.
-      const geographyFeather = 2200;
-      const geographyLandSignal = geographySample
-        ? THREE.MathUtils.smoothstep(
-            geographySample.edgeDistance * (geographySample.cell.water ? -1 : 1),
-            -geographyFeather,
-            geographyFeather
-          )
-        : proceduralLandSignal;
-      const landSignal = p.waterAllowed ? geographyLandSignal : 1;
-      const oceanSignal = p.waterAllowed ? 1 - landSignal : 0;
       const islandLandSignal = p.hydro >= 1 ? spawnLandInfluence : 0;
       const blendedLandSignal = Math.max(landSignal, islandLandSignal);
-      if (p.waterAllowed && landSignal < 0.5 && islandLandSignal < 0.5) {
-        const depth = p.oceanDepthMetres * Math.max(oceanSignal, proceduralOceanSignal * 0.15);
+      if (p.waterAllowed && signedCoast <= 0 && islandLandSignal < 0.5) {
+        const depth = p.oceanDepthMetres * oceanSignal;
         const seabedVariation = region * 1.4 + detailNoise * 0.35;
-        return Math.min(-0.05, -depth + seabedVariation * Math.max(oceanSignal, 0.15));
+        return Math.min(-0.05, -depth + seabedVariation * oceanSignal);
       }
       const mountainRegion = THREE.MathUtils.smoothstep(mountainRegionNoise, -0.42, 0.48);
       const mountainSignal = Math.pow(
