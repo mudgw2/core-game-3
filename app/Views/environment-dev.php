@@ -15,7 +15,8 @@ $bundleReady = is_file($bundlePath);
 <script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-14"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
-<section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>\n<div id="environment-loading" class="environment-loading" role="status" aria-live="polite" aria-label="Environment loading progress"><div class="environment-loading-track"><span id="environment-loading-fill"></span></div><span id="environment-loading-label">RESOLVING WORLD</span></div>
+<section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
+<div id="environment-loading" class="environment-loading" role="status" aria-live="polite" aria-label="Environment loading progress"><div class="environment-loading-track"><span id="environment-loading-fill"></span></div><span id="environment-loading-label">RESOLVING WORLD</span></div>
 <header class="stage-header"><a class="core-mark" href="/core-game-3/">CORE <span>3.0</span></a><div class="stage-meta"><span>ENVIRONMENT DEVELOPMENT</span><span>BUILD <?= $build ?></span><span>THREE r<?= substr($version, 2) ?></span></div></header>
 <aside class="performance-overlay" aria-label="Live rendering performance">
 <div class="performance-heading"><span>RENDER TELEMETRY</span><span class="performance-heading-actions"><span class="performance-live">LIVE</span><button id="perf-copy" type="button">COPY</button></span></div>
@@ -66,4 +67,20 @@ $bundleReady = is_file($bundlePath);
 <summary><span class="group-name">Water &amp; Surface</span><span class="group-meta">05 · MATERIAL</span></summary>
 <div class="control-section water-editor-section"><p class="control-hint">Tune the water shader live. Changes apply live. Save to Server to update the default water configuration.</p><div id="water-editor-controls"></div></div>
 </details><footer class="controls-footer"><div id="world-stats">CORE world metrics will appear after resolution.</div><a href="/core-game-3/roadmap.php">DEVELOPMENT ROADMAP ↗</a></footer>
-</aside></main><script>\n(() => {\n  const meter = document.getElementById("environment-loading");\n  const fill = document.getElementById("environment-loading-fill");\n  const label = document.getElementById("environment-loading-label");\n  window.addEventListener("core-environment-progress", event => {\n    const { percent = 0, complete = false } = event.detail || {};\n    fill.style.width = Math.max(0, Math.min(100, percent)) + "%";\n    meter.setAttribute("aria-valuenow", String(percent));\n    label.textContent = complete ? "ENVIRONMENT READY" : "BUILDING ENVIRONMENT · " + percent + "%";\n    meter.classList.toggle("is-complete", complete);\n  });\n  meter.setAttribute("role", "progressbar");\n  meter.setAttribute("aria-valuemin", "0");\n  meter.setAttribute("aria-valuemax", "100");\n})();\n</script></body></html>
+</aside></main><script>
+(() => {
+  const meter = document.getElementById("environment-loading");
+  const fill = document.getElementById("environment-loading-fill");
+  const label = document.getElementById("environment-loading-label");
+  window.addEventListener("core-environment-progress", event => {
+    const { percent = 0, complete = false } = event.detail || {};
+    fill.style.width = Math.max(0, Math.min(100, percent)) + "%";
+    meter.setAttribute("aria-valuenow", String(percent));
+    label.textContent = complete ? "ENVIRONMENT READY" : "BUILDING ENVIRONMENT · " + percent + "%";
+    meter.classList.toggle("is-complete", complete);
+  });
+  meter.setAttribute("role", "progressbar");
+  meter.setAttribute("aria-valuemin", "0");
+  meter.setAttribute("aria-valuemax", "100");
+})();
+</script></body></html>
