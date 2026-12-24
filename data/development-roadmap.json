@@ -102,7 +102,7 @@
             "title": "Player ground contact and navigation",
             "area": "Player / Physics",
             "phase": "Phase 1 — Active",
-            "status": "planned",
+            "status": "needs_testing",
             "priority": "high",
             "blocksEnvironment": true,
             "description": "Make the player move reliably through the environment before adding advanced world systems.",
@@ -113,7 +113,8 @@
                 "Camera orbit and zoom remain independent of player movement.",
                 "Movement behavior is checked in the integrated browser scene."
             ],
-            "section": "environment"
+            "section": "environment",
+            "notes": "Initial grounded test actor and walk/flight toggle committed in EnvironmentRuntime.js. Walk uses terrain height queries, dry-ground checks and slope following; free flight remains available. Browser and automated verification pending. Blocker collision and full avatar integration remain outstanding."
         },
         {
             "id": "environment-runtime-acceptance",
@@ -387,7 +388,7 @@
                 "No shoreline mesh, water shader, chunk size, terrain resolution, or camera behavior changes.",
                 "Run JavaScript and PHP test suites, then verify the actual browser terrain profile and visual result."
             ],
-            "notes": "Patch adds an authoritative starting_region policy for worlds with partial hydrographics (50% target land fraction, 6.5 km full-influence radius, 24 km transition radius). The terrain sampler calibrates the local sea-level threshold against actual sampled elevations across the 7×7 playable chunk footprint; outside the transition the original UWP threshold is restored. Diagnostic land/ocean counts now use actual sampled height relative to sea level. Automated and browser verification pending. Follow-up diagnostic now reports fixed calibration and current loaded footprints separately; browser verification pending."
+            "notes": "Patch adds an authoritative starting_region policy for worlds with partial hydrographics (50% target land fraction, 6.5 km full-influence radius, 24 km transition radius). The terrain sampler calibrates the local sea-level threshold against actual sampled elevations across the 7×7 playable chunk footprint; outside the transition the original UWP threshold is restored. Diagnostic land/ocean counts now use actual sampled height relative to sea level. Automated and browser verification pending. Follow-up diagnostic now reports fixed calibration and current loaded footprints separately; browser verification pending. Latest diagnostic: 614/1225 land samples (50.12%) for A5663100; numerical target met for this seed, visual acceptance pending."
         }
     ]
 }
