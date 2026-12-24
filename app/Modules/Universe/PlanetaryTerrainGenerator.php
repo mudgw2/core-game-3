@@ -65,6 +65,14 @@ final class PlanetaryTerrainGenerator
                     'mountain_threshold' => (int)$environment['atmosphere_code'] >= 10 ? 0.56 : 0.62,
                     'hill_threshold' => (int)$environment['atmosphere_code'] >= 10 ? 0.10 : 0.14,
                     'spawn_land' => $spawnLand,
+                    'starting_region' => $surfaceHydrographics > 0.0 && $surfaceHydrographics < 1.0
+                        ? [
+                            'model' => 'balanced_land_ocean_v1',
+                            'target_land_fraction' => 0.5,
+                            'radius_km' => 6.5,
+                            'transition_radius_km' => 24.0,
+                        ]
+                        : null,
                 ],
             ],
             'modifications' => [],
