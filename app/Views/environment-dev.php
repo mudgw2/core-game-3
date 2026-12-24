@@ -10,9 +10,9 @@ $bundleReady = is_file($bundlePath);
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Environment Workbench</title>
-<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261224-09">
+<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261224-10">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-09"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-10"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -33,26 +33,37 @@ $bundleReady = is_file($bundlePath);
 <div id="environment-error" role="alert" hidden></div>
 <?php endif; ?></section>
 <aside class="environment-controls"><header class="controls-heading"><p class="eyebrow">CORE / WORLD SYSTEMS</p><h1>Environment Lab</h1><p>Seeded planetary terrain driven by CORE's authoritative UWP, terrain seed, and versioned generation parameters.</p></header>
-<section class="control-section"><div class="section-title"><h2>Authoritative world</h2><span>01</span></div>
+<details class="control-group" open>
+<summary><span class="group-name">World &amp; Generation</span><span class="group-meta">01 · PLANET</span></summary>
+<div class="control-section">
 <label>Universe seed<input id="world-seed" type="text" value="1337" maxlength="120"></label>
 <label>Test UWP <input id="test-uwp" type="text" value="A5663100" maxlength="8" placeholder="B55531F0" pattern="[A-Fa-fXx][0-9A-Fa-f]{7}" autocomplete="off"></label>
 <p class="control-hint">Optional test override: starport + size, atmosphere, hydrographics, population, government, law and tech (hex). Leave blank to use the generated world UWP. This changes only the preview, not saved universe data.</p>
 <label>Star system<input id="system-number" type="number" min="1" max="100" value="1"></label>
 <label>World orbital slot<input id="world-slot" type="number" min="1" max="32" value="1"></label>
+<button id="generate-world" class="primary-action" type="button">Resolve CORE world</button>
+<div id="uwp-summary" class="world-data-summary">Awaiting authoritative UWP profile.</div>
+</div></details><details class="control-group">
+<summary><span class="group-name">Camera &amp; Navigation</span><span class="group-meta">02 · VIEW</span></summary>
+<div class="control-section">
 <label>Terrain detail <output id="detail-value">5 / 8</output><input id="detail" type="range" min="2" max="8" value="5"></label>
 <label class="zoom-control">Camera zoom <output id="zoom-value">230 m</output><input id="zoom-distance" type="range" min="25" max="900" step="1" value="230"><span class="zoom-actions"><button id="zoom-in" class="secondary-action" type="button" aria-label="Zoom in">Zoom in +</button><button id="zoom-out" class="secondary-action" type="button" aria-label="Zoom out">Zoom out −</button><button id="reset-view" class="secondary-action" type="button">Reset camera</button></span></label>
 <button id="surface-mode" class="primary-action" type="button">Enter surface mode</button>
 <p class="control-hint">Keyboard flight controls are shown along the bottom of the viewport. Hold Shift to sprint in every direction. Terrain streams around your position.</p>
-<button id="generate-world" class="primary-action" type="button">Resolve CORE world</button>
-<div id="uwp-summary" class="world-data-summary">Awaiting authoritative UWP profile.</div></section>
-<section class="control-section"><div class="section-title"><h2>Scene visibility</h2><span>02</span></div>
+</div></details><details class="control-group">
+<summary><span class="group-name">Visuals &amp; Lighting</span><span class="group-meta">03 · SCENE</span></summary>
+<div class="control-section">
 <label>Time of day <output id="time-value">14:00</output><input id="time-of-day" type="range" min="0" max="24" value="14"></label>
 <label>Fog distance <output id="fog-value">220</output><input id="fog-distance" type="range" min="40" max="600" value="220"></label>
 <label class="toggle-row"><span>Atmospheric fog</span><input id="fog-enabled" type="checkbox"></label>
-<label class="toggle-row"><span>Wireframe terrain</span><input id="wireframe-enabled" type="checkbox"></label></section>
-<section class="control-section"><div class="section-title"><h2>Environment effects</h2><span>03</span></div>
+<label class="toggle-row"><span>Wireframe terrain</span><input id="wireframe-enabled" type="checkbox"></label>
+</div></details><details class="control-group">
+<summary><span class="group-name">Weather &amp; Wind</span><span class="group-meta">04 · CLIMATE</span></summary>
+<div class="control-section">
 <label>Weather<select id="weather-type"><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select></label>
-<label>Wind strength <output id="wind-value">0</output><input id="wind-strength" type="range" min="0" max="100" value="0"></label></section>
-<section class="control-section water-editor-section"><div class="section-title"><h2>Water material</h2><span>04</span></div><p class="control-hint">Tune the water shader live. Changes apply live. Save to Server to update the default water configuration.</p><div id="water-editor-controls"></div></section>
-<footer class="controls-footer"><div id="world-stats">CORE world metrics will appear after resolution.</div><a href="/core-game-3/roadmap.php">DEVELOPMENT ROADMAP ↗</a></footer>
+<label>Wind strength <output id="wind-value">0</output><input id="wind-strength" type="range" min="0" max="100" value="0"></label>
+</div></details><details class="control-group">
+<summary><span class="group-name">Water &amp; Surface</span><span class="group-meta">05 · MATERIAL</span></summary>
+<div class="control-section water-editor-section"><p class="control-hint">Tune the water shader live. Changes apply live. Save to Server to update the default water configuration.</p><div id="water-editor-controls"></div></div>
+</details><footer class="controls-footer"><div id="world-stats">CORE world metrics will appear after resolution.</div><a href="/core-game-3/roadmap.php">DEVELOPMENT ROADMAP ↗</a></footer>
 </aside></main></body></html>
