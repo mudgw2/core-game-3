@@ -50,3 +50,8 @@ html,body{width:100%;height:100%;margin:0;background:#0a1115;color:#e6ece9;font-
 .performance-heading-actions button{pointer-events:auto;border:1px solid rgba(205,220,211,.25);border-radius:3px;background:rgba(180,198,188,.08);color:#dce6e0;padding:3px 7px;font:8px/1.2 ui-monospace,monospace;letter-spacing:.1em;cursor:pointer}
 .performance-heading-actions button:hover{background:rgba(180,198,188,.18);border-color:rgba(205,220,211,.5)}
 .performance-heading-actions button:focus-visible{outline:1px solid #e4d0a5;outline-offset:2px}
+
+/* The legend is click-through; its interactive control must receive clicks. */
+.flight-controls #ground-mode{pointer-events:auto;cursor:pointer}
+.flight-controls #ground-mode:disabled{cursor:wait;opacity:.65}
+.flight-controls #ground-mode[aria-pressed="true"]{border-color:#d4bc8c;color:#f0dfbd}
