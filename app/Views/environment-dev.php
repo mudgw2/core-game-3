@@ -53,5 +53,6 @@ $bundleReady = is_file($bundlePath);
 <section class="control-section"><div class="section-title"><h2>Environment effects</h2><span>03</span></div>
 <label>Weather<select id="weather-type"><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select></label>
 <label>Wind strength <output id="wind-value">0</output><input id="wind-strength" type="range" min="0" max="100" value="0"></label></section>
-<section class="control-section water-editor-section"><div class="section-title"><h2>Water material</h2><span>04</span></div><p class="control-hint">Tune the water shader live. Changes apply live. Save to Server to update the default water configuration.</p><div id="water-editor-controls"></div></section>\n<footer class="controls-footer"><div id="world-stats">CORE world metrics will appear after resolution.</div><a href="/core-game-3/roadmap.php">DEVELOPMENT ROADMAP ↗</a></footer>
+<section class="control-section water-editor-section"><div class="section-title"><h2>Water material</h2><span>04</span></div><p class="control-hint">Tune the water shader live. Changes apply live. Save to Server to update the default water configuration.</p><div id="water-editor-controls"></div></section>
+<footer class="controls-footer"><div id="world-stats">CORE world metrics will appear after resolution.</div><a href="/core-game-3/roadmap.php">DEVELOPMENT ROADMAP ↗</a></footer>
 </aside></main></body></html>
