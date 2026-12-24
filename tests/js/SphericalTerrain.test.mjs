@@ -27,7 +27,15 @@ function fixture(overrides = {}) {
   const terrainWorldId = overrides.terrainWorldId || world.id;
   return {
     world,
-    geography: { planet: { radius_km: 4000 } },
+    geography: {
+      planet: { radius_km: 4000 },
+      map: {
+        coordinate_system: 'axial_hex_grid', columns: 20, rows: 16, hex_scale_km: 50,
+        hexes: Array.from({ length: 320 }, (_, index) => ({
+          q: index % 20, r: Math.floor(index / 20), water: false, terrain: 'plains', elevation_index: 0.1
+        }))
+      }
+    },
     terrain: {
       world: { id: terrainWorldId, seed: world.seed, terrain_seed: terrainSeed, radius_km: 4000 },
       generator: { version: 3, model: 'spherical_domain_warped_fractal_noise', parameters }
@@ -47,6 +55,22 @@ test('terrain generation is deterministic for identical seed, UWP and generator 
     Array.from(b.terrainGeometry.getAttribute('position').array)
   );
   a.dispose(); b.dispose();
+});
+
+test('authoritative geography hexes determine macro land and ocean coverage', () => {
+  const makeWorldData = water => {
+    const data = fixture();
+    data.geography.map.hexes = data.geography.map.hexes.map(cell => ({ ...cell, water }));
+    return data;
+  };
+  const land = new SphericalTerrainGenerator(new THREE.Scene());
+  const ocean = new SphericalTerrainGenerator(new THREE.Scene());
+  land.generate({ worldData: makeWorldData(false), detail: 2 });
+  ocean.generate({ worldData: makeWorldData(true), detail: 2 });
+  assert.ok(land.sampleHeight(0, 0) >= 0, 'a dry authoritative centre hex must produce land');
+  assert.ok(ocean.sampleHeight(0, 0) < 0, 'a water authoritative centre hex must produce ocean');
+  assert.notEqual(land.sampleHeight(0, 0), ocean.sampleHeight(0, 0));
+  land.dispose(); ocean.dispose();
 });
 
 test('different authoritative terrain seeds produce different terrain', () => {
