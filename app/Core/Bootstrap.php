@@ -61,7 +61,7 @@ final class Bootstrap
             } elseif ($method === 'GET' && $path === '/dev/environment') {
                 header('Content-Type: text/html; charset=utf-8');
                 require $root . '/app/Views/environment-dev.php';
-            } elseif ($method === 'GET' && $path === '/environment-world.php') {
+            } elseif (in_array($method, ['GET', 'POST'], true) && $path === '/water-config.php') {\n                (new WaterConfigController($root))->handle($method);\n            } elseif ($method === 'GET' && $path === '/environment-world.php') {
                 (new EnvironmentWorldDataController())->show();
             } elseif ($method === 'GET' && $path === '/roadmap') {
                 (new RoadmapController($root))->show();
