@@ -428,6 +428,8 @@ export class EnvironmentRuntime {
     this.groundModeButton = button;
     button.addEventListener('click', () => {
       this.grounded = !this.grounded;
+      button.textContent = this.grounded ? 'Return to flight' : 'Walk mode';
+      button.setAttribute('aria-pressed', String(this.grounded));
       this.keys.clear();
       if (this.grounded) {
         if (!this.actor) this.createGroundActor();
@@ -436,9 +438,7 @@ export class EnvironmentRuntime {
       } else {
         this.setZoom(230);
       }
-      this.actor.visible = this.grounded;
-      button.textContent = this.grounded ? 'Return to flight' : 'Walk mode';
-      button.setAttribute('aria-pressed', String(this.grounded));
+      if (this.actor) this.actor.visible = this.grounded;
     });
   }
 
@@ -460,22 +460,11 @@ export class EnvironmentRuntime {
 
   spawnGroundActor() {
     if (!this.actor) return;
-    let x = 0, z = 0, found = false;
-    for (let radius = 0; radius <= 6000 && !found; radius += 25) {
-      const count = radius === 0 ? 1 : 24;
-      for (let i = 0; i < count; i++) {
-        const angle = i * Math.PI * 2 / count;
-        const px = radius * Math.cos(angle), pz = radius * Math.sin(angle);
-        if (this.terrain.sampleHeight(px, pz) > 1) {
-          x = px; z = pz; found = true; break;
-        }
-      }
-    }
-    this.actor.position.set(x, this.terrain.groundHeightAt(x, z), z);
-    if (this.grounded) {
-      this.target.copy(this.actor.position);
-      this.target.y += 1.5;
-    }
+    // Start at the current camera target, without scanning kilometres of terrain.
+    const x = this.target.x, z = this.target.z;
+    const y = this.terrain.groundHeightAt(x, z);
+    this.actor.position.set(x, y, z);
+    this.target.set(x, y + 1.5, z);
   }
 
   updateMovement(deltaSeconds) {
@@ -647,7 +636,7 @@ export class EnvironmentRuntime {
   dispose() {
     this.disposed = true;
     this.resizeObserver?.disconnect();
-    this.groundModeButton?.remove();
+    // The keyboard controls button belongs to the PHP view.
     if (this.actor) {
       this.scene.remove(this.actor);
       this.actor.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
