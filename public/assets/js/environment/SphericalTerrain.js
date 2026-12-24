@@ -480,7 +480,9 @@ export class SphericalTerrainGenerator {
       waterVertices: waterVertexCount, waterTriangles: waterIndices.length / 3, coastalChunk,
       terrainSegments, minRawHeight, maxRawHeight
     });
-    this.grass?.createChunk(chunkX, chunkZ);
+    if (chunkX === this.centerChunkX && chunkZ === this.centerChunkZ) {
+      this.grass?.setActiveChunk(chunkX, chunkZ);
+    }
     if (!this.terrainGeometry) this.terrainGeometry = geometry;
   }
 
@@ -538,6 +540,9 @@ export class SphericalTerrainGenerator {
     if (centerX !== this.centerChunkX || centerZ !== this.centerChunkZ) {
       this.scheduleStreaming(centerX, centerZ);
     }
+    // Grass is rendered only for the player's current terrain chunk.
+    // If it is still streaming, createChunk() activates it when terrain is ready.
+    this.grass?.setActiveChunk(centerX, centerZ);
 
     const streamStarted = performance.now();
     let createdChunks = 0;
