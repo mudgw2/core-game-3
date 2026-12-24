@@ -423,12 +423,8 @@ export class EnvironmentRuntime {
   }
 
   createGroundModeControl() {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn btn-outline-light btn-sm';
-    button.textContent = 'Walk mode';
-    button.setAttribute('aria-pressed', 'false');
-    this.host.insertAdjacentElement('beforebegin', button);
+    const button = document.getElementById('ground-mode');
+    if (!button) return;
     this.groundModeButton = button;
     button.addEventListener('click', () => {
       this.grounded = !this.grounded;
