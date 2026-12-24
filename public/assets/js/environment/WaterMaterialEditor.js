@@ -75,7 +75,7 @@ export class WaterMaterialEditor {
       const uniform = uniforms[uniformName];
       if (!uniform) continue;
       const value = this.config[key];
-      if (key.endsWith('Color')) uniform.value.set(value);
+      if (key.endsWith('Color') || key === 'shallowTint') uniform.value.set(value);
       else uniform.value = value;
     }
   }
