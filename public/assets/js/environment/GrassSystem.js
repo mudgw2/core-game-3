@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 /**
- * Deterministic, chunk-streamed grass for suitable terrestrial worlds.
- * Each chunk owns one InstancedMesh; blades are generated from the
- * authoritative terrain seed and world coordinates.
+ * Chunk-streamed, GPU-animated grass.
+ * Each blade is a five-segment tapered strip; per-blade data lives in
+ * InstancedBufferGeometry attributes and wind deformation stays on the GPU.
  */
 export class GrassSystem {
   constructor(scene, terrain) {
@@ -13,44 +13,77 @@ export class GrassSystem {
     this.time = 0;
     this.enabled = false;
     this.bladesPerChunk = 1450;
-    this.geometry = new THREE.BufferGeometry();
-    // Two crossed, tapered cards form a readable blade from every approach.
-    const positions = [
-      0,0,0,  -0.055,0.52,0,  0,1,0,
-      0,0,0,   0,1,0,          0.055,0.52,0,
-      0,0,0,   0,0.52,-0.055,  0,1,0,
-      0,0,0,   0,1,0,          0,0.52,0.055
-    ];
-    this.geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    this.geometry.computeVertexNormals();
+
+    this.geometry = this.createBladeGeometry();
     this.material = new THREE.MeshStandardMaterial({
-      color: 0xffffff, vertexColors: false, roughness: 0.92, metalness: 0,
+      color: 0xffffff,
+      roughness: 0.96,
+      metalness: 0,
       side: THREE.DoubleSide
     });
+
     this.material.onBeforeCompile = shader => {
       shader.uniforms.uGrassTime = { value: this.time };
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <common>',
-        '#include <common>\nuniform float uGrassTime;'
-      );
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-         #ifdef USE_INSTANCING
-           vec2 grassWorld = instanceMatrix[3].xz;
-         #else
-           vec2 grassWorld = vec2(0.0);
-         #endif
-         float grassPhase = dot(grassWorld, vec2(0.013, 0.017));
-         transformed.x += sin(uGrassTime * 1.35 + grassPhase) * transformed.y * 0.075;
-         transformed.z += cos(uGrassTime * 1.08 + grassPhase * 1.31) * transformed.y * 0.045;`
-      );
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          uniform float uGrassTime;
+          attribute vec3 aGrassOffset;
+          attribute float aGrassHeight;
+          attribute float aGrassWidth;
+          attribute float aGrassPhase;
+          attribute float aGrassYaw;
+          attribute vec3 aGrassColor;
+          attribute vec2 aGrassLean;
+          attribute float aTip;
+          varying vec3 vGrassColor;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          float c = cos(aGrassYaw);
+          float s = sin(aGrassYaw);
+          vec2 bladeXZ = vec2(position.x * c - position.z * s,
+                              position.x * s + position.z * c) * aGrassWidth;
+          vec2 worldXZ = aGrassOffset.xz + bladeXZ;
+          float gustA = sin(uGrassTime * 1.35 + dot(worldXZ, vec2(0.0041, 0.0033)) + aGrassPhase);
+          float gustB = sin(uGrassTime * 0.72 + dot(worldXZ, vec2(-0.0027, 0.0052)) + aGrassPhase * 1.7);
+          vec2 wind = vec2(gustA, gustB) * 0.20 + aGrassLean * 0.12;
+          float bend = aTip * aTip;
+          transformed.x = aGrassOffset.x + bladeXZ.x + wind.x * aGrassHeight * bend;
+          transformed.z = aGrassOffset.z + bladeXZ.y + wind.y * aGrassHeight * bend;
+          transformed.y = aGrassOffset.y + position.y * aGrassHeight;
+          vGrassColor = aGrassColor;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          diffuseColor.rgb *= vGrassColor;`);
       this.shader = shader;
     };
-    this.material.customProgramCacheKey = () => 'core-instanced-grass-wind-v1';
+    this.material.customProgramCacheKey = () => 'core-grass-segmented-instanced-wind-v2';
   }
 
-  setEnabled(enabled) { this.enabled = Boolean(enabled); }
+  createBladeGeometry() {
+    const geometry = new THREE.InstancedBufferGeometry();
+    const positions = [];
+    const tips = [];
+    const indices = [];
+    const segments = 5;
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const width = 0.052 * Math.pow(1 - t, 0.82) + 0.0015;
+      positions.push(-width, t, 0, width, t, 0);
+      tips.push(t, t);
+      if (i < segments) {
+        const a = i * 2;
+        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('aTip', new THREE.Float32BufferAttribute(tips, 1));
+    geometry.setIndex(indices);
+    geometry.instanceCount = 0;
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+
+  setEnabled(enabled) {
+    this.enabled = Boolean(enabled);
+  }
 
   hash(x, z, salt = 0) {
     let value = (this.terrain.seed ^ Math.imul(x | 0, 0x1f123bb5) ^
@@ -63,53 +96,79 @@ export class GrassSystem {
   createChunk(chunkX, chunkZ) {
     const key = chunkX + ',' + chunkZ;
     if (!this.enabled || this.chunks.has(key)) return null;
+
     const width = this.terrain.chunkWidth;
-    const baseX = chunkX * width, baseZ = chunkZ * width;
-    const candidates = [];
-    const palette = [
-      new THREE.Color(0x506f36), new THREE.Color(0x668744),
-      new THREE.Color(0x78934b), new THREE.Color(0x8b9a58),
-      new THREE.Color(0x405e32)
-    ];
+    const baseX = chunkX * width;
+    const baseZ = chunkZ * width;
     const hillLimit = this.terrain.parameters.hillHeightMetres;
-    const step = Math.sqrt((width * width) / this.bladesPerChunk);
-    const columns = Math.ceil(width / step);
+    const palette = [
+      new THREE.Color(0x496b32), new THREE.Color(0x5f813b),
+      new THREE.Color(0x739348), new THREE.Color(0x879b55),
+      new THREE.Color(0x3f602d)
+    ];
+    const count = this.bladesPerChunk;
+    const columns = Math.ceil(Math.sqrt(count));
+    const step = width / columns;
+    const attributes = {
+      offset: [], height: [], bladeWidth: [], phase: [], yaw: [],
+      color: [], lean: []
+    };
+
     for (let row = 0; row < columns; row++) {
       for (let col = 0; col < columns; col++) {
         const cell = row * columns + col;
-        if (this.hash(chunkX * 10000 + col, chunkZ * 10000 + row, 0x9e37) > 0.92) continue;
-        const x = baseX + (col + this.hash(cell, chunkX, 0x1234)) * step;
-        const z = baseZ + (row + this.hash(cell, chunkZ, 0x5678)) * step;
-        const height = this.terrain.sampleHeight(x, z);
-        if (height < 0.8 || height > hillLimit * 1.35) continue;
+        if (cell >= count) continue;
+        const chance = this.hash(chunkX * 10000 + col, chunkZ * 10000 + row, 0x9e37);
+        if (chance > 0.94) continue;
+
+        const x = baseX + (col + 0.12 + this.hash(cell, chunkX, 0x1234) * 0.76) * step;
+        const z = baseZ + (row + 0.12 + this.hash(cell, chunkZ, 0x5678) * 0.76) * step;
+        const ground = this.terrain.sampleHeight(x, z);
+        if (ground < 0.8 || ground > hillLimit * 1.35) continue;
+
         const slopeX = this.terrain.sampleHeight(x + 3, z) - this.terrain.sampleHeight(x - 3, z);
         const slopeZ = this.terrain.sampleHeight(x, z + 3) - this.terrain.sampleHeight(x, z - 3);
         if (Math.hypot(slopeX, slopeZ) > 18) continue;
+
+        const curvature = (x * x + z * z) / (2 * this.terrain.planetRadiusMetres);
         const roll = this.hash(cell, chunkX + chunkZ, 0xabc1);
-        const scale = 0.62 + this.hash(cell, chunkZ, 0xdef2) * 0.82;
-        const yaw = this.hash(cell, chunkX, 0x7654) * Math.PI * 2;
-        const color = palette[Math.floor(roll * palette.length)].clone();
-        color.multiplyScalar(0.88 + this.hash(cell, chunkZ, 0x1111) * 0.24);
-        candidates.push({ x, z, height, scale, yaw, color });
+        const shade = 0.86 + this.hash(cell, chunkZ, 0x1111) * 0.28;
+        const color = palette[Math.floor(roll * palette.length)].clone().multiplyScalar(shade);
+        const leanAngle = this.hash(cell, chunkX, 0x71a2) * Math.PI * 2;
+        const leanAmount = 0.08 + this.hash(cell, chunkZ, 0x82b3) * 0.16;
+
+        attributes.offset.push(x - baseX, ground - curvature + 0.018, z - baseZ);
+        attributes.height.push(0.72 + this.hash(cell, chunkZ, 0xdef2) * 0.9);
+        attributes.bladeWidth.push(0.72 + this.hash(cell, chunkX, 0x7654) * 0.62);
+        attributes.phase.push(this.hash(cell, chunkX + chunkZ, 0x3456) * Math.PI * 2);
+        attributes.yaw.push(this.hash(cell, chunkZ, 0x7654) * Math.PI * 2);
+        attributes.color.push(color.r, color.g, color.b);
+        attributes.lean.push(Math.cos(leanAngle) * leanAmount, Math.sin(leanAngle) * leanAmount);
       }
     }
-    if (!candidates.length) return null;
-    const mesh = new THREE.InstancedMesh(this.geometry, this.material, candidates.length);
+
+    const bladeCount = attributes.height.length;
+    if (!bladeCount) return null;
+
+    const geometry = this.geometry.clone();
+    const addAttribute = (name, values, itemSize) => {
+      geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(values), itemSize));
+    };
+    addAttribute('aGrassOffset', attributes.offset, 3);
+    addAttribute('aGrassHeight', attributes.height, 1);
+    addAttribute('aGrassWidth', attributes.bladeWidth, 1);
+    addAttribute('aGrassPhase', attributes.phase, 1);
+    addAttribute('aGrassYaw', attributes.yaw, 1);
+    addAttribute('aGrassColor', attributes.color, 3);
+    addAttribute('aGrassLean', attributes.lean, 2);
+    geometry.instanceCount = bladeCount;
+
+    const mesh = new THREE.Mesh(geometry, this.material);
     mesh.name = 'CORE_Grass_' + key;
-    mesh.frustumCulled = false;
-    const dummy = new THREE.Object3D();
-    candidates.forEach((blade, index) => {
-      const curvature = (blade.x * blade.x + blade.z * blade.z) / (2 * this.terrain.planetRadiusMetres);
-      dummy.position.set(blade.x - baseX, blade.height - curvature + 0.015, blade.z - baseZ);
-      dummy.rotation.set(0, blade.yaw, 0);
-      dummy.scale.set(blade.scale * 0.9, blade.scale * (2.2 + blade.scale * 1.15), blade.scale * 0.9);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(index, dummy.matrix);
-      mesh.setColorAt(index, blade.color);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.position.set(baseX, 0, baseZ);
+    // Each mesh is a streamed terrain tile; its geometry contains local
+    // coordinates and can extend no farther than this tile plus blade height.
+    mesh.frustumCulled = false;
     this.terrain.environmentGroup.add(mesh);
     this.chunks.set(key, mesh);
     return mesh;
@@ -120,17 +179,20 @@ export class GrassSystem {
     const mesh = this.chunks.get(key);
     if (!mesh) return;
     this.terrain.environmentGroup?.remove(mesh);
+    mesh.geometry.dispose();
     this.chunks.delete(key);
   }
 
   update(timeSeconds) {
     this.time = Number(timeSeconds) || 0;
     if (this.shader) this.shader.uniforms.uGrassTime.value = this.time;
-    if (this.material.userData.shader) this.material.userData.shader.uniforms.uGrassTime.value = this.time;
   }
 
   dispose() {
-    for (const mesh of this.chunks.values()) this.terrain.environmentGroup?.remove(mesh);
+    for (const mesh of this.chunks.values()) {
+      this.terrain.environmentGroup?.remove(mesh);
+      mesh.geometry.dispose();
+    }
     this.chunks.clear();
     this.geometry.dispose();
     this.material.dispose();
