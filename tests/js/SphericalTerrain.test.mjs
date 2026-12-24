@@ -112,7 +112,7 @@ test('scene remains metre-scale and places the beacon on sampled ground', () => 
   assert.equal(metrics.planetRadiusKm, 4000);
   assert.equal(metrics.distantRings, 4);
   assert.equal(metrics.horizonDistanceMetres, 48000);
-  assert.equal(generator.lodGroups.length, 4);
+  assert.equal(generator.lodGroups.length, 6);
   assert.equal(metrics.terrainGeneratorVersion, 3);
   assert.ok(metrics.triangles > 10000);
   assert.ok(metrics.maxElevation - metrics.minElevation > 1);
