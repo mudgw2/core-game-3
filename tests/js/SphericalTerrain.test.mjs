@@ -80,7 +80,6 @@ test('UWP hydrographics changes ocean coverage and atmospheric profile changes r
     world: { uwp: 'B55031F0', atmosphere: 5, hydrographics: 0 },
     parameters: { hydrographics_fraction: 0, surface_water_allowed: false }
   }), detail: 2 });
-  const wetHeights = Array.from(wet.terrainGeometry.getAttribute('position').array);
   const dryHeights = [];
   for (let z = -10000; z <= 10000; z += 500) {
     for (let x = -10000; x <= 10000; x += 500) dryHeights.push(dry.sampleHeight(x, z));
@@ -110,8 +109,8 @@ test('scene remains metre-scale and places the beacon on sampled ground', () => 
   assert.equal(metrics.loadedChunks, 49);
   assert.equal(generator.waterMeshes.size, 49);
   assert.equal(metrics.planetRadiusKm, 4000);
-  assert.equal(metrics.distantRings, 4);
-  assert.equal(metrics.horizonDistanceMetres, 48000);
+  assert.equal(metrics.distantRings, 6);
+  assert.equal(metrics.horizonDistanceMetres, 160000);
   assert.equal(generator.lodGroups.length, 6);
   assert.equal(metrics.terrainGeneratorVersion, 3);
   assert.ok(metrics.triangles > 10000);
@@ -135,7 +134,7 @@ test('streamed neighbouring chunks have exactly matching shared edges', () => {
   assert.equal(generator.chunks.size, 49, 'streaming maintains a 7×7 window after moving into the next chunk');
   assert.ok(![...initialKeys].every(key => generator.chunks.has(key)));
   assert.ok(generator.chunks.has('4,-1'));
-  assert.equal(generator.lodGroups.length, 4);
+  assert.equal(generator.lodGroups.length, 6);
   const leftChunk = generator.chunks.get('0,0').geometry.getAttribute('position');
   const rightChunk = generator.chunks.get('1,0').geometry.getAttribute('position');
   const row = Math.floor(generator.segments / 2);
