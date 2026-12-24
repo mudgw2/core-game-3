@@ -1,6 +1,6 @@
 const DEFAULTS = {
   shallowColor: '#06add1', deepColor: '#04203d', shallowTint: '#04c7e0',
-  shallowTintStrength: 0.62, depthColorStart: 0, depthColorEnd: 35,
+  shallowTintStrength: 0.62, shallowTintDepthEnd: 3, depthColorStart: 0, depthColorEnd: 35,
   opacityShallow: 0.62, opacityDeep: 0.86, opacityDepthStart: 0.25, opacityDepthEnd: 6,
   reflectionStrength: 0.65, reflectionDepthStart: 3, reflectionDepthEnd: 14,
   waveDistanceStart: 1400, waveDistanceEnd: 4200,
@@ -12,6 +12,7 @@ const DEFAULTS = {
 
 const RANGES = [
   ['shallowTintStrength','Shallow tint strength',0,1,0.01],
+  ['shallowTintDepthEnd','Shore tint depth',0.25,12,0.25],
   ['depthColorEnd','Depth transition distance',2,100,1],
   ['opacityShallow','Shallow opacity',0.05,1,0.01],
   ['opacityDeep','Deep opacity',0.05,1,0.01],
@@ -35,7 +36,7 @@ const RANGES = [
 
 const UNIFORMS = {
   shallowColor:'uShallowColor', deepColor:'uDeepColor', shallowTint:'uShallowTint',
-  shallowTintStrength:'uShallowTintStrength', depthColorStart:'uDepthColorStart',
+  shallowTintStrength:'uShallowTintStrength', shallowTintDepthEnd:'uShallowTintDepthEnd', depthColorStart:'uDepthColorStart',
   depthColorEnd:'uDepthColorEnd', opacityShallow:'uOpacityShallow', opacityDeep:'uOpacityDeep',
   opacityDepthStart:'uOpacityDepthStart', opacityDepthEnd:'uOpacityDepthEnd',
   reflectionStrength:'uReflectionStrength', reflectionDepthStart:'uReflectionDepthStart',
