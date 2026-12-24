@@ -1068,20 +1068,21 @@ export class SphericalTerrainGenerator {
           water = mix(water, sky, fresnel*uReflectionReady*reflectionStrength);
           float spec = pow(max(dot(reflect(-normalize(uSunDirection), normal), viewDir), 0.0), 90.0);
           water += vec3(1.0,0.90,0.68)*spec*0.45;
-          // Narrow, broken surf; avoid a continuous pale band across the shallows.
-          float edge = 1.0-smoothstep(uFoamEdgeStart, uFoamEdgeEnd + n*0.45, vDepth);
-          float ribbon = 1.0-smoothstep(0.025, 0.13, abs(vDepth-(1.1+n*0.65+sin(uTime*0.8)*0.25)));
-          float foam = max(edge*smoothstep(0.28,0.68,fine)*0.75,
-                           ribbon*smoothstep(0.52,0.78,fine)*0.45);
+          // Foam is confined to the configured shoreline depth band. Do not
+          // add a second fixed-depth ribbon: that produced a broad white strip
+          // several feet offshore which the editor controls could not remove.
+          float foamEnd = max(uFoamEdgeStart + 0.001, uFoamEdgeEnd);
+          float edge = 1.0-smoothstep(uFoamEdgeStart, foamEnd, vDepth);
+          float foam = edge * smoothstep(0.28,0.68,fine) * 0.75 * uFoamOpacity;
           float glints = smoothstep(0.78,0.94,n)*smoothstep(0.55,0.85,fine)*0.18;
           // Tint only the immediate shoreline shallows. This is deliberately
           // independent of the broad shallow/deep water color transition.
           float shallowCoverage = 1.0 - smoothstep(0.0, max(0.1, uShallowTintDepthEnd), vDepth);
           water = mix(water, uShallowTint, shallowCoverage * uShallowTintStrength);
-          // Foam and sun glints remain pale/white above the underlying water tint.
+          // Foam strength controls both its visible whiteness and opacity.
           water = mix(water, vec3(0.83,0.98,0.95), max(foam,glints));
           float opacity = mix(uOpacityShallow,uOpacityDeep,smoothstep(uOpacityDepthStart,uOpacityDepthEnd,vDepth));
-          opacity = mix(opacity, uFoamOpacity, foam) * smoothstep(0.02,0.35,vDepth);
+          opacity = mix(opacity, 1.0, foam) * smoothstep(0.02,0.35,vDepth);
           water = mix(water, vec3(0.015,0.045,0.06), uUnderwater*0.55);
           opacity = mix(opacity, 0.18, uUnderwater);
           gl_FragColor = vec4(water, opacity);
