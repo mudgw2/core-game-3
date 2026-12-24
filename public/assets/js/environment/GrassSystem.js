@@ -12,7 +12,7 @@ export class GrassSystem {
     this.chunks = new Map();
     this.time = 0;
     this.enabled = false;
-    this.bladesPerChunk = 1450;
+    // Full-resolution grass belongs to the active terrain chunk only.\n    // 300k instances matches the supplied Three.js reference demo.\n    this.bladesPerChunk = 300000;\n    this.activeChunkKey = null;
 
     this.geometry = this.createBladeGeometry();
     this.material = new THREE.MeshStandardMaterial({
@@ -174,7 +174,7 @@ export class GrassSystem {
     return mesh;
   }
 
-  removeChunk(chunkX, chunkZ) {
+  setActiveChunk(chunkX, chunkZ) {\n    const key = chunkX + ',' + chunkZ;\n    if (this.activeChunkKey === key) return;\n    if (this.activeChunkKey) {\n      const [oldX, oldZ] = this.activeChunkKey.split(',').map(Number);\n      this.removeChunk(oldX, oldZ);\n    }\n    this.activeChunkKey = key;\n    if (this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);\n  }\n\n  removeChunk(chunkX, chunkZ) {
     const key = chunkX + ',' + chunkZ;
     const mesh = this.chunks.get(key);
     if (!mesh) return;
