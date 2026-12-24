@@ -1,393 +1,393 @@
 {
-  "title": "CORE 3.0 Development Roadmap",
-  "updated": "2026-12-23",
-  "focus": "Environment — balanced deterministic starting-region geography",
-  "decision": "Avatar retargeting is no longer a prerequisite for environment work. Use the existing approved CORE Humanoid GLB as the temporary environment-test actor. Keep its own compatible clips when available; do not block terrain, camera, movement, ground contact, or collision work on cross-rig conversion.",
-  "items": [
-    {
-      "id": "environment-water-quality",
-      "title": "Water surface, waves, and shoreline quality",
-      "area": "Environment / Rendering",
-      "phase": "Phase 3 — Shoreline render-path diagnostics (browser verification pending)",
-      "status": "needs_testing",
-      "priority": "high",
-      "blocksEnvironment": true,
-      "description": "Refine the current ocean shell into a convincing water surface that follows the generated world, responds to lighting, and meets the terrain cleanly at coastlines.",
-      "acceptance": [
-        "Use the authoritative world hydrographics and terrain height field; do not invent water coverage independently in the renderer.",
-        "Improve wave motion with layered directional waves at multiple scales rather than a single small sine displacement.",
-        "Use reflective Phong-style diffuse/specular lighting, Fresnel response, sun glints, and depth-aware colour while preserving the intended low-poly look.",
-        "Blend terrain elevation continuously through sea level so coastlines do not form abrupt vertical walls or cookie-cutter plateaus.",
-        "Add readable surface lighting, sun highlights, depth-dependent water colour, and subtle specular response.",
-        "Remove visible low-resolution or stepped shoreline interaction; blend the water edge smoothly against terrain without covering dry land.",
-        "Fade shallow-water coverage and colour through the first few metres below sea level so it blends into the sandy beach without water appearing over dry land.",
-        "Keep water level and curvature consistent across nearby terrain chunks and distant LOD rings.",
-        "Ensure water is absent when the UWP/environment profile disallows surface water.",
-        "Keep the implementation performant and dispose of water geometry/material resources when regenerating or streaming chunks.",
-        "Verify the result in the browser at close, medium, and distant camera ranges, including coastlines and fully hydrographic test worlds.",
-        "Keep seabed terrain visible when the camera moves below the waterline; the ocean surface must not become an opaque barrier.",
-        "Apply underwater colour absorption and restricted visibility when the camera is submerged, then restore normal atmosphere when it resurfaces.",
-        "Keep camera position and orientation independent of animated water waves; underwater visual effects must not introduce camera bob or drift.",
-        "Prevent free-flying camera movement from crossing the generated ground surface while allowing unrestricted movement through the water surface."
-      ],
-      "notes": "Water rendering now uses a fixed sea level while retaining animated surface waves, specular highlights, Fresnel reflection, and depth colour. The previous slow oscillating tide was removed because it produced unwanted visual effects. Ocean coverage remains tied only to generated terrain depth, preventing shallow-water disappearance. Browser verification of the fixed-level water and remaining wave appearance is pending. Underwater first pass: camera submersion is detected against the locally curved sea level; underwater fog restricts visibility, the water sheet becomes translucent so seabed terrain remains visible, and the sky is hidden while submerged. No camera movement or bob is driven by water animation. Browser verification pending; assess whether additional optical distortion is needed after testing. Camera ground constraint added: the camera is kept at least 2 m above the deterministic terrain height field; water remains non-colliding. Shallow-water appearance still needs browser evaluation and may require a deeper-ocean profile pass. Current terrain profile maps the UWP/terrain definition's ocean_depth parameter to only 8–140 m of generated depression, while the water surface remains at mean sea level; the wave displacement is under 1 m. The shallow appearance is therefore a known generator-profile limitation, not intended realistic ocean depth. A depth-distribution pass is needed; do not infer actual ocean depth from the water shader's shallow/deep colour ramp. Follow-up diagnostic: removed depth-driven water colour because the procedural seabed depth field continued to produce visible spatial banding/concentric patterns after animation, normals, Fresnel, and specular effects were removed. Water now uses a uniform base colour (with underwater tint retained) so the next browser check can distinguish seabed-depth colour artifacts from geometry/depth overlap. This is a diagnostic baseline, not the final water appearance; browser verification pending. Follow-up diagnostic after uniform-colour test: visible shimmer persisted, so depth-driven colour is not the cause. The water surface was only 0.12 m above the seabed and rendered transparent with depthWrite disabled, which can cause depth-buffer instability/z-fighting against shallow seabed triangles. Water is now rendered as an opaque depth-writing surface and lifted 2.0 m above the sea-level curvature shell in both near chunks and distant LOD rings. Underwater tint is retained in the shader, but this pass prioritizes stable surface depth. Browser verification pending. User correctly identified that the remaining artifact is tied to excessively shallow water. Root cause found in terrain parameter conversion: ocean_depth_scale_km was converted to metres and then multiplied by 0.003, collapsing a nominal 2 km depth scale to a 6 m value and clamping it to only 8 m. Corrected to use the configured kilometre scale directly as metres, clamped to 100–12,000 m. Also removed the arbitrary 0.22 m water-depth discard threshold; only dry terrain (depth <= 0) is now excluded from water coverage. This targets shallow seabed exposure/shoreline speckling. Browser verification pending. Reverted the experimental 2 m surface lift/opaque depth-writing setup and the ocean-depth scaling change to the prior build values after no clear visual improvement. New water pass restores transparency and depth-dependent shallow/deep tint, adds a stable flat-normal Fresnel response and restrained sun glints, and varies opacity from 0.34 in shallow water to 0.78 in deep water. Animated vertex waves remain disabled for this test so the effect of transparency/reflection can be judged independently. Browser verification pending. Terrain-generation adjustment: replaced the broad hydrographics-dependent ocean transition with a narrow 0.12 normalized continental shelf and a nonlinear depth ramp (power 0.42). The configured ocean_depth_scale_km now represents actual maximum depth in metres, clamped to 250–12,000 m; the default 2 km scale therefore targets 2,000 m rather than an 8 m floor. The seabed is forced to at least 30 m below sea level once on the ocean side, then falls rapidly toward configured depth, with subdued seabed variation. This is intended to remove extensive ankle-deep coastal shelves and reduce unstable shallow-water rendering. Browser verification pending. Rollback: reverted the latest narrow-shelf/ocean-depth terrain-generation experiment to the prior coastline and seabed formulas after the user reported the world view degraded, including horizon visibility and camera presentation. No camera or horizon code was changed in this rollback; if the horizon/camera remain wrong after deployment, investigate EnvironmentRuntime camera/sky state separately rather than changing terrain again. Shoreline blending pass: water coverage now fades in over the first 2.8 m below sea level, with a muted teal shallow-water tint transitioning to the existing deep-water colour. Terrain height, coastline placement, waves, reflections, and dry-land geometry are unchanged. Browser verification pending. Current water shader remains the translucent reflective test. Browser verification pending. Adaptive shoreline geometry pass: near-sea-level chunks (sampled elevation range within 8 m of sea level) now use a 4x water grid instead of the normal 2x grid. This shortens shoreline triangles while leaving terrain generation, coastline elevations, wave motion, and reflections unchanged. Performance metrics now include water geometry and report the count of high-resolution coastal chunks. Browser verification and performance comparison pending. Rollback of adaptive shoreline mesh refinement after browser test exposed an excessive triangle count and a createDistantRing ReferenceError. Water mesh restored to the stable 2x terrain grid; distant-ring sampling no longer references chunk-only variables. Previous adaptive shoreline attempt is rejected. Browser verification of this corrective patch pending. Targeted shoreline refinement: water sampling now increases from 2x to 3x terrain segments only for chunks whose sampled terrain elevations genuinely cross sea level (below -0.25 m and above +0.25 m). The earlier broad +/-8 m criterion was rejected because it classified too many chunks as coastal and caused a severe triangle-count regression. A live diagnostic metric reports the number of high-resolution shoreline chunks. Terrain generation, coastline elevations, and distant LOD geometry are unchanged. Browser visual and performance verification pending. Exact shoreline clipping pass: near-chunk water triangles are clipped against the generated terrain height field. Sea-level crossings on each water-grid triangle edge are located with 14 bisection samples, then water geometry is triangulated only on the submerged side. This replaces fragment-only linear depth discard as the sole shoreline boundary approximation. The environment bundle query version is bumped to 20261223-35 to force a fresh browser asset. Browser visual and performance verification pending. Distant shoreline clipping pass committed: distant LOD ring water meshes now clip each sampled triangle against the procedural sea-level contour using 14-step bisection at crossings. Ring terrain resolution and extents remain unchanged; only submerged water polygons are emitted. Browser verification pending. Coastal terrain refinement: chunks whose sampled height range crosses sea level now build the land mesh at 3x the base segment resolution (324×324 instead of 108×108); non-coastal chunks retain the original terrain resolution. The water mesh remains at 3x in coastal chunks, aligning its sampling density with the refined land mesh. This targets the actual terrain silhouette rather than only clipping the water boundary. Browser visual/performance verification pending; inspect shoreline smoothness and triangle count/FPS. Diagnostic follow-up: after the chunk stream and distant LOD rings settle, the browser console logs [CORE shoreline diagnostic] with every loaded chunk's coastal classification, actual terrain segment count, sampled raw-height range, and distant-ring terrain vertex counts. This identifies whether the visible stepped coast is in high-resolution near chunks or the coarse distant LOD path. No visual terrain or water formulas were changed in this diagnostic patch; browser console output is required before selecting the next fix. Distant LOD overlap correction: the first distant terrain/water ring now starts at 4,200 m instead of 2,100 m, matching the half-width of the 7×7 full-resolution chunk window (3 chunks × 1,200 m). This removes the coarse LOD mesh from beneath the full-resolution chunk coverage, where the two independently triangulated surfaces could overlap and produce visible shoreline z-fighting/stepping. Both the direct LOD builder and streamed ring queue use the same extent. Browser visual verification pending.",
-      "section": "environment"
-    },
-    {
-      "id": "environment-uwp-seed-integration",
-      "title": "Authoritative UWP and hierarchical seed integration",
-      "area": "Environment / World Generation",
-      "phase": "Phase 1 — World data foundation",
-      "status": "in_progress",
-      "priority": "critical",
-      "blocksEnvironment": true,
-      "description": "Connect the Three.js Environment Workbench to PHP-owned world identity, validated UWP profiles, deterministic seed resolution, and generated-baseline data. Do not duplicate domain generation in the browser.",
-      "acceptance": [
-        "Preserve established UWP and authoritative legacy universe/world generation.",
-        "Return complete physical/moon profiles and separate geography, terrain, and climate records.",
-        "Render a spherical planetary surface using the server-provided terrain seed and terrain parameters.",
-        "Use authoritative geography cells to determine ocean and land distribution.",
-        "Honor UWP hydrographics eligibility and deterministic starter-island placement.",
-        "Verify identical inputs generate identical spherical terrain geometry.",
-        "Ensure terrain detail settings visibly change relief and mesh density.",
-        "Add fixed legacy fixture parity and persistent baseline/gameplay-state separation.",
-        "Provide a preview-only UWP test override after the universe seed; validate it without changing saved universe/world data."
-      ],
-      "notes": "The endpoint supplies authoritative universe/world/UWP, geography, terrain definition, and climate. The workbench renders deterministic spherical terrain from the server terrain seed and geography water-cell records, with a separate ocean surface and starter island for fully hydrographic worlds. Four distant terrain LOD rings now extend the view to 48 km. A preview-only UWP test input is available after Universe Seed and is sent to the preview endpoint without mutating saved data. Remaining: water surface and shoreline refinement, fixed legacy fixture parity, climate/biome material integration, and persistent baseline/gameplay-state separation. Seed-1337 fixture correction: the controlled System 01 moon fixture previously keyed on an obsolete system ID and therefore never activated with the current UniverseGenerator output. The condition now keys on the stable generated ordinal name (`System 01`), and the endpoint regression test pins the current system ID (`sys_a3bde272508e8746`) plus the expected controlled moon on World 01. Automated test added; build and browser verification pending. Authoritative geography integration patch: the workbench now validates and consumes the server's complete axial hex map (20×16, 50 km point-to-point hex scale). Hex water/land classification controls macro ocean/land placement in the supplied region; a narrow 2.2 km feather softens hex boundaries, while existing procedural noise remains a fallback outside the supplied map and continues to provide local relief. Added JS fixture coverage proving authoritative all-land/all-water geography changes the sampled surface. Automated and browser verification pending; the item remains in progress. Rollback 2026-12-23: the first client-side hex-to-terrain mapping produced unacceptable visual/rendering results and was reverted. Do not reintroduce client-side hex sampling until the server geography schema, coordinate system, map extent, and spawn-region mapping are verified against actual generated output. No browser acceptance.",
-      "section": "environment"
-    },
-    {
-      "id": "environment-integrated-proof",
-      "title": "Integrated environment development page",
-      "area": "Environment / Runtime",
-      "phase": "Phase 1 — Active",
-      "status": "in_progress",
-      "priority": "critical",
-      "blocksEnvironment": true,
-      "description": "Move the workbench from a flat model-test floor toward the first navigable CORE environment proof.",
-      "acceptance": [
-        "Render a real GLB avatar at a consistent, measured world scale.",
-        "Add visible ground/terrain, sky or atmosphere, and intentional scene lighting.",
-        "Place the avatar correctly relative to the ground and maintain ground contact.",
-        "Demonstrate movement and basic collision/navigation constraints.",
-        "Verify initialization, resize, reload, cleanup, and useful diagnostics in the actual browser.",
-        "Show a persistent on-screen legend for all camera/flight inputs, including Q/E altitude controls.",
-        "Verify Q/E vertical flight speed matches WASD and Shift sprint speed.",
-        "Camera flight remains active after clicking Resolve CORE world or other non-text controls."
-      ],
-      "notes": "This is now the primary milestone. Build the environment independently of cross-rig animation retargeting. Camera control patch: add a persistent viewport-bottom legend for WASD movement, Q/E altitude, Shift sprint, left-drag orbit, right-drag pan, and wheel zoom. Q/E now use the same base flight speed and Shift multiplier as WASD. Browser verification pending. Keyboard focus fix: clicking Resolve CORE world left focus on its button, and the global flight handler treated BUTTON as an editable target, suppressing WASD/QE. Buttons are no longer classified as text-editing targets; browser verification pending.",
-      "section": "environment"
-    },
-    {
-      "id": "environment-terrain-foundation",
-      "title": "Terrain and world foundation",
-      "area": "Environment / World",
-      "phase": "Phase 1 — Active",
-      "status": "planned",
-      "priority": "high",
-      "blocksEnvironment": true,
-      "description": "Replace the measurement-only floor with a modular environment foundation that can support terrain iteration.",
-      "acceptance": [
-        "Keep terrain/world construction in dedicated modules, separate from page composition.",
-        "Provide a stable ground surface and a height-query interface for player placement.",
-        "Support lighting, sky/atmosphere, and surrounding environment elements.",
-        "Dispose of generated geometries, materials, and other owned resources cleanly.",
-        "Use a narrow sandy beach band at the shoreline, transition quickly to green inland lowlands, and use darker muted colors for submerged seabed."
-      ],
-      "section": "environment",
-      "notes": "Terrain palette patch: nearby terrain chunks and distant LOD now share elevation-based colors: dark slate seabed, warm sand at 0–3 m above sea level, green lowlands inland, olive uplands, and pale rock at higher elevations. Terrain geometry, elevation generation, coastline, water shader, and camera are unchanged. Browser verification pending."
-    },
-    {
-      "id": "environment-player-navigation",
-      "title": "Player ground contact and navigation",
-      "area": "Player / Physics",
-      "phase": "Phase 1 — Active",
-      "status": "planned",
-      "priority": "high",
-      "blocksEnvironment": true,
-      "description": "Make the player move reliably through the environment before adding advanced world systems.",
-      "acceptance": [
-        "Movement remains relative to the character's facing direction.",
-        "The player remains grounded on the current test terrain.",
-        "Basic collision prevents movement through the ground and configured blockers.",
-        "Camera orbit and zoom remain independent of player movement.",
-        "Movement behavior is checked in the integrated browser scene."
-      ],
-      "section": "environment"
-    },
-    {
-      "id": "environment-runtime-acceptance",
-      "title": "Environment runtime acceptance",
-      "area": "Testing / Diagnostics",
-      "phase": "Phase 1 — Active",
-      "status": "needs_testing",
-      "priority": "high",
-      "blocksEnvironment": true,
-      "description": "Establish a repeatable browser acceptance gate for the first integrated environment.",
-      "acceptance": [
-        "Record the tested build/commit and browser/runtime details.",
-        "Verify startup, model loading, movement, resize, reload, and cleanup.",
-        "Inspect browser errors and private server diagnostics.",
-        "Record observed defects separately from untested assumptions.",
-        "Display live FPS, average and 95th-percentile frame time, draw calls, rendered triangles, geometry/texture counts, and last chunk-stream build time/chunk churn.",
-        "Generate or remove at most one terrain chunk per animation frame, prioritizing chunks nearest the camera target.",
-        "Extend the distant terrain LOD horizon to 96 km and blend far terrain toward atmospheric haze.",
-        "Fade distant water wave displacement and specular highlights to prevent far-field shimmer.",
-        "Retain last/max chunk-stream timing and expose pending terrain work in performance telemetry.",
-        "Extend distant terrain LOD coverage to 160 km, with the camera far plane and atmospheric sky backdrop beyond the terrain horizon.",
-        "Blend distant terrain toward atmospheric haze across the expanded 18–160 km range.",
-        "Suppress distant water wave displacement and specular response early, and blend coarse-water normals toward a stable flat sea normal to prevent shimmer.",
-        "Temporarily disable animated water displacement and view-dependent highlights to establish a stable visual baseline for shimmer diagnosis.",
-        "Test doubled full-resolution terrain chunk width (600 m to 1,200 m) while retaining the existing per-chunk segment count; compare frame timing, chunk-stream spikes, loaded coverage, and visible terrain detail.",
-        "Test a second doubling of full-resolution terrain chunk width (1,200 m to 2,400 m), retaining the existing per-chunk segment count; compare frame timing, chunk-stream spikes, loaded coverage, and visible terrain detail.",
-        "Water reflects the live sky, stars, sun and generated moons rather than using a fixed blue shader.",
-        "Water surface undulation returns with distance-faded waves and corresponding changing reflection normals.",
-        "Stars render as small softened circular points in the sky and water reflection, without square pixel artifacts."
-      ],
-      "section": "environment",
-      "notes": " Live performance telemetry added to the viewport. It reports rolling frame timing, renderer draw/triangle counts, renderer geometry/texture memory counts, and the duration/chunk churn of the most recent terrain stream update. Use it to distinguish sustained rendering cost from synchronous chunk-generation spikes; values require browser testing. Incremental streaming patch: missing chunks are queued nearest-first and only one chunk is generated or removed per animation frame; distant LOD rings are rebuilt one ring per frame after nearby chunk work. Initial terrain population is also queued rather than synchronously building the full 7×7 chunk set. Browser performance verification pending. Horizon pass: extend distant terrain LOD coverage from 48 km to 96 km, fade distant terrain toward atmospheric haze, and attenuate wave displacement/specular highlights with camera distance. Streaming telemetry now retains the last operation and maximum observed duration and reports pending tasks. Browser/build verification remains pending. Follow-up horizon/water pass: extended LOD coverage from 96 km to 160 km, moved the sky backdrop beyond the terrain horizon (250 km) and camera far plane to 260 km, and moved the sun disc/stars to the distant sky shell. Distant water wave displacement now fades out by 2.6 km; derivative normals blend to a flat sea normal and specular response fades by 4.2 km to reduce aliasing shimmer. Browser/build verification pending. Water shimmer diagnostic patch: removed time-varying vertex wave displacement, derivative-based normals, Fresnel, and specular glints from the water shader. Water now uses a time-invariant depth-based color while preserving underwater tint/transparency. This is an isolation pass, not the final water treatment: if shimmer remains, investigate geometry/depth overlap and LOD/shoreline boundaries; if it disappears, reintroduce wave motion and lighting separately. Browser/build verification pending. Chunk-size experiment: full-resolution terrain chunk width doubled from 600 m to 1,200 m. The 108-segment terrain grid and 216-segment water sampling grid per chunk remain unchanged, so each chunk covers twice the linear distance at the same vertex count. With chunk radius 3, the nominal loaded square width increases from 4.2 km to 8.4 km. This is an experiment; compare actual visual detail, streaming pauses, and performance telemetry in-browser before deciding whether to keep it. Follow-up experiment: full-resolution chunk width doubled again from 1,200 m to 2,400 m, with terrain and water segment counts unchanged. The nominal 7×7 loaded square now spans 16.8 km. This reduces chunk-boundary frequency and increases local coverage, but halves vertex spacing again, so inspect terrain detail and LOD transitions carefully. Browser verification pending. Sky-reflection pass: replaced the diagnostic fixed-blue water shader with a Fresnel reflection shader sampling a 256px dynamic cube map. EnvironmentRuntime captures the sky/celestial scene at 4 Hz while temporarily hiding terrain/water geometry, then supplies the cube texture to the water shader. Underlying depth absorption remains as a low-angle/base contribution. Browser performance and visual verification pending. Water/star refinement: restored animated multi-directional water undulation (three low-amplitude wave components) with analytically derived surface normals for moving reflections. Wave displacement fades between 1.4–4.2 km to protect coarse distant water. Starfield now uses a circular soft-edged point shader instead of square PointsMaterial sprites, and the sky reflection cube resolution increased from 256px to 512px. Browser visual/performance verification pending."
-    },
-    {
-      "id": "avatar-temporary-baseline",
-      "title": "Use approved CORE Humanoid as environment test actor",
-      "area": "Avatar / Runtime",
-      "phase": "Phase 1 — Support",
-      "status": "needs_testing",
-      "priority": "high",
-      "blocksEnvironment": true,
-      "description": "Use the existing approved CORE Humanoid asset as the stable player visual while environment work proceeds.",
-      "acceptance": [
-        "Load public/assets/models/avatars/core-humanoid.glb through the approved-avatar path.",
-        "Verify visible scale, orientation, materials, and ground placement in the integrated scene.",
-        "Use only animation clips already compatible with this asset; a full retargeted animation set is not required for the environment milestone.",
-        "Keep candidate GLBs separate and unapproved."
-      ],
-      "notes": "The asset exists in the approved avatar directory, but actual browser acceptance is still outstanding. If its clips are absent or unsuitable, keep the actor unanimated while validating environment movement.",
-      "section": "environment"
-    },
-    {
-      "id": "avatar-retargeting-deferred",
-      "title": "Cross-rig animation retargeting",
-      "area": "Avatar Processing",
-      "phase": "Deferred — Revisit after environment proof",
-      "status": "deferred",
-      "priority": "low",
-      "blocksEnvironment": false,
-      "description": "Automatically convert animation libraries from unrelated rigs onto CORE Humanoid-compatible candidate avatars.",
-      "acceptance": [
-        "Reopen only when there is a concrete avatar/library pair and a reproducible test case.",
-        "Require a repeatable visual acceptance test, not only quaternion or bind-pose diagnostics.",
-        "Keep the source candidate unchanged and save converted output separately.",
-        "Do not make this capability a prerequisite for environment development."
-      ],
-      "notes": "Paused after repeated distorted output despite multiple retargeting approaches. Preserve the current processor and diagnostics as experimental tooling; stop spending the environment milestone on further speculative conversion patches.",
-      "section": "avatar"
-    },
-    {
-      "id": "avatar-candidate-compatibility-deferred",
-      "title": "Candidate neutral-pose and skeleton compatibility",
-      "area": "Avatar Processing",
-      "phase": "Deferred — Revisit with retargeting",
-      "status": "deferred",
-      "priority": "low",
-      "blocksEnvironment": false,
-      "description": "Validate and adapt arbitrary candidate GLB rest poses, skeleton hierarchy, skin binding, and inverse bind matrices for CORE Humanoid.",
-      "acceptance": [
-        "Reopen alongside a specific candidate conversion effort.",
-        "Verify actual skinned geometry and joint behavior in the browser.",
-        "Do not promote candidates to approved avatars based only on heuristic or static diagnostics."
-      ],
-      "notes": "Not required while the approved CORE Humanoid asset is used as the temporary environment actor.",
-      "section": "avatar"
-    },
-    {
-      "id": "avatar-animation-coverage-deferred",
-      "title": "Full CORE animation-state coverage",
-      "area": "Animation Runtime",
-      "phase": "Deferred — Revisit after environment proof",
-      "status": "deferred",
-      "priority": "low",
-      "blocksEnvironment": false,
-      "description": "Complete idle, walk, run, jump, crouch, crawl, and transition coverage across multiple avatar rigs.",
-      "acceptance": [
-        "First establish the environment movement and ground-contact baseline.",
-        "Prefer each avatar's own compatible clips when available.",
-        "Treat cross-rig conversion as a separate optional pipeline.",
-        "Verify each supported state visually in the actual runtime."
-      ],
-      "notes": "Basic environment navigation can be developed without completing every animation state.",
-      "section": "avatar"
-    },
-    {
-      "id": "candidate-management",
-      "title": "Candidate file management",
-      "area": "Asset Browser",
-      "phase": "Maintenance",
-      "status": "needs_testing",
-      "priority": "medium",
-      "blocksEnvironment": false,
-      "description": "Safely remove unwanted unapproved candidate GLBs from the workbench.",
-      "acceptance": [
-        "Delete action is available only for candidate assets.",
-        "Require explicit confirmation before permanent deletion.",
-        "Server validates same-origin request and confines deletion to the candidate directory.",
-        "Refresh candidate list and selection state after deletion.",
-        "Approved avatars, animation libraries, and discovery files cannot be deleted through this endpoint."
-      ],
-      "notes": "Delete button and endpoint are implemented. Verify against a disposable test candidate; this does not block environment development.",
-      "section": "maintenance"
-    },
-    {
-      "id": "avatar-core-humanoid",
-      "section": "avatar",
-      "title": "CORE Humanoid avatar compatibility",
-      "area": "Avatar Processing",
-      "phase": "Avatar pipeline",
-      "status": "in_progress",
-      "priority": "critical",
-      "blocksEnvironment": false,
-      "description": "Make processed candidate avatars behave like the approved CORE Humanoid reference while preserving their appearance and geometry.",
-      "acceptance": [
-        "Preserve candidate appearance and geometry through processing.",
-        "Match CORE Humanoid neutral/rest-pose expectations without damaging the source skinning.",
-        "Validate skeleton hierarchy, bone orientation, skin weights, and mesh binding.",
-        "Verify the exported GLB in the actual runtime before treating it as compatible."
-      ],
-      "notes": "The geometry-preserving rest-pose adapter and retargeting pipeline remain experimental. Recent outputs still show severe deformation; this item is retained as active avatar work but is not an environment prerequisite."
-    },
-    {
-      "id": "avatar-neutral-pose",
-      "section": "avatar",
-      "title": "Preserve neutral T-pose / rest pose",
-      "area": "Avatar Processing",
-      "phase": "Avatar pipeline",
-      "status": "needs_testing",
-      "priority": "high",
-      "blocksEnvironment": false,
-      "description": "Preserve the candidate avatar's neutral bind/rest pose through rest-pose adaptation, animation processing, GLB export, and reload. Automated preservation checks are implemented; final visual acceptance remains.",
-      "acceptance": [
-        "Automated checks confirm the candidate's original skinned geometry is preserved during rest-pose adaptation.",
-        "Validate mapped bone coverage, hierarchy, and rest transforms against the CORE Humanoid reference.",
-        "Verify the neutral bind pose is restored before export.",
-        "Reload the exported GLB and verify neutral-pose/skinned-vertex preservation.",
-        "In the browser, inspect the unanimated avatar for visible pose offsets, mesh deformation, and incorrect proportions.",
-        "Play an available animation, stop it, and confirm the avatar returns to the same neutral appearance."
-      ],
-      "notes": "The processor already contains rest-pose adaptation, hierarchy/rest-transform validation, pre-export neutral-pose checks, and post-export GLB reload/skinned-vertex checks. These automated checks do not prove visual correctness. Remaining work is browser acceptance of the neutral avatar and confirmation that animation playback returns to that same pose. Keep animation retargeting failures tracked separately."
-    },
-    {
-      "id": "avatar-skeleton",
-      "section": "avatar",
-      "title": "Skeleton and skin-binding validation",
-      "area": "Avatar Processing",
-      "phase": "Avatar pipeline",
-      "status": "planned",
-      "priority": "high",
-      "blocksEnvironment": false,
-      "description": "Validate one coherent compatible skeleton mapping and correct mesh skinning before saving a processed candidate.",
-      "acceptance": [
-        "Validate bone names, hierarchy, parent relationships, and rest transforms.",
-        "Validate skin indices, weights, and inverse bind matrices.",
-        "Reject unsupported independent skeletons with actionable diagnostics.",
-        "Confirm hands, fingers, knees, and major joints deform correctly in-browser."
-      ]
-    },
-    {
-      "id": "avatar-animation-states",
-      "section": "avatar",
-      "title": "CORE movement animation coverage",
-      "area": "Animation Runtime",
-      "phase": "Avatar runtime",
-      "status": "needs_testing",
-      "priority": "high",
-      "blocksEnvironment": false,
-      "description": "Confirm compatible avatars support the animation states used by CORE. This is a separate avatar milestone from basic environment navigation.",
-      "acceptance": [
-        "Idle and locomotion transitions work.",
-        "Walk and run work in their expected directions.",
-        "Jump start, airborne, and landing work.",
-        "Crouch idle, crouch movement, and crawl work.",
-        "No missing clips, severe joint distortion, or broken transitions."
-      ],
-      "notes": "Use native clips for an avatar where available. Cross-rig retargeting remains deferred and is not required to build the environment."
-    },
-    {
-      "id": "avatar-end-to-end",
-      "section": "avatar",
-      "title": "End-to-end processed avatar verification",
-      "area": "Testing / Avatar Runtime",
-      "phase": "Avatar acceptance",
-      "status": "planned",
-      "priority": "high",
-      "blocksEnvironment": false,
-      "description": "Test a newly processed candidate in the actual CORE workbench/game runtime before treating it as usable or approved.",
-      "acceptance": [
-        "Reload exported GLB successfully.",
-        "Run neutral-pose and animation playback checks.",
-        "Exercise movement controls in-game.",
-        "Inspect hands, fingers, knees, limb proportions, and ground contact.",
-        "Keep original candidate unchanged on failure.",
-        "Only mark compatible after all visual and runtime checks pass."
-      ]
-    },
-    {
-      "id": "roadmap-maintenance",
-      "section": "maintenance",
-      "title": "Keep roadmap current with development",
-      "area": "Project Management",
-      "phase": "Ongoing",
-      "status": "in_progress",
-      "priority": "medium",
-      "blocksEnvironment": false,
-      "description": "Use this page as the shared checklist for remaining patches, planned additions, and verification.",
-      "acceptance": [
-        "Keep Environment, Avatar, and Maintenance work visible as separate roadmap sections.",
-        "Update status when work starts or finishes.",
-        "Record relevant commits and browser test notes when available.",
-        "Do not mark a task complete until verified."
-      ]
-    },
-    {
-      "id": "environment-terrain-naturalism",
-      "section": "environment",
-      "title": "Improve procedural terrain naturalism",
-      "area": "Environment Generation",
-      "phase": "Terrain generation",
-      "status": "needs_testing",
-      "priority": "high",
-      "blocksEnvironment": false,
-      "description": "Improve the scale and distribution of procedural landforms while preserving deterministic world generation and existing coast/water behavior.",
-      "acceptance": [
-        "Compare mountain height against the approximately 5.5 m Environment Lab beacon.",
-        "Confirm foothill shoulders transition naturally into elevated mountain belts.",
-        "Confirm mountain peaks visibly rise above rolling terrain and valleys remain readable.",
-        "Check for excessive vertical spikes, abrupt cliffs, or unnatural mountain plateaus.",
-        "Confirm coastlines, water, camera, lighting, and distant horizon remain unchanged.",
-        "Compare FPS and chunk-stream metrics for regressions.",
-        "Confirm secondary ridge structure creates varied spurs and subsidiary peaks without noisy spikes.",
-        "At night, confirm the expanded starfield is visible and remains centered while flying.",
-        "Confirm only moons present in the authoritative world record render, with generated orbital timing."
-      ],
-      "notes": "Patch adds a secondary regional noise octave, slightly reduces broad relief dominance, and increases fine-detail amplitude. Browser visual acceptance pending. Browser verification: user confirms the revised terrain has more natural rolling variation and no longer looks strangely flat. This validates the regional variation change; broader terrain quality and coastline/material appearance remain open for further iteration. Follow-up terrain patch: domain-warped mountain ridge coordinates, blended secondary ridge detail, and a restrained valley-carving field were added. No coastline, water, camera, lighting, or horizon formulas changed. Browser verification pending. Mountain prominence pass: mountain-height scaling now targets a 100–800 m range based on the world's elevation scale and relief exaggeration; the mountain threshold is more permissive and mountain regions receive a foothill shoulder. The Environment Lab beacon remains unchanged at approximately 5.5 m. Browser verification pending. Browser feedback on the mountain elevation pass: user reports the terrain is more interesting and better looking. This is positive visual acceptance; further scale/shape tuning and performance checks remain open. Mountain-shape refinement: added a third, finer ridge-noise octave to break up long ridge lines into irregular spurs and subsidiary peaks, and tightened the mountain-signal exponent for more defined crests. No mountain height scaling, rolling hills, valleys, coastlines, water, camera, lighting, or horizon formulas changed. Browser verification pending. Celestial pass: EnvironmentRuntime renders deterministic moon records supplied by WorldGenerator, reports the moon count, expands the starfield to 2,200 full-sky points, and keeps stars/moons centered on the moving camera. Moon orbital motion uses each record's period, phase, and inclination; visual angular size is clamped to a modest apparent size. No moon is fabricated when the authoritative world has none. Browser verification pending. Night-sky occlusion fix: star sprites now use depth testing so terrain geometry blocks stars behind the ground in the main camera, and stars below the local sky horizon are excluded from the reflection capture. This keeps stars visible in the sky and in water reflections without allowing them to show through land. Browser verification pending. Shoreline refinement follow-up: water triangles crossing sea level are recursively subdivided twice before contour clipping. Refinement is limited to the shoreline band, reducing shoreline segment length by 4x without increasing resolution across the full ocean. Browser visual and performance verification pending. Follow-up shoreline tuning: increased localized sea-level-crossing triangle subdivision from two to three recursive levels (8x shorter shoreline segments relative to the original water grid). Refinement remains restricted to triangles intersecting the shoreline. Browser visual/performance verification pending. Shoreline method change: replaced per-triangle water clipping and recursive subdivision with marching-squares cell classification. Each coastal water-grid cell now traces sea-level crossings around its four edges and triangulates the wet polygon; ambiguous opposite-corner cells use a sampled centre to choose connectivity. This removes the fixed cell-diagonal dependency. Browser visual/performance verification pending. Marching-squares initialization correction: restored the per-chunk water grid declaration before cell traversal; the initial implementation referenced grid without creating it. Runtime initialization failure reported by user; correction committed, browser verification pending. Build correction: removed a duplicate waterSide declaration introduced while restoring the marching-squares grid initialization; the single existing declaration is shared by the water grid and cell traversal. Cache version 20261223-44. Build and browser verification pending. Coastal land geometry patch: coastal terrain triangles are clipped to the dry side of the sampled sea-level contour using 18-step height-field bisection at edge crossings; non-coastal terrain remains on the existing indexed mesh path. This removes below-sea-level land triangle tips that can protrude into water and create the repeated sawtooth coastline. Cache version 20261223-45. Build and browser visual/performance verification pending. Follow-up correction: moved the coastal height-array write out of createDistantRing() and into createChunk(), where the array is declared and consumed. Cache version 20261223-46. Build and browser verification pending. Runtime metrics correction: coastal land geometry is intentionally non-indexed after contour clipping, so triangle metrics now count non-indexed position vertices when geometry.index is null. This fixes updateStreaming's repeated null.count exception. Browser verification pending. Shared shoreline contour follow-up: coastal chunk water now uses the same sampled grid, fixed cell diagonal, triangle order, and 18-step sea-level bisection as the clipped land mesh. This removes the previous marching-squares-versus-triangle-clipping boundary mismatch at close range. Cache version 20261223-47. Build and browser verification pending; distant LOD shoreline still requires separate validation. Rollback: reverted the experimental close-range coastal land clipping and shared triangle-clipped water contour to the pre-experiment terrain mesh and marching-squares water implementation (baseline commit 2e522ff). The experiments did not resolve the sawtooth coast and user observed ground tearing and blue checker artifacts. Cache version and browser verification must be updated after deployment; original jagged shoreline remains unresolved. Terrain test maintenance: updated SphericalTerrain.test.mjs to validate dry-world elevations through the raw height sampler (not curvature-adjusted mesh Y), assert that dry worlds emit no water vertices, and reflect the current 1,200 m chunks, incremental one-task-per-update streaming, and six distant LOD rings. Automated verification pending; no terrain generation or rendering code changed. Terrain profile diagnostic patch: exposed the existing continental-noise calculation through a read-only sampler and added a 5×5 macro land/ocean/elevation sample for each settled playable chunk. Logs the resolved UWP/terrain parameters, continental threshold, aggregate land/ocean sample counts, and per-chunk continental/elevation ranges. Terrain formulas, chunk classification, mesh resolution, shoreline, and water rendering are unchanged. Automated/browser verification pending. First deployment exposed a recursive self-call in the extracted continental sampler, causing stack overflow in terrain sampling and three JavaScript test failures. Corrected the helper to contain the original warp/noise calculation, reused it from sampleHeight, and moved the shared coast-span value into the generator scope. Fix committed; deployment and full test verification pending."
-    },
-    {
-      "id": "environment-start-region-balance",
-      "title": "Balance land and ocean around the starting area",
-      "area": "Environment / World Generation",
-      "phase": "Phase 1 — Deterministic starting-region geography",
-      "status": "needs_testing",
-      "priority": "high",
-      "blocksEnvironment": false,
-      "description": "Use an authoritative, seed-deterministic local hydrographic adjustment to create a balanced mixture of land and ocean around the starting area without changing the planet's global UWP hydrographics.",
-      "acceptance": [
-        "The initial 8.4 km playable region contains approximately 50% actual dry land and 50% ocean.",
-        "Coastlines, inland terrain, and open water remain continuous outputs of the existing height field.",
-        "The local threshold transitions smoothly back to the global UWP hydrographics threshold outside the starting region.",
-        "Identical world seeds and terrain parameters produce identical starting-region geography.",
-        "No shoreline mesh, water shader, chunk size, terrain resolution, or camera behavior changes.",
-        "Run JavaScript and PHP test suites, then verify the actual browser terrain profile and visual result."
-      ],
-      "notes": "Patch adds an authoritative starting_region policy for worlds with partial hydrographics (50% target land fraction, 6.5 km full-influence radius, 24 km transition radius). The terrain sampler calibrates the local sea-level threshold against actual sampled elevations across the 7×7 playable chunk footprint; outside the transition the original UWP threshold is restored. Diagnostic land/ocean counts now use actual sampled height relative to sea level. Automated and browser verification pending."
-    }
-  ]
+    "title": "CORE 3.0 Development Roadmap",
+    "updated": "2026-12-23",
+    "focus": "Environment — balanced deterministic starting-region geography",
+    "decision": "Avatar retargeting is no longer a prerequisite for environment work. Use the existing approved CORE Humanoid GLB as the temporary environment-test actor. Keep its own compatible clips when available; do not block terrain, camera, movement, ground contact, or collision work on cross-rig conversion.",
+    "items": [
+        {
+            "id": "environment-water-quality",
+            "title": "Water surface, waves, and shoreline quality",
+            "area": "Environment / Rendering",
+            "phase": "Phase 3 — Shoreline render-path diagnostics (browser verification pending)",
+            "status": "needs_testing",
+            "priority": "high",
+            "blocksEnvironment": true,
+            "description": "Refine the current ocean shell into a convincing water surface that follows the generated world, responds to lighting, and meets the terrain cleanly at coastlines.",
+            "acceptance": [
+                "Use the authoritative world hydrographics and terrain height field; do not invent water coverage independently in the renderer.",
+                "Improve wave motion with layered directional waves at multiple scales rather than a single small sine displacement.",
+                "Use reflective Phong-style diffuse/specular lighting, Fresnel response, sun glints, and depth-aware colour while preserving the intended low-poly look.",
+                "Blend terrain elevation continuously through sea level so coastlines do not form abrupt vertical walls or cookie-cutter plateaus.",
+                "Add readable surface lighting, sun highlights, depth-dependent water colour, and subtle specular response.",
+                "Remove visible low-resolution or stepped shoreline interaction; blend the water edge smoothly against terrain without covering dry land.",
+                "Fade shallow-water coverage and colour through the first few metres below sea level so it blends into the sandy beach without water appearing over dry land.",
+                "Keep water level and curvature consistent across nearby terrain chunks and distant LOD rings.",
+                "Ensure water is absent when the UWP/environment profile disallows surface water.",
+                "Keep the implementation performant and dispose of water geometry/material resources when regenerating or streaming chunks.",
+                "Verify the result in the browser at close, medium, and distant camera ranges, including coastlines and fully hydrographic test worlds.",
+                "Keep seabed terrain visible when the camera moves below the waterline; the ocean surface must not become an opaque barrier.",
+                "Apply underwater colour absorption and restricted visibility when the camera is submerged, then restore normal atmosphere when it resurfaces.",
+                "Keep camera position and orientation independent of animated water waves; underwater visual effects must not introduce camera bob or drift.",
+                "Prevent free-flying camera movement from crossing the generated ground surface while allowing unrestricted movement through the water surface."
+            ],
+            "notes": "Water rendering now uses a fixed sea level while retaining animated surface waves, specular highlights, Fresnel reflection, and depth colour. The previous slow oscillating tide was removed because it produced unwanted visual effects. Ocean coverage remains tied only to generated terrain depth, preventing shallow-water disappearance. Browser verification of the fixed-level water and remaining wave appearance is pending. Underwater first pass: camera submersion is detected against the locally curved sea level; underwater fog restricts visibility, the water sheet becomes translucent so seabed terrain remains visible, and the sky is hidden while submerged. No camera movement or bob is driven by water animation. Browser verification pending; assess whether additional optical distortion is needed after testing. Camera ground constraint added: the camera is kept at least 2 m above the deterministic terrain height field; water remains non-colliding. Shallow-water appearance still needs browser evaluation and may require a deeper-ocean profile pass. Current terrain profile maps the UWP/terrain definition's ocean_depth parameter to only 8–140 m of generated depression, while the water surface remains at mean sea level; the wave displacement is under 1 m. The shallow appearance is therefore a known generator-profile limitation, not intended realistic ocean depth. A depth-distribution pass is needed; do not infer actual ocean depth from the water shader's shallow/deep colour ramp. Follow-up diagnostic: removed depth-driven water colour because the procedural seabed depth field continued to produce visible spatial banding/concentric patterns after animation, normals, Fresnel, and specular effects were removed. Water now uses a uniform base colour (with underwater tint retained) so the next browser check can distinguish seabed-depth colour artifacts from geometry/depth overlap. This is a diagnostic baseline, not the final water appearance; browser verification pending. Follow-up diagnostic after uniform-colour test: visible shimmer persisted, so depth-driven colour is not the cause. The water surface was only 0.12 m above the seabed and rendered transparent with depthWrite disabled, which can cause depth-buffer instability/z-fighting against shallow seabed triangles. Water is now rendered as an opaque depth-writing surface and lifted 2.0 m above the sea-level curvature shell in both near chunks and distant LOD rings. Underwater tint is retained in the shader, but this pass prioritizes stable surface depth. Browser verification pending. User correctly identified that the remaining artifact is tied to excessively shallow water. Root cause found in terrain parameter conversion: ocean_depth_scale_km was converted to metres and then multiplied by 0.003, collapsing a nominal 2 km depth scale to a 6 m value and clamping it to only 8 m. Corrected to use the configured kilometre scale directly as metres, clamped to 100–12,000 m. Also removed the arbitrary 0.22 m water-depth discard threshold; only dry terrain (depth <= 0) is now excluded from water coverage. This targets shallow seabed exposure/shoreline speckling. Browser verification pending. Reverted the experimental 2 m surface lift/opaque depth-writing setup and the ocean-depth scaling change to the prior build values after no clear visual improvement. New water pass restores transparency and depth-dependent shallow/deep tint, adds a stable flat-normal Fresnel response and restrained sun glints, and varies opacity from 0.34 in shallow water to 0.78 in deep water. Animated vertex waves remain disabled for this test so the effect of transparency/reflection can be judged independently. Browser verification pending. Terrain-generation adjustment: replaced the broad hydrographics-dependent ocean transition with a narrow 0.12 normalized continental shelf and a nonlinear depth ramp (power 0.42). The configured ocean_depth_scale_km now represents actual maximum depth in metres, clamped to 250–12,000 m; the default 2 km scale therefore targets 2,000 m rather than an 8 m floor. The seabed is forced to at least 30 m below sea level once on the ocean side, then falls rapidly toward configured depth, with subdued seabed variation. This is intended to remove extensive ankle-deep coastal shelves and reduce unstable shallow-water rendering. Browser verification pending. Rollback: reverted the latest narrow-shelf/ocean-depth terrain-generation experiment to the prior coastline and seabed formulas after the user reported the world view degraded, including horizon visibility and camera presentation. No camera or horizon code was changed in this rollback; if the horizon/camera remain wrong after deployment, investigate EnvironmentRuntime camera/sky state separately rather than changing terrain again. Shoreline blending pass: water coverage now fades in over the first 2.8 m below sea level, with a muted teal shallow-water tint transitioning to the existing deep-water colour. Terrain height, coastline placement, waves, reflections, and dry-land geometry are unchanged. Browser verification pending. Current water shader remains the translucent reflective test. Browser verification pending. Adaptive shoreline geometry pass: near-sea-level chunks (sampled elevation range within 8 m of sea level) now use a 4x water grid instead of the normal 2x grid. This shortens shoreline triangles while leaving terrain generation, coastline elevations, wave motion, and reflections unchanged. Performance metrics now include water geometry and report the count of high-resolution coastal chunks. Browser verification and performance comparison pending. Rollback of adaptive shoreline mesh refinement after browser test exposed an excessive triangle count and a createDistantRing ReferenceError. Water mesh restored to the stable 2x terrain grid; distant-ring sampling no longer references chunk-only variables. Previous adaptive shoreline attempt is rejected. Browser verification of this corrective patch pending. Targeted shoreline refinement: water sampling now increases from 2x to 3x terrain segments only for chunks whose sampled terrain elevations genuinely cross sea level (below -0.25 m and above +0.25 m). The earlier broad +/-8 m criterion was rejected because it classified too many chunks as coastal and caused a severe triangle-count regression. A live diagnostic metric reports the number of high-resolution shoreline chunks. Terrain generation, coastline elevations, and distant LOD geometry are unchanged. Browser visual and performance verification pending. Exact shoreline clipping pass: near-chunk water triangles are clipped against the generated terrain height field. Sea-level crossings on each water-grid triangle edge are located with 14 bisection samples, then water geometry is triangulated only on the submerged side. This replaces fragment-only linear depth discard as the sole shoreline boundary approximation. The environment bundle query version is bumped to 20261223-35 to force a fresh browser asset. Browser visual and performance verification pending. Distant shoreline clipping pass committed: distant LOD ring water meshes now clip each sampled triangle against the procedural sea-level contour using 14-step bisection at crossings. Ring terrain resolution and extents remain unchanged; only submerged water polygons are emitted. Browser verification pending. Coastal terrain refinement: chunks whose sampled height range crosses sea level now build the land mesh at 3x the base segment resolution (324×324 instead of 108×108); non-coastal chunks retain the original terrain resolution. The water mesh remains at 3x in coastal chunks, aligning its sampling density with the refined land mesh. This targets the actual terrain silhouette rather than only clipping the water boundary. Browser visual/performance verification pending; inspect shoreline smoothness and triangle count/FPS. Diagnostic follow-up: after the chunk stream and distant LOD rings settle, the browser console logs [CORE shoreline diagnostic] with every loaded chunk's coastal classification, actual terrain segment count, sampled raw-height range, and distant-ring terrain vertex counts. This identifies whether the visible stepped coast is in high-resolution near chunks or the coarse distant LOD path. No visual terrain or water formulas were changed in this diagnostic patch; browser console output is required before selecting the next fix. Distant LOD overlap correction: the first distant terrain/water ring now starts at 4,200 m instead of 2,100 m, matching the half-width of the 7×7 full-resolution chunk window (3 chunks × 1,200 m). This removes the coarse LOD mesh from beneath the full-resolution chunk coverage, where the two independently triangulated surfaces could overlap and produce visible shoreline z-fighting/stepping. Both the direct LOD builder and streamed ring queue use the same extent. Browser visual verification pending.",
+            "section": "environment"
+        },
+        {
+            "id": "environment-uwp-seed-integration",
+            "title": "Authoritative UWP and hierarchical seed integration",
+            "area": "Environment / World Generation",
+            "phase": "Phase 1 — World data foundation",
+            "status": "in_progress",
+            "priority": "critical",
+            "blocksEnvironment": true,
+            "description": "Connect the Three.js Environment Workbench to PHP-owned world identity, validated UWP profiles, deterministic seed resolution, and generated-baseline data. Do not duplicate domain generation in the browser.",
+            "acceptance": [
+                "Preserve established UWP and authoritative legacy universe/world generation.",
+                "Return complete physical/moon profiles and separate geography, terrain, and climate records.",
+                "Render a spherical planetary surface using the server-provided terrain seed and terrain parameters.",
+                "Use authoritative geography cells to determine ocean and land distribution.",
+                "Honor UWP hydrographics eligibility and deterministic starter-island placement.",
+                "Verify identical inputs generate identical spherical terrain geometry.",
+                "Ensure terrain detail settings visibly change relief and mesh density.",
+                "Add fixed legacy fixture parity and persistent baseline/gameplay-state separation.",
+                "Provide a preview-only UWP test override after the universe seed; validate it without changing saved universe/world data."
+            ],
+            "notes": "The endpoint supplies authoritative universe/world/UWP, geography, terrain definition, and climate. The workbench renders deterministic spherical terrain from the server terrain seed and geography water-cell records, with a separate ocean surface and starter island for fully hydrographic worlds. Four distant terrain LOD rings now extend the view to 48 km. A preview-only UWP test input is available after Universe Seed and is sent to the preview endpoint without mutating saved data. Remaining: water surface and shoreline refinement, fixed legacy fixture parity, climate/biome material integration, and persistent baseline/gameplay-state separation. Seed-1337 fixture correction: the controlled System 01 moon fixture previously keyed on an obsolete system ID and therefore never activated with the current UniverseGenerator output. The condition now keys on the stable generated ordinal name (`System 01`), and the endpoint regression test pins the current system ID (`sys_a3bde272508e8746`) plus the expected controlled moon on World 01. Automated test added; build and browser verification pending. Authoritative geography integration patch: the workbench now validates and consumes the server's complete axial hex map (20×16, 50 km point-to-point hex scale). Hex water/land classification controls macro ocean/land placement in the supplied region; a narrow 2.2 km feather softens hex boundaries, while existing procedural noise remains a fallback outside the supplied map and continues to provide local relief. Added JS fixture coverage proving authoritative all-land/all-water geography changes the sampled surface. Automated and browser verification pending; the item remains in progress. Rollback 2026-12-23: the first client-side hex-to-terrain mapping produced unacceptable visual/rendering results and was reverted. Do not reintroduce client-side hex sampling until the server geography schema, coordinate system, map extent, and spawn-region mapping are verified against actual generated output. No browser acceptance.",
+            "section": "environment"
+        },
+        {
+            "id": "environment-integrated-proof",
+            "title": "Integrated environment development page",
+            "area": "Environment / Runtime",
+            "phase": "Phase 1 — Active",
+            "status": "in_progress",
+            "priority": "critical",
+            "blocksEnvironment": true,
+            "description": "Move the workbench from a flat model-test floor toward the first navigable CORE environment proof.",
+            "acceptance": [
+                "Render a real GLB avatar at a consistent, measured world scale.",
+                "Add visible ground/terrain, sky or atmosphere, and intentional scene lighting.",
+                "Place the avatar correctly relative to the ground and maintain ground contact.",
+                "Demonstrate movement and basic collision/navigation constraints.",
+                "Verify initialization, resize, reload, cleanup, and useful diagnostics in the actual browser.",
+                "Show a persistent on-screen legend for all camera/flight inputs, including Q/E altitude controls.",
+                "Verify Q/E vertical flight speed matches WASD and Shift sprint speed.",
+                "Camera flight remains active after clicking Resolve CORE world or other non-text controls."
+            ],
+            "notes": "This is now the primary milestone. Build the environment independently of cross-rig animation retargeting. Camera control patch: add a persistent viewport-bottom legend for WASD movement, Q/E altitude, Shift sprint, left-drag orbit, right-drag pan, and wheel zoom. Q/E now use the same base flight speed and Shift multiplier as WASD. Browser verification pending. Keyboard focus fix: clicking Resolve CORE world left focus on its button, and the global flight handler treated BUTTON as an editable target, suppressing WASD/QE. Buttons are no longer classified as text-editing targets; browser verification pending.",
+            "section": "environment"
+        },
+        {
+            "id": "environment-terrain-foundation",
+            "title": "Terrain and world foundation",
+            "area": "Environment / World",
+            "phase": "Phase 1 — Active",
+            "status": "planned",
+            "priority": "high",
+            "blocksEnvironment": true,
+            "description": "Replace the measurement-only floor with a modular environment foundation that can support terrain iteration.",
+            "acceptance": [
+                "Keep terrain/world construction in dedicated modules, separate from page composition.",
+                "Provide a stable ground surface and a height-query interface for player placement.",
+                "Support lighting, sky/atmosphere, and surrounding environment elements.",
+                "Dispose of generated geometries, materials, and other owned resources cleanly.",
+                "Use a narrow sandy beach band at the shoreline, transition quickly to green inland lowlands, and use darker muted colors for submerged seabed."
+            ],
+            "section": "environment",
+            "notes": "Terrain palette patch: nearby terrain chunks and distant LOD now share elevation-based colors: dark slate seabed, warm sand at 0–3 m above sea level, green lowlands inland, olive uplands, and pale rock at higher elevations. Terrain geometry, elevation generation, coastline, water shader, and camera are unchanged. Browser verification pending."
+        },
+        {
+            "id": "environment-player-navigation",
+            "title": "Player ground contact and navigation",
+            "area": "Player / Physics",
+            "phase": "Phase 1 — Active",
+            "status": "planned",
+            "priority": "high",
+            "blocksEnvironment": true,
+            "description": "Make the player move reliably through the environment before adding advanced world systems.",
+            "acceptance": [
+                "Movement remains relative to the character's facing direction.",
+                "The player remains grounded on the current test terrain.",
+                "Basic collision prevents movement through the ground and configured blockers.",
+                "Camera orbit and zoom remain independent of player movement.",
+                "Movement behavior is checked in the integrated browser scene."
+            ],
+            "section": "environment"
+        },
+        {
+            "id": "environment-runtime-acceptance",
+            "title": "Environment runtime acceptance",
+            "area": "Testing / Diagnostics",
+            "phase": "Phase 1 — Active",
+            "status": "needs_testing",
+            "priority": "high",
+            "blocksEnvironment": true,
+            "description": "Establish a repeatable browser acceptance gate for the first integrated environment.",
+            "acceptance": [
+                "Record the tested build/commit and browser/runtime details.",
+                "Verify startup, model loading, movement, resize, reload, and cleanup.",
+                "Inspect browser errors and private server diagnostics.",
+                "Record observed defects separately from untested assumptions.",
+                "Display live FPS, average and 95th-percentile frame time, draw calls, rendered triangles, geometry/texture counts, and last chunk-stream build time/chunk churn.",
+                "Generate or remove at most one terrain chunk per animation frame, prioritizing chunks nearest the camera target.",
+                "Extend the distant terrain LOD horizon to 96 km and blend far terrain toward atmospheric haze.",
+                "Fade distant water wave displacement and specular highlights to prevent far-field shimmer.",
+                "Retain last/max chunk-stream timing and expose pending terrain work in performance telemetry.",
+                "Extend distant terrain LOD coverage to 160 km, with the camera far plane and atmospheric sky backdrop beyond the terrain horizon.",
+                "Blend distant terrain toward atmospheric haze across the expanded 18–160 km range.",
+                "Suppress distant water wave displacement and specular response early, and blend coarse-water normals toward a stable flat sea normal to prevent shimmer.",
+                "Temporarily disable animated water displacement and view-dependent highlights to establish a stable visual baseline for shimmer diagnosis.",
+                "Test doubled full-resolution terrain chunk width (600 m to 1,200 m) while retaining the existing per-chunk segment count; compare frame timing, chunk-stream spikes, loaded coverage, and visible terrain detail.",
+                "Test a second doubling of full-resolution terrain chunk width (1,200 m to 2,400 m), retaining the existing per-chunk segment count; compare frame timing, chunk-stream spikes, loaded coverage, and visible terrain detail.",
+                "Water reflects the live sky, stars, sun and generated moons rather than using a fixed blue shader.",
+                "Water surface undulation returns with distance-faded waves and corresponding changing reflection normals.",
+                "Stars render as small softened circular points in the sky and water reflection, without square pixel artifacts."
+            ],
+            "section": "environment",
+            "notes": " Live performance telemetry added to the viewport. It reports rolling frame timing, renderer draw/triangle counts, renderer geometry/texture memory counts, and the duration/chunk churn of the most recent terrain stream update. Use it to distinguish sustained rendering cost from synchronous chunk-generation spikes; values require browser testing. Incremental streaming patch: missing chunks are queued nearest-first and only one chunk is generated or removed per animation frame; distant LOD rings are rebuilt one ring per frame after nearby chunk work. Initial terrain population is also queued rather than synchronously building the full 7×7 chunk set. Browser performance verification pending. Horizon pass: extend distant terrain LOD coverage from 48 km to 96 km, fade distant terrain toward atmospheric haze, and attenuate wave displacement/specular highlights with camera distance. Streaming telemetry now retains the last operation and maximum observed duration and reports pending tasks. Browser/build verification remains pending. Follow-up horizon/water pass: extended LOD coverage from 96 km to 160 km, moved the sky backdrop beyond the terrain horizon (250 km) and camera far plane to 260 km, and moved the sun disc/stars to the distant sky shell. Distant water wave displacement now fades out by 2.6 km; derivative normals blend to a flat sea normal and specular response fades by 4.2 km to reduce aliasing shimmer. Browser/build verification pending. Water shimmer diagnostic patch: removed time-varying vertex wave displacement, derivative-based normals, Fresnel, and specular glints from the water shader. Water now uses a time-invariant depth-based color while preserving underwater tint/transparency. This is an isolation pass, not the final water treatment: if shimmer remains, investigate geometry/depth overlap and LOD/shoreline boundaries; if it disappears, reintroduce wave motion and lighting separately. Browser/build verification pending. Chunk-size experiment: full-resolution terrain chunk width doubled from 600 m to 1,200 m. The 108-segment terrain grid and 216-segment water sampling grid per chunk remain unchanged, so each chunk covers twice the linear distance at the same vertex count. With chunk radius 3, the nominal loaded square width increases from 4.2 km to 8.4 km. This is an experiment; compare actual visual detail, streaming pauses, and performance telemetry in-browser before deciding whether to keep it. Follow-up experiment: full-resolution chunk width doubled again from 1,200 m to 2,400 m, with terrain and water segment counts unchanged. The nominal 7×7 loaded square now spans 16.8 km. This reduces chunk-boundary frequency and increases local coverage, but halves vertex spacing again, so inspect terrain detail and LOD transitions carefully. Browser verification pending. Sky-reflection pass: replaced the diagnostic fixed-blue water shader with a Fresnel reflection shader sampling a 256px dynamic cube map. EnvironmentRuntime captures the sky/celestial scene at 4 Hz while temporarily hiding terrain/water geometry, then supplies the cube texture to the water shader. Underlying depth absorption remains as a low-angle/base contribution. Browser performance and visual verification pending. Water/star refinement: restored animated multi-directional water undulation (three low-amplitude wave components) with analytically derived surface normals for moving reflections. Wave displacement fades between 1.4–4.2 km to protect coarse distant water. Starfield now uses a circular soft-edged point shader instead of square PointsMaterial sprites, and the sky reflection cube resolution increased from 256px to 512px. Browser visual/performance verification pending."
+        },
+        {
+            "id": "avatar-temporary-baseline",
+            "title": "Use approved CORE Humanoid as environment test actor",
+            "area": "Avatar / Runtime",
+            "phase": "Phase 1 — Support",
+            "status": "needs_testing",
+            "priority": "high",
+            "blocksEnvironment": true,
+            "description": "Use the existing approved CORE Humanoid asset as the stable player visual while environment work proceeds.",
+            "acceptance": [
+                "Load public/assets/models/avatars/core-humanoid.glb through the approved-avatar path.",
+                "Verify visible scale, orientation, materials, and ground placement in the integrated scene.",
+                "Use only animation clips already compatible with this asset; a full retargeted animation set is not required for the environment milestone.",
+                "Keep candidate GLBs separate and unapproved."
+            ],
+            "notes": "The asset exists in the approved avatar directory, but actual browser acceptance is still outstanding. If its clips are absent or unsuitable, keep the actor unanimated while validating environment movement.",
+            "section": "environment"
+        },
+        {
+            "id": "avatar-retargeting-deferred",
+            "title": "Cross-rig animation retargeting",
+            "area": "Avatar Processing",
+            "phase": "Deferred — Revisit after environment proof",
+            "status": "deferred",
+            "priority": "low",
+            "blocksEnvironment": false,
+            "description": "Automatically convert animation libraries from unrelated rigs onto CORE Humanoid-compatible candidate avatars.",
+            "acceptance": [
+                "Reopen only when there is a concrete avatar/library pair and a reproducible test case.",
+                "Require a repeatable visual acceptance test, not only quaternion or bind-pose diagnostics.",
+                "Keep the source candidate unchanged and save converted output separately.",
+                "Do not make this capability a prerequisite for environment development."
+            ],
+            "notes": "Paused after repeated distorted output despite multiple retargeting approaches. Preserve the current processor and diagnostics as experimental tooling; stop spending the environment milestone on further speculative conversion patches.",
+            "section": "avatar"
+        },
+        {
+            "id": "avatar-candidate-compatibility-deferred",
+            "title": "Candidate neutral-pose and skeleton compatibility",
+            "area": "Avatar Processing",
+            "phase": "Deferred — Revisit with retargeting",
+            "status": "deferred",
+            "priority": "low",
+            "blocksEnvironment": false,
+            "description": "Validate and adapt arbitrary candidate GLB rest poses, skeleton hierarchy, skin binding, and inverse bind matrices for CORE Humanoid.",
+            "acceptance": [
+                "Reopen alongside a specific candidate conversion effort.",
+                "Verify actual skinned geometry and joint behavior in the browser.",
+                "Do not promote candidates to approved avatars based only on heuristic or static diagnostics."
+            ],
+            "notes": "Not required while the approved CORE Humanoid asset is used as the temporary environment actor.",
+            "section": "avatar"
+        },
+        {
+            "id": "avatar-animation-coverage-deferred",
+            "title": "Full CORE animation-state coverage",
+            "area": "Animation Runtime",
+            "phase": "Deferred — Revisit after environment proof",
+            "status": "deferred",
+            "priority": "low",
+            "blocksEnvironment": false,
+            "description": "Complete idle, walk, run, jump, crouch, crawl, and transition coverage across multiple avatar rigs.",
+            "acceptance": [
+                "First establish the environment movement and ground-contact baseline.",
+                "Prefer each avatar's own compatible clips when available.",
+                "Treat cross-rig conversion as a separate optional pipeline.",
+                "Verify each supported state visually in the actual runtime."
+            ],
+            "notes": "Basic environment navigation can be developed without completing every animation state.",
+            "section": "avatar"
+        },
+        {
+            "id": "candidate-management",
+            "title": "Candidate file management",
+            "area": "Asset Browser",
+            "phase": "Maintenance",
+            "status": "needs_testing",
+            "priority": "medium",
+            "blocksEnvironment": false,
+            "description": "Safely remove unwanted unapproved candidate GLBs from the workbench.",
+            "acceptance": [
+                "Delete action is available only for candidate assets.",
+                "Require explicit confirmation before permanent deletion.",
+                "Server validates same-origin request and confines deletion to the candidate directory.",
+                "Refresh candidate list and selection state after deletion.",
+                "Approved avatars, animation libraries, and discovery files cannot be deleted through this endpoint."
+            ],
+            "notes": "Delete button and endpoint are implemented. Verify against a disposable test candidate; this does not block environment development.",
+            "section": "maintenance"
+        },
+        {
+            "id": "avatar-core-humanoid",
+            "section": "avatar",
+            "title": "CORE Humanoid avatar compatibility",
+            "area": "Avatar Processing",
+            "phase": "Avatar pipeline",
+            "status": "in_progress",
+            "priority": "critical",
+            "blocksEnvironment": false,
+            "description": "Make processed candidate avatars behave like the approved CORE Humanoid reference while preserving their appearance and geometry.",
+            "acceptance": [
+                "Preserve candidate appearance and geometry through processing.",
+                "Match CORE Humanoid neutral/rest-pose expectations without damaging the source skinning.",
+                "Validate skeleton hierarchy, bone orientation, skin weights, and mesh binding.",
+                "Verify the exported GLB in the actual runtime before treating it as compatible."
+            ],
+            "notes": "The geometry-preserving rest-pose adapter and retargeting pipeline remain experimental. Recent outputs still show severe deformation; this item is retained as active avatar work but is not an environment prerequisite."
+        },
+        {
+            "id": "avatar-neutral-pose",
+            "section": "avatar",
+            "title": "Preserve neutral T-pose / rest pose",
+            "area": "Avatar Processing",
+            "phase": "Avatar pipeline",
+            "status": "needs_testing",
+            "priority": "high",
+            "blocksEnvironment": false,
+            "description": "Preserve the candidate avatar's neutral bind/rest pose through rest-pose adaptation, animation processing, GLB export, and reload. Automated preservation checks are implemented; final visual acceptance remains.",
+            "acceptance": [
+                "Automated checks confirm the candidate's original skinned geometry is preserved during rest-pose adaptation.",
+                "Validate mapped bone coverage, hierarchy, and rest transforms against the CORE Humanoid reference.",
+                "Verify the neutral bind pose is restored before export.",
+                "Reload the exported GLB and verify neutral-pose/skinned-vertex preservation.",
+                "In the browser, inspect the unanimated avatar for visible pose offsets, mesh deformation, and incorrect proportions.",
+                "Play an available animation, stop it, and confirm the avatar returns to the same neutral appearance."
+            ],
+            "notes": "The processor already contains rest-pose adaptation, hierarchy/rest-transform validation, pre-export neutral-pose checks, and post-export GLB reload/skinned-vertex checks. These automated checks do not prove visual correctness. Remaining work is browser acceptance of the neutral avatar and confirmation that animation playback returns to that same pose. Keep animation retargeting failures tracked separately."
+        },
+        {
+            "id": "avatar-skeleton",
+            "section": "avatar",
+            "title": "Skeleton and skin-binding validation",
+            "area": "Avatar Processing",
+            "phase": "Avatar pipeline",
+            "status": "planned",
+            "priority": "high",
+            "blocksEnvironment": false,
+            "description": "Validate one coherent compatible skeleton mapping and correct mesh skinning before saving a processed candidate.",
+            "acceptance": [
+                "Validate bone names, hierarchy, parent relationships, and rest transforms.",
+                "Validate skin indices, weights, and inverse bind matrices.",
+                "Reject unsupported independent skeletons with actionable diagnostics.",
+                "Confirm hands, fingers, knees, and major joints deform correctly in-browser."
+            ]
+        },
+        {
+            "id": "avatar-animation-states",
+            "section": "avatar",
+            "title": "CORE movement animation coverage",
+            "area": "Animation Runtime",
+            "phase": "Avatar runtime",
+            "status": "needs_testing",
+            "priority": "high",
+            "blocksEnvironment": false,
+            "description": "Confirm compatible avatars support the animation states used by CORE. This is a separate avatar milestone from basic environment navigation.",
+            "acceptance": [
+                "Idle and locomotion transitions work.",
+                "Walk and run work in their expected directions.",
+                "Jump start, airborne, and landing work.",
+                "Crouch idle, crouch movement, and crawl work.",
+                "No missing clips, severe joint distortion, or broken transitions."
+            ],
+            "notes": "Use native clips for an avatar where available. Cross-rig retargeting remains deferred and is not required to build the environment."
+        },
+        {
+            "id": "avatar-end-to-end",
+            "section": "avatar",
+            "title": "End-to-end processed avatar verification",
+            "area": "Testing / Avatar Runtime",
+            "phase": "Avatar acceptance",
+            "status": "planned",
+            "priority": "high",
+            "blocksEnvironment": false,
+            "description": "Test a newly processed candidate in the actual CORE workbench/game runtime before treating it as usable or approved.",
+            "acceptance": [
+                "Reload exported GLB successfully.",
+                "Run neutral-pose and animation playback checks.",
+                "Exercise movement controls in-game.",
+                "Inspect hands, fingers, knees, limb proportions, and ground contact.",
+                "Keep original candidate unchanged on failure.",
+                "Only mark compatible after all visual and runtime checks pass."
+            ]
+        },
+        {
+            "id": "roadmap-maintenance",
+            "section": "maintenance",
+            "title": "Keep roadmap current with development",
+            "area": "Project Management",
+            "phase": "Ongoing",
+            "status": "in_progress",
+            "priority": "medium",
+            "blocksEnvironment": false,
+            "description": "Use this page as the shared checklist for remaining patches, planned additions, and verification.",
+            "acceptance": [
+                "Keep Environment, Avatar, and Maintenance work visible as separate roadmap sections.",
+                "Update status when work starts or finishes.",
+                "Record relevant commits and browser test notes when available.",
+                "Do not mark a task complete until verified."
+            ]
+        },
+        {
+            "id": "environment-terrain-naturalism",
+            "section": "environment",
+            "title": "Improve procedural terrain naturalism",
+            "area": "Environment Generation",
+            "phase": "Terrain generation",
+            "status": "needs_testing",
+            "priority": "high",
+            "blocksEnvironment": false,
+            "description": "Improve the scale and distribution of procedural landforms while preserving deterministic world generation and existing coast/water behavior.",
+            "acceptance": [
+                "Compare mountain height against the approximately 5.5 m Environment Lab beacon.",
+                "Confirm foothill shoulders transition naturally into elevated mountain belts.",
+                "Confirm mountain peaks visibly rise above rolling terrain and valleys remain readable.",
+                "Check for excessive vertical spikes, abrupt cliffs, or unnatural mountain plateaus.",
+                "Confirm coastlines, water, camera, lighting, and distant horizon remain unchanged.",
+                "Compare FPS and chunk-stream metrics for regressions.",
+                "Confirm secondary ridge structure creates varied spurs and subsidiary peaks without noisy spikes.",
+                "At night, confirm the expanded starfield is visible and remains centered while flying.",
+                "Confirm only moons present in the authoritative world record render, with generated orbital timing."
+            ],
+            "notes": "Patch adds a secondary regional noise octave, slightly reduces broad relief dominance, and increases fine-detail amplitude. Browser visual acceptance pending. Browser verification: user confirms the revised terrain has more natural rolling variation and no longer looks strangely flat. This validates the regional variation change; broader terrain quality and coastline/material appearance remain open for further iteration. Follow-up terrain patch: domain-warped mountain ridge coordinates, blended secondary ridge detail, and a restrained valley-carving field were added. No coastline, water, camera, lighting, or horizon formulas changed. Browser verification pending. Mountain prominence pass: mountain-height scaling now targets a 100–800 m range based on the world's elevation scale and relief exaggeration; the mountain threshold is more permissive and mountain regions receive a foothill shoulder. The Environment Lab beacon remains unchanged at approximately 5.5 m. Browser verification pending. Browser feedback on the mountain elevation pass: user reports the terrain is more interesting and better looking. This is positive visual acceptance; further scale/shape tuning and performance checks remain open. Mountain-shape refinement: added a third, finer ridge-noise octave to break up long ridge lines into irregular spurs and subsidiary peaks, and tightened the mountain-signal exponent for more defined crests. No mountain height scaling, rolling hills, valleys, coastlines, water, camera, lighting, or horizon formulas changed. Browser verification pending. Celestial pass: EnvironmentRuntime renders deterministic moon records supplied by WorldGenerator, reports the moon count, expands the starfield to 2,200 full-sky points, and keeps stars/moons centered on the moving camera. Moon orbital motion uses each record's period, phase, and inclination; visual angular size is clamped to a modest apparent size. No moon is fabricated when the authoritative world has none. Browser verification pending. Night-sky occlusion fix: star sprites now use depth testing so terrain geometry blocks stars behind the ground in the main camera, and stars below the local sky horizon are excluded from the reflection capture. This keeps stars visible in the sky and in water reflections without allowing them to show through land. Browser verification pending. Shoreline refinement follow-up: water triangles crossing sea level are recursively subdivided twice before contour clipping. Refinement is limited to the shoreline band, reducing shoreline segment length by 4x without increasing resolution across the full ocean. Browser visual and performance verification pending. Follow-up shoreline tuning: increased localized sea-level-crossing triangle subdivision from two to three recursive levels (8x shorter shoreline segments relative to the original water grid). Refinement remains restricted to triangles intersecting the shoreline. Browser visual/performance verification pending. Shoreline method change: replaced per-triangle water clipping and recursive subdivision with marching-squares cell classification. Each coastal water-grid cell now traces sea-level crossings around its four edges and triangulates the wet polygon; ambiguous opposite-corner cells use a sampled centre to choose connectivity. This removes the fixed cell-diagonal dependency. Browser visual/performance verification pending. Marching-squares initialization correction: restored the per-chunk water grid declaration before cell traversal; the initial implementation referenced grid without creating it. Runtime initialization failure reported by user; correction committed, browser verification pending. Build correction: removed a duplicate waterSide declaration introduced while restoring the marching-squares grid initialization; the single existing declaration is shared by the water grid and cell traversal. Cache version 20261223-44. Build and browser verification pending. Coastal land geometry patch: coastal terrain triangles are clipped to the dry side of the sampled sea-level contour using 18-step height-field bisection at edge crossings; non-coastal terrain remains on the existing indexed mesh path. This removes below-sea-level land triangle tips that can protrude into water and create the repeated sawtooth coastline. Cache version 20261223-45. Build and browser visual/performance verification pending. Follow-up correction: moved the coastal height-array write out of createDistantRing() and into createChunk(), where the array is declared and consumed. Cache version 20261223-46. Build and browser verification pending. Runtime metrics correction: coastal land geometry is intentionally non-indexed after contour clipping, so triangle metrics now count non-indexed position vertices when geometry.index is null. This fixes updateStreaming's repeated null.count exception. Browser verification pending. Shared shoreline contour follow-up: coastal chunk water now uses the same sampled grid, fixed cell diagonal, triangle order, and 18-step sea-level bisection as the clipped land mesh. This removes the previous marching-squares-versus-triangle-clipping boundary mismatch at close range. Cache version 20261223-47. Build and browser verification pending; distant LOD shoreline still requires separate validation. Rollback: reverted the experimental close-range coastal land clipping and shared triangle-clipped water contour to the pre-experiment terrain mesh and marching-squares water implementation (baseline commit 2e522ff). The experiments did not resolve the sawtooth coast and user observed ground tearing and blue checker artifacts. Cache version and browser verification must be updated after deployment; original jagged shoreline remains unresolved. Terrain test maintenance: updated SphericalTerrain.test.mjs to validate dry-world elevations through the raw height sampler (not curvature-adjusted mesh Y), assert that dry worlds emit no water vertices, and reflect the current 1,200 m chunks, incremental one-task-per-update streaming, and six distant LOD rings. Automated verification pending; no terrain generation or rendering code changed. Terrain profile diagnostic patch: exposed the existing continental-noise calculation through a read-only sampler and added a 5×5 macro land/ocean/elevation sample for each settled playable chunk. Logs the resolved UWP/terrain parameters, continental threshold, aggregate land/ocean sample counts, and per-chunk continental/elevation ranges. Terrain formulas, chunk classification, mesh resolution, shoreline, and water rendering are unchanged. Automated/browser verification pending. First deployment exposed a recursive self-call in the extracted continental sampler, causing stack overflow in terrain sampling and three JavaScript test failures. Corrected the helper to contain the original warp/noise calculation, reused it from sampleHeight, and moved the shared coast-span value into the generator scope. Fix committed; deployment and full test verification pending."
+        },
+        {
+            "id": "environment-start-region-balance",
+            "title": "Balance land and ocean around the starting area",
+            "area": "Environment / World Generation",
+            "phase": "Phase 1 — Deterministic starting-region geography",
+            "status": "needs_testing",
+            "priority": "high",
+            "blocksEnvironment": false,
+            "description": "Use an authoritative, seed-deterministic local hydrographic adjustment to create a balanced mixture of land and ocean around the starting area without changing the planet's global UWP hydrographics.",
+            "acceptance": [
+                "The initial 8.4 km playable region contains approximately 50% actual dry land and 50% ocean.",
+                "Coastlines, inland terrain, and open water remain continuous outputs of the existing height field.",
+                "The local threshold transitions smoothly back to the global UWP hydrographics threshold outside the starting region.",
+                "Identical world seeds and terrain parameters produce identical starting-region geography.",
+                "No shoreline mesh, water shader, chunk size, terrain resolution, or camera behavior changes.",
+                "Run JavaScript and PHP test suites, then verify the actual browser terrain profile and visual result."
+            ],
+            "notes": "Patch adds an authoritative starting_region policy for worlds with partial hydrographics (50% target land fraction, 6.5 km full-influence radius, 24 km transition radius). The terrain sampler calibrates the local sea-level threshold against actual sampled elevations across the 7×7 playable chunk footprint; outside the transition the original UWP threshold is restored. Diagnostic land/ocean counts now use actual sampled height relative to sea level. Automated and browser verification pending. Follow-up diagnostic now reports fixed calibration and current loaded footprints separately; browser verification pending."
+        }
+    ]
 }
