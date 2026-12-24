@@ -1076,7 +1076,7 @@ export class SphericalTerrainGenerator {
           water = mix(water, vec3(0.83,0.98,0.95), max(foam,glints));
           // A little more turquoise coverage masks muddy seabed colors.
           // Keep shallow water visibly turquoise even over dark terrain.
-          float shallowCoverage = smoothstep(0.02, 0.35, vDepth) * (1.0 - smoothstep(3.0, 12.0, vDepth));
+          float shallowCoverage = 1.0 - smoothstep(0.0, max(1.0, uDepthColorEnd), vDepth);
           water = mix(water, uShallowTint, shallowCoverage * uShallowTintStrength);
           float opacity = mix(uOpacityShallow,uOpacityDeep,smoothstep(uOpacityDepthStart,uOpacityDepthEnd,vDepth));
           opacity = mix(opacity, uFoamOpacity, foam) * smoothstep(0.02,0.35,vDepth);
