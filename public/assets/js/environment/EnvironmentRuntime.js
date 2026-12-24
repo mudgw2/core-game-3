@@ -469,8 +469,8 @@ export class EnvironmentRuntime {
     }
     const floor = this.terrain.groundHeightAt(x, z);
     const water = this.swimWaterline(x, z);
-    this.swimming = floor < water - 1.2;
-    const y = this.swimming ? water - 1.3 : floor;
+    this.swimming = floor < water - 1.5;
+    const y = this.swimming ? water - 1.5 : floor;
     this.actor.position.set(x, y, z);
     this.target.set(x, y + 1.5, z);
   }
@@ -500,11 +500,13 @@ export class EnvironmentRuntime {
         const next = this.actor.position.clone().addScaledVector(direction, speed);
         const floor = this.terrain.groundHeightAt(next.x, next.z);
         const water = this.swimWaterline(next.x, next.z);
-        const swimming = floor < water - 1.2;
+        // Feet follow the seabed until there is enough water to float.
+        const swimDepth = 1.5;
+        const swimming = water - floor >= swimDepth;
         if (swimming) {
           const previousWater = this.swimWaterline(this.actor.position.x, this.actor.position.z);
-          const depth = this.swimming ? Math.max(0, previousWater - 1.3 - this.actor.position.y) : 0;
-          next.y = Math.max(floor, water - 1.3 - depth);
+          const depth = this.swimming ? Math.max(0, previousWater - swimDepth - this.actor.position.y) : 0;
+          next.y = Math.max(floor, water - swimDepth - depth);
         } else next.y = floor;
         this.swimming = swimming;
         const offset = next.clone().sub(this.actor.position);
@@ -517,7 +519,7 @@ export class EnvironmentRuntime {
       if (this.actor && this.swimming) {
         const pos = this.actor.position;
         const floor = this.terrain.groundHeightAt(pos.x, pos.z);
-        const surface = this.swimWaterline(pos.x, pos.z) - 1.3;
+        const surface = this.swimWaterline(pos.x, pos.z) - 1.5;
         const vertical = (this.keys.has('e') ? 1 : 0) - (this.keys.has('q') ? 1 : 0);
         const speed = (this.keys.has('shift') ? 20 : 4) * deltaSeconds;
         const y = Math.max(floor, Math.min(surface, pos.y + vertical * speed));
