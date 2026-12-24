@@ -257,6 +257,9 @@ export class GrassSystem {
   }
 
   dispose() {
+    for (const job of this.pendingChunks?.values() ?? []) job.cancelled = true;
+    this.pendingChunks?.clear();
+    this.activeChunkKey = null;
     for (const mesh of this.chunks.values()) {
       this.terrain.environmentGroup?.remove(mesh);
       mesh.geometry.dispose();
