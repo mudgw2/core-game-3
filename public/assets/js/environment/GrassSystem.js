@@ -81,10 +81,10 @@ export class GrassSystem {
         const x = baseX + (col + this.hash(cell, chunkX, 0x1234)) * step;
         const z = baseZ + (row + this.hash(cell, chunkZ, 0x5678)) * step;
         const height = this.terrain.sampleHeight(x, z);
-        if (height < 2.5 || height > hillLimit * 1.12) continue;
+        if (height < 0.8 || height > hillLimit * 1.35) continue;
         const slopeX = this.terrain.sampleHeight(x + 3, z) - this.terrain.sampleHeight(x - 3, z);
         const slopeZ = this.terrain.sampleHeight(x, z + 3) - this.terrain.sampleHeight(x, z - 3);
-        if (Math.hypot(slopeX, slopeZ) > 5.2) continue;
+        if (Math.hypot(slopeX, slopeZ) > 18) continue;
         const roll = this.hash(cell, chunkX + chunkZ, 0xabc1);
         const scale = 0.62 + this.hash(cell, chunkZ, 0xdef2) * 0.82;
         const yaw = this.hash(cell, chunkX, 0x7654) * Math.PI * 2;
@@ -102,7 +102,7 @@ export class GrassSystem {
       const curvature = (blade.x * blade.x + blade.z * blade.z) / (2 * this.terrain.planetRadiusMetres);
       dummy.position.set(blade.x - baseX, blade.height - curvature + 0.015, blade.z - baseZ);
       dummy.rotation.set(0, blade.yaw, 0);
-      dummy.scale.set(blade.scale, blade.scale * (0.55 + blade.scale * 0.35), blade.scale);
+      dummy.scale.set(blade.scale * 0.9, blade.scale * (2.2 + blade.scale * 1.15), blade.scale * 0.9);
       dummy.updateMatrix();
       mesh.setMatrixAt(index, dummy.matrix);
       mesh.setColorAt(index, blade.color);
