@@ -97,6 +97,25 @@ test('UWP hydrographics changes ocean coverage and atmospheric profile changes r
   wet.dispose(); dry.dispose();
 });
 
+test('terrain profile diagnostic reports authoritative macro land coverage without changing heights', () => {
+  const generator = new SphericalTerrainGenerator(new THREE.Scene());
+  generator.generate({ worldData: fixture(), detail: 2 });
+  const points = [[-4200, -4200], [0, 0], [4200, 4200]];
+  const profiles = points.map(([x, z]) => generator.sampleTerrainProfile(x, z));
+  for (const profile of profiles) {
+    assert.ok(Number.isFinite(profile.continental));
+    assert.ok(Number.isFinite(profile.landSignal));
+    assert.ok(Number.isFinite(profile.height));
+    assert.equal(profile.height, generator.sampleHeight(
+      points[profiles.indexOf(profile)][0],
+      points[profiles.indexOf(profile)][1]
+    ));
+  }
+  assert.equal(generator.parameters.hydro, 0.5);
+  assert.equal(generator.parameters.waterAllowed, true);
+  generator.dispose();
+});
+
 test('scene remains metre-scale and places the beacon on sampled ground', () => {
   const scene = new THREE.Scene();
   const generator = new SphericalTerrainGenerator(scene);
