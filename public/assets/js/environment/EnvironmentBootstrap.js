@@ -4,6 +4,24 @@ import { EnvironmentRuntime } from './EnvironmentRuntime.js';
 const status = document.getElementById('world-status');
 const engineReadout = document.getElementById('engine-readout');
 const errorPanel = document.getElementById('environment-error');
+const walkButton = document.getElementById('ground-mode');
+let activeRuntime = null;
+if (walkButton) {
+  walkButton.disabled = true;
+  walkButton.textContent = 'Walk mode · loading';
+  walkButton.addEventListener('click', () => {
+    if (!activeRuntime) return;
+    const enabled = !activeRuntime.grounded;
+    try {
+      activeRuntime.setGrounded(enabled);
+      walkButton.textContent = enabled ? 'Return to flight' : 'Walk mode';
+      walkButton.setAttribute('aria-pressed', String(enabled));
+    } catch (error) {
+      walkButton.textContent = 'Walk mode · failed';
+      showFailure('walk mode', error);
+    }
+  });
+}
 
 function showFailure(stage, error) {
   const message = error instanceof Error ? error.message : String(error);
@@ -45,6 +63,8 @@ async function initialize() {
     const worldData = await resolveWorldData();
     status.textContent = 'CREATING BASIC 3D SCENE';
     const runtime = new EnvironmentRuntime({ worldData });
+    activeRuntime = runtime;
+    if (walkButton) { walkButton.disabled = false; walkButton.textContent = 'Walk mode'; }
     window.CORE_ENVIRONMENT = {
       three: THREE,
       runtime,
@@ -75,6 +95,7 @@ async function initialize() {
       delete window.CORE_ENVIRONMENT;
     }, { once: true });
   } catch (error) {
+    if (walkButton) walkButton.textContent = 'Walk mode · unavailable';
     showFailure('scene initialization', error);
   }
 }
