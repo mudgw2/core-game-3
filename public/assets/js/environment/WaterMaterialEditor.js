@@ -60,7 +60,7 @@ export class WaterMaterialEditor {
     this.root = root;
     this.runtime = runtime;
     this.defaults = { ...DEFAULTS, ...initialConfig };
-    this.config = { ...this.defaults };
+    this.config = { ...this.defaults };\n    this.csrfToken = null;\n    this.serverAuthenticated = false;
     if (!root) return;
     this.render();
     this.apply();
@@ -126,14 +126,14 @@ export class WaterMaterialEditor {
     const save = this.button('Download JSON', () => this.download());
     const load = this.button('Load JSON', () => this.fileInput.click());
     const reset = this.button('Reset defaults', () => this.setValues(this.defaults));
-    actions.append(save,load,reset); this.root.append(actions);
+    actions.append(save,download,load,reset); this.root.append(actions);
     this.fileInput = document.createElement('input');
     this.fileInput.type = 'file'; this.fileInput.accept = 'application/json,.json'; this.fileInput.hidden = true;
     this.fileInput.addEventListener('change', () => this.loadFile());
     this.root.append(this.fileInput);
     this.status = document.createElement('p');
     this.status.className = 'control-hint water-editor-status';
-    this.status.textContent = 'Changes apply immediately to the live water material. Download JSON to persist them.';
+    this.status.textContent = 'Changes apply immediately. Save to Server makes them the default for future sessions; login is required.';
     this.root.append(this.status);
   }
 
@@ -168,7 +168,60 @@ export class WaterMaterialEditor {
     this.fileInput.value = '';
   }
 
-  download() {
+
+  async requestServerState() {
+    const response = await fetch('/core-game-3/water-config.php', {
+      headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store'
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not check editor access.');
+    this.serverAuthenticated = Boolean(data.authenticated);
+    this.csrfToken = data.csrf || null;
+    return data;
+  }
+
+  async saveToServer() {
+    const button = [...this.root.querySelectorAll('button')].find(item => item.textContent === 'Save to Server');
+    if (button) button.disabled = true;
+    try {
+      if (!this.csrfToken) await this.requestServerState();
+      if (!this.serverAuthenticated || !this.csrfToken) {
+        const password = window.prompt('Enter the Environment Editor password to save water settings:');
+        if (password === null) return;
+        const login = await fetch('/core-game-3/water-config.php', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ action: 'login', password })
+        });
+        const loginData = await login.json();
+        if (!login.ok) throw new Error(loginData.error || 'Editor login failed.');
+        this.serverAuthenticated = true;
+        this.csrfToken = loginData.csrf;
+      }
+
+      const response = await fetch('/core-game-3/water-config.php', {
+        method: 'POST', credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-Core-CSRF': this.csrfToken
+        },
+        body: JSON.stringify({ action: 'save', config: { version: 1, ...this.config } })
+      });
+      const data = await response.json();
+      if (response.status === 401 || response.status === 403) {
+        this.csrfToken = null;
+        this.serverAuthenticated = false;
+      }
+      if (!response.ok) throw new Error(data.error || 'Water settings could not be saved.');
+      this.status.textContent = 'Saved to server · data/environment/water.json · ' + new Date(data.updated_at).toLocaleTimeString();
+    } catch (error) {
+      this.status.textContent = 'Save failed: ' + error.message;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+\n  download() {
     const blob = new Blob([JSON.stringify({ version:1, ...this.config }, null, 2) + '\n'], { type:'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
