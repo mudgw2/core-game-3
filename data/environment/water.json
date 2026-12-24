@@ -4,6 +4,7 @@
   "deepColor": "#04203d",
   "shallowTint": "#04c7e0",
   "shallowTintStrength": 0.62,
+  "shallowTintDepthEnd": 3,
   "depthColorStart": 0,
   "depthColorEnd": 35,
   "opacityShallow": 0.62,
