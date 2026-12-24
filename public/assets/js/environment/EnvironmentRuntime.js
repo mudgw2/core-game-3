@@ -423,6 +423,7 @@ export class EnvironmentRuntime {
 
   setGrounded(enabled) {
     this.grounded = enabled;
+    this.swimming = false;
     this.keys.clear();
     if (enabled) {
       if (!this.actor) this.createGroundActor();
@@ -466,10 +467,17 @@ export class EnvironmentRuntime {
         }
       }
     }
-    this.actorOnLand = dry;
-    const y = this.terrain.groundHeightAt(x, z);
+    const floor = this.terrain.groundHeightAt(x, z);
+    const water = this.swimWaterline(x, z);
+    this.swimming = floor < water - 1.2;
+    const y = this.swimming ? water - 1.3 : floor;
     this.actor.position.set(x, y, z);
     this.target.set(x, y + 1.5, z);
+  }
+
+  swimWaterline(x, z) {
+    const radius = this.terrain.planetRadiusMetres || 4000000;
+    return -(x * x + z * z) / (2 * radius) + 0.12;
   }
 
   updateMovement(deltaSeconds) {
@@ -490,16 +498,34 @@ export class EnvironmentRuntime {
       const speed = (this.grounded ? 4 : 45) * (this.keys.has('shift') ? (this.grounded ? 10 : 30) : 1) * deltaSeconds;
       if (this.grounded && this.actor) {
         const next = this.actor.position.clone().addScaledVector(direction, speed);
-        // The lab movement test must not freeze at a shoreline.
-        this.actorOnLand = this.terrain.sampleHeight(next.x, next.z) > 0.1;
-        next.y = this.terrain.groundHeightAt(next.x, next.z);
+        const floor = this.terrain.groundHeightAt(next.x, next.z);
+        const water = this.swimWaterline(next.x, next.z);
+        const swimming = floor < water - 1.2;
+        if (swimming) {
+          const previousWater = this.swimWaterline(this.actor.position.x, this.actor.position.z);
+          const depth = this.swimming ? Math.max(0, previousWater - 1.3 - this.actor.position.y) : 0;
+          next.y = Math.max(floor, water - 1.3 - depth);
+        } else next.y = floor;
+        this.swimming = swimming;
         const offset = next.clone().sub(this.actor.position);
         this.actor.position.copy(next);
         this.actor.rotation.y = Math.atan2(-direction.x, -direction.z);
         this.target.add(offset);
       } else this.target.addScaledVector(direction, speed);
     }
-    if (this.grounded) return;
+    if (this.grounded) {
+      if (this.actor && this.swimming) {
+        const pos = this.actor.position;
+        const floor = this.terrain.groundHeightAt(pos.x, pos.z);
+        const surface = this.swimWaterline(pos.x, pos.z) - 1.3;
+        const vertical = (this.keys.has('e') ? 1 : 0) - (this.keys.has('q') ? 1 : 0);
+        const speed = (this.keys.has('shift') ? 20 : 4) * deltaSeconds;
+        const y = Math.max(floor, Math.min(surface, pos.y + vertical * speed));
+        this.target.y += y - pos.y;
+        pos.y = y;
+      }
+      return;
+    }
     // Vertical flight uses the same base speed and sprint multiplier as horizontal flight.
     const vertical = (this.keys.has('shift') ? 30 : 1) * 45 * deltaSeconds;
     if (this.keys.has('e')) this.target.y += vertical;
