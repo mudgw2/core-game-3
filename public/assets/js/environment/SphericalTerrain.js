@@ -983,7 +983,7 @@ export class SphericalTerrainGenerator {
     // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
     const waterSettings = {
       shallowColor: '#06add1', deepColor: '#04203d', shallowTint: '#04c7e0',
-      shallowTintStrength: 0.62, depthColorStart: 0, depthColorEnd: 35,
+      shallowTintStrength: 0.62, shallowTintDepthEnd: 3, depthColorStart: 0, depthColorEnd: 35,
       opacityShallow: 0.62, opacityDeep: 0.86, opacityDepthStart: 0.25, opacityDepthEnd: 18,
       reflectionStrength: 0.65, reflectionDepthStart: 3, reflectionDepthEnd: 14,
       waveDistanceStart: 1400, waveDistanceEnd: 4200,
@@ -1002,6 +1002,7 @@ export class SphericalTerrainGenerator {
         uSkyReflection: { value: null }, uReflectionReady: { value: 0 }, uTime: { value: 0 },
         uShallowColor: { value: waterColor('shallowColor') }, uDeepColor: { value: waterColor('deepColor') },
         uShallowTint: { value: waterColor('shallowTint') }, uShallowTintStrength: { value: waterSettings.shallowTintStrength },
+        uShallowTintDepthEnd: { value: waterSettings.shallowTintDepthEnd },
         uDepthColorStart: { value: waterSettings.depthColorStart }, uDepthColorEnd: { value: waterSettings.depthColorEnd },
         uOpacityShallow: { value: waterSettings.opacityShallow }, uOpacityDeep: { value: waterSettings.opacityDeep },
         uOpacityDepthStart: { value: waterSettings.opacityDepthStart }, uOpacityDepthEnd: { value: waterSettings.opacityDepthEnd },
@@ -1040,7 +1041,7 @@ export class SphericalTerrainGenerator {
         uniform samplerCube uSkyReflection; uniform float uReflectionReady;
         uniform vec3 uSunDirection;
         uniform vec3 uShallowColor, uDeepColor, uShallowTint;
-        uniform float uShallowTintStrength, uDepthColorStart, uDepthColorEnd;
+        uniform float uShallowTintStrength, uShallowTintDepthEnd, uDepthColorStart, uDepthColorEnd;
         uniform float uOpacityShallow, uOpacityDeep, uOpacityDepthStart, uOpacityDepthEnd;
         uniform float uReflectionStrength, uReflectionDepthStart, uReflectionDepthEnd;
         uniform float uFoamOpacity, uFoamEdgeStart, uFoamEdgeEnd;
@@ -1073,11 +1074,12 @@ export class SphericalTerrainGenerator {
           float foam = max(edge*smoothstep(0.28,0.68,fine)*0.75,
                            ribbon*smoothstep(0.52,0.78,fine)*0.45);
           float glints = smoothstep(0.78,0.94,n)*smoothstep(0.55,0.85,fine)*0.18;
-          water = mix(water, vec3(0.83,0.98,0.95), max(foam,glints));
-          // A little more turquoise coverage masks muddy seabed colors.
-          // Keep shallow water visibly turquoise even over dark terrain.
-          float shallowCoverage = 1.0 - smoothstep(0.0, max(1.0, uDepthColorEnd), vDepth);
+          // Tint only the immediate shoreline shallows. This is deliberately
+          // independent of the broad shallow/deep water color transition.
+          float shallowCoverage = 1.0 - smoothstep(0.0, max(0.1, uShallowTintDepthEnd), vDepth);
           water = mix(water, uShallowTint, shallowCoverage * uShallowTintStrength);
+          // Foam and sun glints remain pale/white above the underlying water tint.
+          water = mix(water, vec3(0.83,0.98,0.95), max(foam,glints));
           float opacity = mix(uOpacityShallow,uOpacityDeep,smoothstep(uOpacityDepthStart,uOpacityDepthEnd,vDepth));
           opacity = mix(opacity, uFoamOpacity, foam) * smoothstep(0.02,0.35,vDepth);
           water = mix(water, vec3(0.015,0.045,0.06), uUnderwater*0.55);
