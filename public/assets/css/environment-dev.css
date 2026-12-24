@@ -71,3 +71,20 @@ html,body{width:100%;height:100%;margin:0;background:#0a1115;color:#e6ece9;font-
 .water-editor-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .water-editor-actions button:last-child{grid-column:1/-1}
 .water-editor-status{margin:0}
+
+
+/* Collapsible semantic control groups */
+.environment-controls{scrollbar-width:thin;scrollbar-color:rgba(190,210,200,.28) transparent}
+.control-group{border-bottom:1px solid rgba(190,210,200,.1)}
+.control-group>summary{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 21px;background:rgba(20,32,37,.97);color:#dce6e0;cursor:pointer;list-style:none;user-select:none}
+.control-group>summary::-webkit-details-marker{display:none}
+.control-group>summary::after{content:"+";display:grid;place-items:center;width:19px;height:19px;border:1px solid rgba(190,210,200,.22);border-radius:3px;color:#d4bc8c;font:14px/1 ui-monospace,monospace}
+.control-group[open]>summary::after{content:"−"}
+.control-group>summary:hover{background:#223238}
+.control-group>summary:focus-visible{outline:1px solid #d4bc8c;outline-offset:-2px}
+.group-name{font-size:11px;font-weight:650;letter-spacing:.025em}
+.group-meta{margin-left:auto;color:#82958d;font:8px ui-monospace,monospace;letter-spacing:.1em}
+.control-group .control-section{border:0;padding:14px 21px 18px}
+.control-group[open] .control-section{animation:group-reveal .16s ease-out}
+@keyframes group-reveal{from{opacity:.55;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.control-group[open] .control-section{animation:none}}
