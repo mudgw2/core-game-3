@@ -60,7 +60,9 @@ export class WaterMaterialEditor {
     this.root = root;
     this.runtime = runtime;
     this.defaults = { ...DEFAULTS, ...initialConfig };
-    this.config = { ...this.defaults };\n    this.csrfToken = null;\n    this.serverAuthenticated = false;
+    this.config = { ...this.defaults };
+    this.csrfToken = null;
+    this.serverAuthenticated = false;
     if (!root) return;
     this.render();
     this.apply();
@@ -221,8 +223,10 @@ export class WaterMaterialEditor {
       if (button) button.disabled = false;
     }
   }
-\n  download() {
-    const blob = new Blob([JSON.stringify({ version:1, ...this.config }, null, 2) + '\n'], { type:'application/json' });
+
+  download() {
+    const blob = new Blob([JSON.stringify({ version:1, ...this.config }, null, 2) + '
+'], { type:'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url; anchor.download = 'water.json'; anchor.click();
