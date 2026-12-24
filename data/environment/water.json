@@ -9,7 +9,7 @@
   "opacityShallow": 0.62,
   "opacityDeep": 0.86,
   "opacityDepthStart": 0.25,
-  "opacityDepthEnd": 18,
+  "opacityDepthEnd": 6,
   "reflectionStrength": 0.65,
   "reflectionDepthStart": 3,
   "reflectionDepthEnd": 14,
