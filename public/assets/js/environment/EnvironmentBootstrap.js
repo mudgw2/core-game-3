@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EnvironmentRuntime } from './EnvironmentRuntime.js';
+import { WaterMaterialEditor } from './WaterMaterialEditor.js';
 
 const status = document.getElementById('world-status');
 const engineReadout = document.getElementById('engine-readout');
@@ -70,10 +71,14 @@ async function initialize() {
     status.textContent = 'CREATING BASIC 3D SCENE';
     const runtime = new EnvironmentRuntime({ worldData, waterConfig });
     activeRuntime = runtime;
+    const waterEditor = new WaterMaterialEditor({
+      root: document.getElementById('water-editor-controls'), runtime, initialConfig: waterConfig
+    });
     if (walkButton) { walkButton.disabled = false; walkButton.textContent = 'Walk mode'; }
     window.CORE_ENVIRONMENT = {
       three: THREE,
       runtime,
+      waterEditor,
       worldData,
       resolveWorld: async () => {
         try {
