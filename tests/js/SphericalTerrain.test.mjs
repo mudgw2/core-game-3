@@ -19,7 +19,11 @@ function fixture(overrides = {}) {
     elevation_scale_km: 30, relief_exaggeration: 2.5, ocean_depth_scale_km: 11.2,
     continental_frequency: 2.4, regional_frequency: 16.0, mountain_frequency: 7.5,
     detail_frequency: 48, domain_warp_strength: 0.22, mountain_threshold: 0.62,
-    hill_threshold: 0.14, spawn_land: null
+    hill_threshold: 0.14, spawn_land: null,
+    starting_region: {
+      model: 'balanced_land_ocean_v1', target_land_fraction: 0.5,
+      radius_km: 6.5, transition_radius_km: 24.0
+    }
   };
   Object.assign(world, overrides.world || {});
   Object.assign(parameters, overrides.parameters || {});
@@ -113,6 +117,30 @@ test('terrain profile diagnostic reports authoritative macro land coverage witho
   }
   assert.equal(generator.parameters.hydro, 0.5);
   assert.equal(generator.parameters.waterAllowed, true);
+  generator.dispose();
+});
+
+test('starting region balances actual land and ocean and restores global threshold outside transition', () => {
+  const generator = new SphericalTerrainGenerator(new THREE.Scene());
+  generator.generate({ worldData: fixture(), detail: 2 });
+  let land = 0, total = 0;
+  for (let chunkZ = -3; chunkZ <= 3; chunkZ++) {
+    for (let chunkX = -3; chunkX <= 3; chunkX++) {
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 5; col++) {
+          const x = chunkX * generator.chunkWidth - generator.chunkWidth / 2 + col * generator.chunkWidth / 4;
+          const z = chunkZ * generator.chunkWidth - generator.chunkWidth / 2 + row * generator.chunkWidth / 4;
+          if (generator.sampleHeight(x, z) > 0.001) land++;
+          total++;
+        }
+      }
+    }
+  }
+  const landFraction = land / total;
+  assert.ok(landFraction >= 0.47 && landFraction <= 0.53,
+    'starting region should contain approximately equal actual land and ocean coverage');
+  assert.equal(generator.waterThresholdAt(24000, 0), generator.globalWaterThreshold,
+    'global UWP hydrographics threshold must be restored outside the local transition');
   generator.dispose();
 });
 
