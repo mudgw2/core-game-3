@@ -12,7 +12,7 @@ $bundleReady = is_file($bundlePath);
 <title>CORE 3.0 — Environment Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261223-49"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261223-50"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -25,7 +25,7 @@ $bundleReady = is_file($bundlePath);
 <div><span>SCENE MEMORY</span><strong id="perf-memory">—</strong></div>
 <div class="performance-wide"><span>LAST CHUNK STREAM</span><strong id="perf-stream">—</strong></div>
 </div></aside>
-<div class="flight-controls" aria-label="Keyboard and movement controls"><button id="ground-mode" class="secondary-action" type="button" aria-pressed="false">Walk mode</button><div class="flight-keys"><span class="flight-label">MOVE</span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span class="flight-divider"></span><span class="flight-label">ALTITUDE</span><kbd>Q</kbd><kbd>E</kbd></div><div class="flight-notes"><span><kbd>SHIFT</kbd> SPRINT</span><span>LEFT DRAG ORBIT</span><span>RIGHT DRAG PAN</span><span>WHEEL ZOOM</span></div></div>
+<div class="flight-controls" aria-label="Keyboard and movement controls"><button id="ground-mode" class="secondary-action" type="button" aria-pressed="false" disabled>Walk mode</button><div class="flight-keys"><span class="flight-label">MOVE</span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span class="flight-divider"></span><span class="flight-label">ALTITUDE</span><kbd>Q</kbd><kbd>E</kbd></div><div class="flight-notes"><span><kbd>SHIFT</kbd> SPRINT</span><span>LEFT DRAG ORBIT</span><span>RIGHT DRAG PAN</span><span>WHEEL ZOOM</span></div></div>
 <div class="stage-readout" aria-live="polite"><span id="world-status">RESOLVING CORE WORLD</span><span id="engine-readout">ENGINE: WAITING FOR LOCAL BUNDLE</span><span id="world-source-readout">WORLD DATA: SERVER AUTHORITATIVE · CORE UWP</span><span id="terrain-readout">Terrain: awaiting generation</span><span id="scale-readout">REFERENCE BEACON · SCALE MARKER</span><span id="camera-readout">CAMERA: ORBIT</span><span id="pointer-readout">Move pointer over terrain to inspect elevation</span></div>
 <?php if (!$bundleReady): ?>
 <div id="environment-error" role="alert">Local engine bundle is not built yet. From the project root, run <code>npm install</code> and then <code>npm run build</code>.</div>
