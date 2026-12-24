@@ -487,7 +487,7 @@ export class EnvironmentRuntime {
     if (this.keys.has('a') || this.keys.has('arrowleft')) direction.sub(right);
     if (direction.lengthSq() > 0) {
       direction.normalize();
-      const speed = (this.grounded ? 4 : 45) * (this.keys.has('shift') ? (this.grounded ? 2 : 30) : 1) * deltaSeconds;
+      const speed = (this.grounded ? 4 : 45) * (this.keys.has('shift') ? (this.grounded ? 10 : 30) : 1) * deltaSeconds;
       if (this.grounded && this.actor) {
         const next = this.actor.position.clone().addScaledVector(direction, speed);
         const nextOnLand = this.terrain.sampleHeight(next.x, next.z) > 0.1;
