@@ -380,8 +380,11 @@ export class EnvironmentRuntime {
   }
 
   keepCameraAboveGround() {
-    // Water is intentionally non-colliding. Only the generated terrain surface
-    // constrains the camera, using the same deterministic height field as meshes.
+    // In walk mode the camera orbits the actor. Clamping the camera against
+    // terrain at the camera's offset position moves the orbit target vertically,
+    // which can lift the actor and make shorelines behave like invisible ramps.
+    // Grounded actor height is handled directly by updateMovement instead.
+    if (this.grounded) return;
     if (!this.terrain?.groundHeightAt) return;
     const groundY = this.terrain.groundHeightAt(this.camera.position.x, this.camera.position.z);
     const minimumY = groundY + 2.0;
