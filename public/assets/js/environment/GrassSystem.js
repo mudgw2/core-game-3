@@ -24,7 +24,7 @@ export class GrassSystem {
     this.geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     this.geometry.computeVertexNormals();
     this.material = new THREE.MeshStandardMaterial({
-      color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0,
+      color: 0xffffff, vertexColors: false, roughness: 0.92, metalness: 0,
       side: THREE.DoubleSide
     });
     this.material.onBeforeCompile = shader => {
