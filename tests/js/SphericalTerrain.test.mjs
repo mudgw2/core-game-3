@@ -104,8 +104,8 @@ test('scene remains metre-scale and places the beacon on sampled ground', () => 
   settleStreaming(generator);
   assert.equal(metrics.unit, 'metre');
   assert.equal(metrics.chunkWidthMetres, 1200);
-  assert.equal(metrics.playableWidthMetres, 4200);
-  assert.equal(metrics.loadedWidthMetres, 4200);
+  assert.equal(metrics.playableWidthMetres, 8400);
+  assert.equal(metrics.loadedWidthMetres, 8400);
   assert.equal(metrics.loadedChunks, 49);
   assert.equal(generator.waterMeshes.size, 49);
   assert.equal(metrics.planetRadiusKm, 4000);
@@ -135,12 +135,20 @@ test('streamed neighbouring chunks have exactly matching shared edges', () => {
   assert.ok(![...initialKeys].every(key => generator.chunks.has(key)));
   assert.ok(generator.chunks.has('4,-1'));
   assert.equal(generator.lodGroups.length, 6);
-  const leftChunk = generator.chunks.get('0,0').geometry.getAttribute('position');
-  const rightChunk = generator.chunks.get('1,0').geometry.getAttribute('position');
-  const row = Math.floor(generator.segments / 2);
-  const leftEdgeIndex = row * (generator.segments + 1) + generator.segments;
-  const rightEdgeIndex = row * (generator.segments + 1);
-  assert.equal(leftChunk.getY(leftEdgeIndex), rightChunk.getY(rightEdgeIndex));
+  const leftRecord = generator.chunks.get('0,0');
+  const rightRecord = generator.chunks.get('1,0');
+  const leftChunk = leftRecord.geometry.getAttribute('position');
+  const rightChunk = rightRecord.geometry.getAttribute('position');
+  const commonSegments = Math.max(leftRecord.terrainSegments, rightRecord.terrainSegments);
+  assert.equal(commonSegments % leftRecord.terrainSegments, 0);
+  assert.equal(commonSegments % rightRecord.terrainSegments, 0);
+  for (let row = 0; row <= commonSegments; row++) {
+    const leftRow = row * (leftRecord.terrainSegments / commonSegments);
+    const rightRow = row * (rightRecord.terrainSegments / commonSegments);
+    const leftEdgeIndex = leftRow * (leftRecord.terrainSegments + 1) + leftRecord.terrainSegments;
+    const rightEdgeIndex = rightRow * (rightRecord.terrainSegments + 1);
+    assert.equal(leftChunk.getY(leftEdgeIndex), rightChunk.getY(rightEdgeIndex));
+  }
   generator.dispose();
 });
 
