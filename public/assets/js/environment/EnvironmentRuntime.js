@@ -452,8 +452,21 @@ export class EnvironmentRuntime {
 
   spawnGroundActor() {
     if (!this.actor) return;
-    // Start at the current camera target, without scanning kilometres of terrain.
-    const x = this.target.x, z = this.target.z;
+    // Prefer nearby dry terrain; the orbit target may be over water.
+    const originX = this.target.x, originZ = this.target.z;
+    let x = originX, z = originZ;
+    let dry = this.terrain.sampleHeight(x, z) > 0.1;
+    for (let radius = 100; !dry && radius <= 3000; radius += 100) {
+      for (let i = 0; i < 12; i++) {
+        const angle = i * Math.PI / 6;
+        const px = originX + Math.cos(angle) * radius;
+        const pz = originZ + Math.sin(angle) * radius;
+        if (this.terrain.sampleHeight(px, pz) > 0.1) {
+          x = px; z = pz; dry = true; break;
+        }
+      }
+    }
+    this.actorOnLand = dry;
     const y = this.terrain.groundHeightAt(x, z);
     this.actor.position.set(x, y, z);
     this.target.set(x, y + 1.5, z);
@@ -477,7 +490,11 @@ export class EnvironmentRuntime {
       const speed = (this.grounded ? 4 : 45) * (this.keys.has('shift') ? (this.grounded ? 2 : 30) : 1) * deltaSeconds;
       if (this.grounded && this.actor) {
         const next = this.actor.position.clone().addScaledVector(direction, speed);
-        if (this.terrain.sampleHeight(next.x, next.z) > 0.1) {
+        const nextOnLand = this.terrain.sampleHeight(next.x, next.z) > 0.1;
+        // If no land was found at spawn, allow travel until land is reached.
+        // Once on land, prevent stepping back into the ocean.
+        if (!this.actorOnLand || nextOnLand) {
+          this.actorOnLand = nextOnLand;
           next.y = this.terrain.groundHeightAt(next.x, next.z);
           const offset = next.clone().sub(this.actor.position);
           this.actor.position.copy(next);
