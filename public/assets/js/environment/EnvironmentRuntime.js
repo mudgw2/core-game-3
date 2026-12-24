@@ -441,6 +441,13 @@ export class EnvironmentRuntime {
       new THREE.MeshStandardMaterial({ color: 0xe8b85d }));
     body.position.y = 0.87;
     actor.add(body);
+    // Diagnostic soles: their bottom is exactly at the actor's local Y=0.
+    for (const x of [-0.16, 0.16]) {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.42),
+        new THREE.MeshStandardMaterial({ color: 0x263c52 }));
+      foot.position.set(x, 0.06, -0.07);
+      actor.add(foot);
+    }
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.35, 8),
       new THREE.MeshStandardMaterial({ color: 0x293c51 }));
     nose.rotation.x = -Math.PI / 2;
@@ -610,6 +617,13 @@ export class EnvironmentRuntime {
       'World UWP: ' + (this.worldData?.world?.uwp ?? 'unknown'),
       'World seed: ' + (this.worldData?.universe?.seed ?? 'unknown'),
       'Terrain detail: ' + (this.value('detail') ?? 'unknown'),
+      ...(this.grounded && this.actor ? [
+        'Traversal: ' + (this.swimming ? 'swimming' : 'walking'),
+        'Actor Y: ' + this.actor.position.y.toFixed(3) + ' m',
+        'Sampled ground Y: ' + this.terrain.groundHeightAt(this.actor.position.x, this.actor.position.z).toFixed(3) + ' m',
+        'Actor minus ground: ' + (this.actor.position.y - this.terrain.groundHeightAt(this.actor.position.x, this.actor.position.z)).toFixed(3) + ' m',
+        'Waterline Y: ' + this.swimWaterline(this.actor.position.x, this.actor.position.z).toFixed(3) + ' m'
+      ] : []),
       'Viewport: ' + this.renderer.domElement.width + 'x' + this.renderer.domElement.height,
       'Pixel ratio: ' + this.renderer.getPixelRatio(),
       'User agent: ' + navigator.userAgent
