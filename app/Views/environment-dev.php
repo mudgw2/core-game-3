@@ -10,9 +10,9 @@ $bundleReady = is_file($bundlePath);
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Environment Workbench</title>
-<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261224-11">
+<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261224-12">
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-11"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-12"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
