@@ -125,10 +125,11 @@ export class WaterMaterialEditor {
 
     const actions = document.createElement('div');
     actions.className = 'water-editor-actions';
-    const save = this.button('Download JSON', () => this.download());
+    const downloadButton = this.button('Download JSON', () => this.download());
     const load = this.button('Load JSON', () => this.fileInput.click());
     const reset = this.button('Reset defaults', () => this.setValues(this.defaults));
-    actions.append(save,download,load,reset); this.root.append(actions);
+    const saveServer = this.button('Save to Server', () => this.saveToServer());
+    actions.append(downloadButton, load, reset, saveServer); this.root.append(actions);
     this.fileInput = document.createElement('input');
     this.fileInput.type = 'file'; this.fileInput.accept = 'application/json,.json'; this.fileInput.hidden = true;
     this.fileInput.addEventListener('change', () => this.loadFile());
@@ -225,8 +226,7 @@ export class WaterMaterialEditor {
   }
 
   download() {
-    const blob = new Blob([JSON.stringify({ version:1, ...this.config }, null, 2) + '
-'], { type:'application/json' });
+    const blob = new Blob([JSON.stringify({ version:1, ...this.config }, null, 2) + '\n'], { type:'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url; anchor.download = 'water.json'; anchor.click();
