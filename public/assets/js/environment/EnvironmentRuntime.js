@@ -607,6 +607,11 @@ export class EnvironmentRuntime {
     const fps = averageMs > 0 ? 1000 / averageMs : 0;
     const report = [
       'CORE Environment Performance',
+      'Environment build: CORE-WATER-20261224-02',
+      'Water shader: depth-foam-v1',
+      'Page: ' + window.location.href,
+      'Environment module: ' + import.meta.url,
+      'Report time (UTC): ' + new Date().toISOString(),
       'FPS: ' + fps.toFixed(1),
       'Frame time: ' + averageMs.toFixed(2) + ' ms avg / ' + p95Ms.toFixed(2) + ' ms p95',
       'Draw calls: ' + info.render.calls,
