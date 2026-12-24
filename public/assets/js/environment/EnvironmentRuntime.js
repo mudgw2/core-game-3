@@ -4,8 +4,9 @@ import { SphericalTerrainGenerator } from './SphericalTerrain.js';
 /** A deliberately small, predictable renderer foundation. No physics or weather
  * systems are allowed to affect scene creation or the initial camera framing. */
 export class EnvironmentRuntime {
-  constructor({ worldData = null } = {}) {
+  constructor({ worldData = null, waterConfig = {} } = {}) {
     this.worldData = worldData;
+    this.waterConfig = waterConfig;
     this.host = document.getElementById('environment-canvas');
     if (!this.host) throw new Error('Environment canvas host is missing.');
 
@@ -213,7 +214,8 @@ export class EnvironmentRuntime {
     const metrics = this.terrain.generate({
       worldData: data,
       detail: Number(this.value('detail') || 5),
-      wireframe: Boolean(this.element('wireframe-enabled')?.checked)
+      wireframe: Boolean(this.element('wireframe-enabled')?.checked),
+      waterConfig: this.waterConfig
     });
     if (this.grounded) this.spawnGroundActor();
     const world = data.world;
