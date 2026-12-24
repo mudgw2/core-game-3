@@ -174,7 +174,7 @@ export class GrassSystem {
     return mesh;
   }
 
-  setActiveChunk(chunkX, chunkZ) {\n    const key = chunkX + ',' + chunkZ;\n    if (this.activeChunkKey === key) return;\n    if (this.activeChunkKey) {\n      const [oldX, oldZ] = this.activeChunkKey.split(',').map(Number);\n      this.removeChunk(oldX, oldZ);\n    }\n    this.activeChunkKey = key;\n    if (this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);\n  }\n\n  removeChunk(chunkX, chunkZ) {
+  setActiveChunk(chunkX, chunkZ) {\n    const key = chunkX + ',' + chunkZ;\n    if (this.activeChunkKey === key) {\n      if (!this.chunks.has(key) && this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);\n      return;\n    }\n    if (this.activeChunkKey) {\n      const [oldX, oldZ] = this.activeChunkKey.split(',').map(Number);\n      this.removeChunk(oldX, oldZ);\n    }\n    this.activeChunkKey = key;\n    if (this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);\n  }\n\n  removeChunk(chunkX, chunkZ) {
     const key = chunkX + ',' + chunkZ;
     const mesh = this.chunks.get(key);
     if (!mesh) return;
