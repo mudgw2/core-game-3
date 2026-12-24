@@ -56,7 +56,8 @@ html,body{width:100%;height:100%;margin:0;background:#0a1115;color:#e6ece9;font-
 .flight-controls #ground-mode:disabled{cursor:wait;opacity:.65}
 .flight-controls #ground-mode[aria-pressed="true"]{border-color:#d4bc8c;color:#f0dfbd}
 
-\n/* Live water material editor */
+
+/* Live water material editor */
 .water-editor-section{gap:12px}
 #water-editor-controls{display:grid;gap:12px}
 #water-editor-controls>label{display:grid;gap:7px;color:#aebdb6;font-size:10px}
@@ -88,4 +89,13 @@ html,body{width:100%;height:100%;margin:0;background:#0a1115;color:#e6ece9;font-
 .control-group[open] .control-section{animation:group-reveal .16s ease-out}
 @keyframes group-reveal{from{opacity:.55;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.control-group[open] .control-section{animation:none}}
-\n\n/* Fine environment loading indicator beneath the CORE banner */\n.environment-loading{position:absolute;z-index:5;top:63px;left:0;right:0;display:grid;gap:4px;padding:0 26px;pointer-events:none}\n.environment-loading-track{height:2px;overflow:hidden;background:rgba(205,220,211,.16)}\n.environment-loading-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#8cae9a,#e4d0a5);box-shadow:0 0 8px rgba(212,188,140,.45);transition:width .18s ease}\n.environment-loading-label{justify-self:end;color:#c5d2cc;font:7px/1.2 ui-monospace,monospace;letter-spacing:.13em;text-shadow:0 1px 5px #071014}\n.environment-loading.is-complete{opacity:.82}\n.environment-loading.is-complete .environment-loading-track span{background:#9bc9a5;box-shadow:none}\n@media(max-width:760px){.environment-loading{top:48px;padding:0 15px}}\n
+
+
+/* Fine environment loading indicator beneath the CORE banner */
+.environment-loading{position:absolute;z-index:5;top:63px;left:0;right:0;display:grid;gap:4px;padding:0 26px;pointer-events:none}
+.environment-loading-track{height:2px;overflow:hidden;background:rgba(205,220,211,.16)}
+.environment-loading-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#8cae9a,#e4d0a5);box-shadow:0 0 8px rgba(212,188,140,.45);transition:width .18s ease}
+.environment-loading-label{justify-self:end;color:#c5d2cc;font:7px/1.2 ui-monospace,monospace;letter-spacing:.13em;text-shadow:0 1px 5px #071014}
+.environment-loading.is-complete{opacity:.82}
+.environment-loading.is-complete .environment-loading-track span{background:#9bc9a5;box-shadow:none}
+@media(max-width:760px){.environment-loading{top:48px;padding:0 15px}}
