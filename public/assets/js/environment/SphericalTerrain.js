@@ -654,7 +654,33 @@ export class SphericalTerrainGenerator {
           heightRange: [Number(Math.min(...heightValues).toFixed(2)), Number(Math.max(...heightValues).toFixed(2))]
         };
       });
+      // Compare the fixed calibration footprint with the currently loaded window.
+      let calibrationLand = 0, calibrationTotal = 0;
+      for (let z = -3; z <= 3; z++) {
+        for (let x = -3; x <= 3; x++) {
+          for (let row = 0; row < 5; row++) {
+            for (let col = 0; col < 5; col++) {
+              const wx = x * this.chunkWidth - this.chunkWidth / 2 + col * this.chunkWidth / 4;
+              const wz = z * this.chunkWidth - this.chunkWidth / 2 + row * this.chunkWidth / 4;
+              if (this.sampleHeight(wx, wz) > 0.001) calibrationLand++;
+              calibrationTotal++;
+            }
+          }
+        }
+      }
+      const loadedCoordinates = [...this.chunks.keys()].map(key => key.split(',').map(Number));
       console.info('[CORE terrain profile diagnostic]', {
+        calibrationFootprint: {
+          centerChunk: [0, 0],
+          landSamples: calibrationLand,
+          oceanSamples: calibrationTotal - calibrationLand,
+          landPercent: Number((100 * calibrationLand / calibrationTotal).toFixed(2))
+        },
+        loadedFootprint: {
+          centerChunk: [this.centerChunkX, this.centerChunkZ],
+          minChunk: [Math.min(...loadedCoordinates.map(p => p[0])), Math.min(...loadedCoordinates.map(p => p[1]))],
+          maxChunk: [Math.max(...loadedCoordinates.map(p => p[0])), Math.max(...loadedCoordinates.map(p => p[1]))]
+        },
         worldUwp: this.metrics?.uwp,
         terrainSeed: this.seedText,
         parameters: {
