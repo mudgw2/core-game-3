@@ -61,8 +61,14 @@ async function initialize() {
     status.textContent = 'RESOLVING CORE WORLD DATA';
     engineReadout.textContent = 'ENGINE: WAITING FOR WORLD DATA';
     const worldData = await resolveWorldData();
+    status.textContent = 'LOADING ENVIRONMENT MATERIAL CONFIGURATION';
+    const waterResponse = await fetch('/core-game-3/data/environment/water.json', {
+      headers: { Accept: 'application/json' }, cache: 'no-store'
+    });
+    if (!waterResponse.ok) throw new Error('Water configuration could not be loaded (HTTP ' + waterResponse.status + ').');
+    const waterConfig = await waterResponse.json();
     status.textContent = 'CREATING BASIC 3D SCENE';
-    const runtime = new EnvironmentRuntime({ worldData });
+    const runtime = new EnvironmentRuntime({ worldData, waterConfig });
     activeRuntime = runtime;
     if (walkButton) { walkButton.disabled = false; walkButton.textContent = 'Walk mode'; }
     window.CORE_ENVIRONMENT = {
