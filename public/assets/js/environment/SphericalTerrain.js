@@ -79,7 +79,7 @@ export class SphericalTerrainGenerator {
     if (!this.terrainPalette) {
       this.terrainPalette = {
         deepSeabed: new THREE.Color(0x263a43),
-        shallowSeabed: new THREE.Color(0x59665f),
+        shallowSeabed: new THREE.Color(0xa9a58b),
         sand: new THREE.Color(0xc8b487),
         grass: new THREE.Color(0x718b50),
         lowland: new THREE.Color(0x687b45),
@@ -1021,7 +1021,7 @@ export class SphericalTerrainGenerator {
           float n = noise(p*0.12 + vec2(uTime*0.10, -uTime*0.07));
           float fine = noise(p*0.38 + vec2(-uTime*0.13, uTime*0.09));
           float depthFactor = smoothstep(0.0, 35.0, vDepth);
-          vec3 water = mix(vec3(0.075, 0.58, 0.55), vec3(0.015, 0.12, 0.24), depthFactor);
+          vec3 water = mix(vec3(0.10, 0.76, 0.69), vec3(0.015, 0.12, 0.24), depthFactor);
           vec3 normal = normalize(vNormal + vec3((n-0.5)*0.12, 0.0, (fine-0.5)*0.12));
           vec3 viewDir = normalize(cameraPosition - vWorld);
           float fresnel = 0.035 + 0.965*pow(1.0-max(dot(normal,viewDir),0.0),5.0);
@@ -1041,8 +1041,8 @@ export class SphericalTerrainGenerator {
           // A little more turquoise coverage masks muddy seabed colors.
           // Keep shallow water visibly turquoise even over dark terrain.
           float shallowCoverage = smoothstep(0.02, 0.35, vDepth) * (1.0 - smoothstep(3.0, 12.0, vDepth));
-          water = mix(water, vec3(0.12, 0.72, 0.67), shallowCoverage * 0.55);
-          float opacity = mix(0.78,0.86,depthFactor);
+          water = mix(water, vec3(0.18, 0.82, 0.73), shallowCoverage * 0.32);
+          float opacity = mix(0.38,0.86,smoothstep(0.25,18.0,vDepth));
           opacity = mix(opacity, 0.95, foam) * smoothstep(0.02,0.35,vDepth);
           water = mix(water, vec3(0.015,0.045,0.06), uUnderwater*0.55);
           opacity = mix(opacity, 0.18, uUnderwater);
