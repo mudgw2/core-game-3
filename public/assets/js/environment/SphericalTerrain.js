@@ -997,6 +997,7 @@ export class SphericalTerrainGenerator {
           float p1 = world.x * 0.055 + uTime * 0.82;
           float p2 = world.z * 0.039 - uTime * 0.61;
           float p3 = (world.x + world.z) * 0.022 + uTime * 0.43;
+          waveFade *= smoothstep(0.0, 3.0, depth);
           world.y += (sin(p1) * 0.62 + sin(p2) * 0.38 + sin(p3) * 0.22) * waveFade;
           float dx = (cos(p1) * 0.0341 + cos(p3) * 0.00484) * waveFade;
           float dz = (cos(p2) * 0.01482 + cos(p3) * 0.00484) * waveFade;
@@ -1004,27 +1005,40 @@ export class SphericalTerrainGenerator {
           vDepth = depth; vWorld = world.xyz;
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
-        fragmentShader: `uniform float uUnderwater;
+        fragmentShader: `uniform float uUnderwater; uniform float uTime;
         uniform samplerCube uSkyReflection; uniform float uReflectionReady;
+        uniform vec3 uSunDirection;
         varying float vDepth; varying vec3 vWorld; varying vec3 vNormal;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(hash(i), hash(i+vec2(1.,0.)), f.x),
+                     mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.,1.)), f.x), f.y);
+        }
         void main() {
           if (vDepth <= 0.02) discard;
-          // Fade water coverage through the first few metres below sea level,
-          // so the water edge meets the existing sandy beach band gradually.
-          float shorelineCoverage = smoothstep(0.05, 2.8, vDepth);
-          float depthFactor = smoothstep(0.0, 42.0, vDepth);
-          vec3 shallowWater = vec3(0.026, 0.115, 0.125);
-          vec3 deepWater = vec3(0.004, 0.012, 0.025);
-          vec3 absorption = mix(shallowWater, deepWater, depthFactor);
-          vec3 normal = normalize(vNormal);
-          vec3 viewDirection = normalize(cameraPosition - vWorld);
-          vec3 reflectedSky = textureCube(uSkyReflection, reflect(-viewDirection, normal)).rgb;
-          float fresnel = 0.035 + 0.965 * pow(1.0 - max(dot(normal, viewDirection), 0.0), 5.0);
-          vec3 waterColor = mix(absorption, reflectedSky, fresnel * uReflectionReady);
-          float opacity = mix(0.40, 0.86, depthFactor) * shorelineCoverage;
-          opacity = mix(opacity, 0.18 * shorelineCoverage, uUnderwater);
-          waterColor = mix(waterColor, vec3(0.015, 0.045, 0.06), uUnderwater * 0.55);
-          gl_FragColor = vec4(waterColor, opacity);
+          vec2 p = vWorld.xz;
+          float n = noise(p*0.12 + vec2(uTime*0.10, -uTime*0.07));
+          float fine = noise(p*0.38 + vec2(-uTime*0.13, uTime*0.09));
+          float depthFactor = smoothstep(0.0, 35.0, vDepth);
+          vec3 water = mix(vec3(0.075, 0.58, 0.55), vec3(0.015, 0.12, 0.24), depthFactor);
+          vec3 normal = normalize(vNormal + vec3((n-0.5)*0.12, 0.0, (fine-0.5)*0.12));
+          vec3 viewDir = normalize(cameraPosition - vWorld);
+          float fresnel = 0.035 + 0.965*pow(1.0-max(dot(normal,viewDir),0.0),5.0);
+          vec3 sky = textureCube(uSkyReflection, reflect(-viewDir,normal)).rgb;
+          water = mix(water, sky, fresnel*uReflectionReady*0.65);
+          float spec = pow(max(dot(reflect(-normalize(uSunDirection), normal), viewDir), 0.0), 90.0);
+          water += vec3(1.0,0.90,0.68)*spec*0.45;
+          float edge = 1.0-smoothstep(0.15, 1.6 + n*1.5, vDepth);
+          float ribbon = 1.0-smoothstep(0.04, 0.20, abs(vDepth-(2.0+n*1.4+sin(uTime*0.8)*0.35)));
+          float foam = max(edge*(0.55+0.45*fine), ribbon*smoothstep(0.38,0.7,fine)*0.65);
+          float glints = smoothstep(0.78,0.94,n)*smoothstep(0.55,0.85,fine)*0.18;
+          water = mix(water, vec3(0.83,0.98,0.95), max(foam,glints));
+          float opacity = mix(0.34,0.86,depthFactor);
+          opacity = mix(opacity, 0.95, foam) * smoothstep(0.02,0.35,vDepth);
+          water = mix(water, vec3(0.015,0.045,0.06), uUnderwater*0.55);
+          opacity = mix(opacity, 0.18, uUnderwater);
+          gl_FragColor = vec4(water, opacity);
         }`
     });
     const group = new THREE.Group();
