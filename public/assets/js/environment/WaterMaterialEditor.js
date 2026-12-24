@@ -65,15 +65,31 @@ export class WaterMaterialEditor {
     this.csrfToken = null;
     this.serverAuthenticated = false;
     if (!root) return;
+    this.root.addEventListener('input', event => {
+      const input = event.target;
+      const key = input?.dataset?.waterKey;
+      if (!key || !(key in this.config)) return;
+      this.markCustom();
+      this.config[key] = input.type === 'color' ? input.value : Number(input.value);
+      const output = this.root.querySelector('[data-output-for="' + key + '"]');
+      if (output) output.textContent = this.format(this.config[key]);
+      const applied = this.apply();
+      this.status.textContent = applied
+        ? 'Live preview updated · ' + key
+        : 'Control changed, but the water shader is not connected to the editor.';
+    });
     this.render();
-    this.apply();
+    const applied = this.apply();
+    this.status.textContent = applied
+      ? 'Live preview connected · changes apply immediately.'
+      : 'Editor loaded, but the water shader connection is missing.';
   }
 
   get material() { return this.runtime?.terrain?.waterMaterial || null; }
 
   apply() {
     const uniforms = this.material?.uniforms;
-    if (!uniforms) return;
+    if (!uniforms) return false;
     for (const [key, uniformName] of Object.entries(UNIFORMS)) {
       const uniform = uniforms[uniformName];
       if (!uniform) continue;
@@ -81,6 +97,7 @@ export class WaterMaterialEditor {
       if (key.endsWith('Color') || key === 'shallowTint') uniform.value.set(value);
       else uniform.value = value;
     }
+    return true;
   }
 
   markCustom() {
@@ -110,8 +127,7 @@ export class WaterMaterialEditor {
       const wrap = document.createElement('label');
       wrap.textContent = label;
       const input = document.createElement('input');
-      input.type = 'color'; input.value = this.config[key];
-      input.addEventListener('input', () => { this.markCustom(); this.config[key] = input.value; this.apply(); });
+      input.type = 'color'; input.value = this.config[key]; input.dataset.waterKey = key;
       wrap.append(input); colors.append(wrap);
     }
     this.root.append(colors);
@@ -123,13 +139,8 @@ export class WaterMaterialEditor {
       const title = document.createElement('span'); title.textContent = label;
       const output = document.createElement('output'); output.textContent = this.format(this.config[key]);
       const input = document.createElement('input');
-      input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = this.config[key];
-      input.addEventListener('input', () => {
-        this.markCustom();
-        this.config[key] = Number(input.value);
-        output.textContent = this.format(this.config[key]);
-        this.apply();
-      });
+      input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = this.config[key]; input.dataset.waterKey = key;
+      output.dataset.outputFor = key;
       wrap.append(title,output,input); ranges.append(wrap);
     }
     this.root.append(ranges);
