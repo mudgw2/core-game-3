@@ -1,7 +1,7 @@
 const DEFAULTS = {
   shallowColor: '#06add1', deepColor: '#04203d', shallowTint: '#04c7e0',
   shallowTintStrength: 0.62, depthColorStart: 0, depthColorEnd: 35,
-  opacityShallow: 0.62, opacityDeep: 0.86, opacityDepthStart: 0.25, opacityDepthEnd: 18,
+  opacityShallow: 0.62, opacityDeep: 0.86, opacityDepthStart: 0.25, opacityDepthEnd: 6,
   reflectionStrength: 0.65, reflectionDepthStart: 3, reflectionDepthEnd: 14,
   waveDistanceStart: 1400, waveDistanceEnd: 4200,
   waveFrequency1: 0.055, waveFrequency2: 0.039, waveFrequency3: 0.022,
@@ -15,7 +15,7 @@ const RANGES = [
   ['depthColorEnd','Depth transition distance',2,100,1],
   ['opacityShallow','Shallow opacity',0.05,1,0.01],
   ['opacityDeep','Deep opacity',0.05,1,0.01],
-  ['opacityDepthEnd','Opacity depth distance',1,60,0.5],
+  ['opacityDepthEnd','Shallow-to-deep opacity transition',1,60,0.5],
   ['reflectionStrength','Reflection strength',0,1,0.01],
   ['reflectionDepthEnd','Reflection depth distance',1,50,0.5],
   ['waveDistanceEnd','Wave fade distance',500,10000,50],
