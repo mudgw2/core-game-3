@@ -11,6 +11,7 @@ require_once __DIR__ . '/app/Http/CandidateAnimationSaveController.php';
 require_once __DIR__ . '/app/Http/CandidateDeleteController.php';
 require_once __DIR__ . '/app/Http/RoadmapController.php';
 require_once __DIR__ . '/app/Http/EnvironmentWorldDataController.php';
+require_once __DIR__ . '/app/Http/WaterConfigController.php';
 require_once __DIR__ . '/app/Modules/Universe/UniverseGenerator.php';
 require_once __DIR__ . '/app/Modules/Universe/WorldGenerator.php';
 require_once __DIR__ . '/app/Modules/Universe/WorldEnvironmentProfile.php';
