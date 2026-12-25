@@ -145,11 +145,7 @@ export class EnvironmentRuntime {
       const planetRadiusKm = Number(this.worldData?.world?.physical?.radius_km || 800);
       const moonRadiusKm = Math.max(1, Number(record.diameter_km || 500) / 2);
       const orbitRadiusKm = Math.max(1, Number(record.orbital_radius_planet_radii || 12) * planetRadiusKm);
-      const angularDiameter = THREE.MathUtils.clamp(
-        2 * Math.atan(moonRadiusKm / orbitRadiusKm),
-        THREE.MathUtils.degToRad(0.15),
-        THREE.MathUtils.degToRad(1.2)
-      );
+      const angularDiameter = 2 * Math.atan(moonRadiusKm / orbitRadiusKm);
       const visualRadius = 245000 * Math.tan(angularDiameter / 2);
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(visualRadius, 24, 16),
@@ -319,7 +315,9 @@ export class EnvironmentRuntime {
         Math.sin(inclination) * Math.sin(angle)
       ).normalize();
       const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (this.dayTime / 24) * Math.PI * 2);
-      direction.applyQuaternion(rotation).normalize();
+      const axialTilt = THREE.MathUtils.degToRad(Number(this.worldData?.world?.physical?.axial_tilt_deg || 23.4));
+      const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), axialTilt);
+      direction.applyQuaternion(tilt).applyQuaternion(rotation).normalize();
       moon.position.copy(direction).multiplyScalar(skyRadius);
       moon.visible = direction.y > -0.015;
     });
