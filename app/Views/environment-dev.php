@@ -16,17 +16,17 @@ $bundleReady = is_file($bundlePath);
 .environment-stage{position:relative}
 #environment-loading{position:absolute!important;z-index:20!important;top:66px!important;left:0!important;right:0!important;display:grid!important;gap:5px!important;padding:0 26px!important;pointer-events:none!important;visibility:visible!important;opacity:1!important}
 #environment-loading .environment-loading-track{display:block!important;height:4px!important;overflow:hidden!important;background:rgba(205,220,211,.42)!important;box-shadow:0 0 0 1px rgba(5,10,13,.55)!important}
-#environment-loading-fill{display:block;width:26%;height:100%;background:linear-gradient(90deg,#8cae9a,#f0d49b);box-shadow:0 0 10px rgba(212,188,140,.85);animation:core-loading-pulse 1.15s ease-in-out infinite alternate}
+#environment-loading-fill{display:block;width:0%;height:100%;background:linear-gradient(90deg,#8cae9a,#f0d49b);box-shadow:0 0 10px rgba(212,188,140,.85);animation:none;transform:none}
 #environment-loading.has-progress #environment-loading-fill{animation:none}
 #environment-loading-label{display:block;justify-self:end;min-height:10px;color:#f0f4f1;font:9px/1.2 ui-monospace,monospace;letter-spacing:.13em;text-shadow:0 1px 5px #071014}
 #environment-loading.is-complete{opacity:.85!important}
 #environment-loading.is-complete #environment-loading-fill{background:#9bc9a5;box-shadow:none}
 @keyframes core-loading-pulse{from{transform:translateX(-35%);opacity:.6}to{transform:translateX(285%);opacity:1}}
 @media(max-width:760px){#environment-loading{top:48px!important;padding:0 15px!important}}
-@media(prefers-reduced-motion:reduce){#environment-loading-fill{animation:none;width:18%}}
+@media(prefers-reduced-motion:reduce){#environment-loading-fill{animation:none;transition:none}}
 </style>
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-15"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-16"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>

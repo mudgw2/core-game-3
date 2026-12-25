@@ -11,7 +11,8 @@ export class GrassSystem {
     this.terrain = terrain;
     this.chunks = new Map();
     this.time = 0;
-    this.enabled = false;\n    this.loadProgress = 0;
+    this.enabled = false;
+    this.loadProgress = 0;
     // Full-resolution grass belongs to the active terrain chunk only.
     // 300k instances matches the supplied Three.js reference demo.
     this.bladesPerChunk = 300000;
@@ -151,7 +152,8 @@ export class GrassSystem {
       lean: new Float32Array(capacity * 2)
     };
     const palette = [0x496b32, 0x5f813b, 0x739348, 0x879b55, 0x3f602d].map(value => new THREE.Color(value));
-    const job = { cancelled: false, cursor: 0, bladeCount: 0, attributes };\n    this.loadProgress = 0;
+    const job = { cancelled: false, cursor: 0, bladeCount: 0, attributes };
+    this.loadProgress = 0;
     this.pendingChunks ??= new Map();
     this.pendingChunks.set(key, job);
 
@@ -193,13 +195,19 @@ export class GrassSystem {
         attributes.lean[lean + 1] = Math.sin(leanAngle) * leanAmount;
       }
 
+      this.loadProgress = Math.min(0.99, job.cursor / Math.max(1, count));
+
       if (job.cursor < count) {
         requestAnimationFrame(processBatch);
         return;
       }
 
       this.pendingChunks.delete(key);
-      if (job.cancelled || this.activeChunkKey !== key || !job.bladeCount) return;
+      if (job.cancelled || this.activeChunkKey !== key) return;
+      if (!job.bladeCount) {
+        this.loadProgress = 1;
+        return;
+      }
       const bladeCount = job.bladeCount;
       const geometry = this.geometry.clone();
       const addAttribute = (name, values, itemSize, used) => {
@@ -220,6 +228,7 @@ export class GrassSystem {
       mesh.frustumCulled = false;
       this.terrain.environmentGroup.add(mesh);
       this.chunks.set(key, mesh);
+      this.loadProgress = 1;
     };
 
     requestAnimationFrame(processBatch);
@@ -235,9 +244,12 @@ export class GrassSystem {
       const [oldX, oldZ] = this.activeChunkKey.split(',').map(Number);
       this.removeChunk(oldX, oldZ);
     }
+    this.loadProgress = 0;
     this.activeChunkKey = key;
     if (this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);
-  }\n\n  removeChunk(chunkX, chunkZ) {
+  }
+
+  removeChunk(chunkX, chunkZ) {
     const key = chunkX + ',' + chunkZ;
     const pending = this.pendingChunks?.get(key);
     if (pending) {

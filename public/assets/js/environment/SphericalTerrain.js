@@ -492,11 +492,14 @@ export class SphericalTerrainGenerator {
     const grassTotal = this.grass?.enabled ? 1 : 0;
     const total = terrainTotal + ringTotal + grassTotal;
     const grassProgress = this.grass?.enabled ? (this.grass.loadProgress ?? 0) : 1;
-    const completed = Math.min(terrainTotal, this.chunks.size)
+    const readyChunks = this.requiredChunkKeys
+      ? [...this.requiredChunkKeys].filter(key => this.chunks.has(key)).length
+      : 0;
+    const completed = Math.min(terrainTotal, readyChunks)
       + Math.min(ringTotal, this.lodMetrics?.rings ?? 0)
-      + (grassTotal ? grassProgress : 1);
+      + (grassTotal ? grassProgress : 0);
     const percent = Math.min(100, Math.floor(completed / total * 100));
-    const complete = this.chunks.size >= terrainTotal
+    const complete = readyChunks >= terrainTotal
       && (this.lodMetrics?.rings ?? 0) >= ringTotal
       && (!this.grass?.enabled || grassProgress >= 1);
     window.dispatchEvent(new CustomEvent('core-environment-progress', {
@@ -660,7 +663,8 @@ export class SphericalTerrainGenerator {
       + this.pendingRemovalKeys.length
       + this.pendingDistantRings.length
       + (this.pendingDistantCenter ? 1 : 0);
-    this.reportLoadingProgress();\n    if (this.shorelineDiagnosticPending && this.pendingStreamTasks === 0) {
+    this.reportLoadingProgress();
+    if (this.shorelineDiagnosticPending && this.pendingStreamTasks === 0) {
       const chunks = [...this.chunks.entries()].map(([key, chunk]) => ({
         key,
         coastal: chunk.coastalChunk,

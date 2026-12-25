@@ -100,8 +100,6 @@ html,body{width:100%;height:100%;margin:0;background:#0a1115;color:#e6ece9;font-
 .environment-loading.is-complete .environment-loading-track span{background:#9bc9a5;box-shadow:none}
 @media(max-width:760px){.environment-loading{top:48px;padding:0 15px}}
 
-/* Keep the meter visibly alive before the first measured progress event. */
-.environment-loading:not(.has-progress) .environment-loading-track span{width:26%;animation:environment-loading-pulse 1.15s ease-in-out infinite alternate}
-@keyframes environment-loading-pulse{from{transform:translateX(-35%);opacity:.55}to{transform:translateX(285%);opacity:1}}
+.environment-loading:not(.has-progress) .environment-loading-track span{width:0;animation:none}
 .environment-loading-label{display:block;min-height:9px}
 @media(prefers-reduced-motion:reduce){.environment-loading:not(.has-progress) .environment-loading-track span{animation:none;width:18%}}
