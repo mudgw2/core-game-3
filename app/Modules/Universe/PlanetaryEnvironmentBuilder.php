@@ -43,8 +43,9 @@ final class PlanetaryEnvironmentBuilder
             $climate['parameters']['test_override'] = true;
         }
 
-        // Terrain is generated after the climate baseline so this builder is
-        // the single place where the environment's generation order is defined.
+        // The renderer receives climate as a sibling of terrain. Keeping both
+        // outputs inside this builder lets the contract validate their shared
+        // world identity and UWP inputs before either reaches the browser.
         $terrain = (new PlanetaryTerrainGenerator())->generate($world, $geography);
 
         $sections = [
