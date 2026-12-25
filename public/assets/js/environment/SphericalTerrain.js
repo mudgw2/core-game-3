@@ -100,24 +100,68 @@ export class SphericalTerrainGenerator {
     return this.terrainPalette;
   }
 
-  setTerrainColor(elevation, target, palette = this.getTerrainPalette()) {
-    const depth = this.parameters.oceanDepthMetres;
-    const hillHeight = this.parameters.hillHeightMetres;
-    const mountainHeight = this.parameters.mountainHeightMetres;
+  getBiomePalette() {
+    if (!this.biomePalette) {
+      this.biomePalette = {
+        desert: new THREE.Color(0xc5a36d),
+        scrubland: new THREE.Color(0x9a9862),
+        grassland: new THREE.Color(0x718b50),
+        woodland: new THREE.Color(0x496f43),
+        wetland: new THREE.Color(0x526f59),
+        tundra: new THREE.Color(0x929b91),
+        ice: new THREE.Color(0xd1d9d8),
+        alpine: new THREE.Color(0xaaa99e)
+      };
+    }
+    return this.biomePalette;
+  }
 
+  sampleBiome(x, z, elevation) {
+    if (elevation < 0) return 'ocean';
+    if (elevation < 3) return 'coastal';
+    const p = this.parameters;
+    const climate = this.climateParameters ?? {};
+    const meanTemperature = Number(climate.mean_surface_temperature_c ?? 12);
+    const lapseRate = Number(climate.elevation_lapse_rate_c_per_km ?? 6.5);
+    const moistureNoise = this.noise(x / 26000, z / 26000, 0x6d2b);
+    const temperatureNoise = this.noise(x / 78000, z / 78000, 0x4a91);
+    const moisture = THREE.MathUtils.clamp(
+      (0.5 + moistureNoise * 0.34) * (0.35 + p.hydro * 0.9), 0, 1
+    );
+    const temperature = meanTemperature + temperatureNoise * 17
+      - Math.max(0, elevation) / 1000 * lapseRate;
+
+    if (elevation > p.hillHeightMetres + p.mountainHeightMetres * 0.48) return 'alpine';
+    if (temperature <= -12) return 'ice';
+    if (temperature <= 1) return 'tundra';
+    if (moisture < 0.22) return 'desert';
+    if (moisture < 0.40) return 'scrubland';
+    if (moisture > 0.78) return 'wetland';
+    if (p.atmosphere >= 4 && p.atmosphere <= 9 && moisture > 0.57) return 'woodland';
+    return 'grassland';
+  }
+
+  setTerrainColor(elevation, target, palette = this.getTerrainPalette(), worldX = 0, worldZ = 0) {
+    const depth = this.parameters.oceanDepthMetres;
     if (elevation < 0) {
       const depthBlend = THREE.MathUtils.smoothstep(-elevation, 0, depth);
       target.copy(palette.shallowSeabed).lerp(palette.deepSeabed, depthBlend);
-    } else if (elevation < 3) {
-      // A narrow beach band immediately above sea level.
+      return;
+    }
+    if (elevation < 3) {
       target.copy(palette.sand).lerp(palette.grass, THREE.MathUtils.smoothstep(elevation, 0.8, 3));
-    } else if (elevation < 14) {
-      // Sand gives way to green quickly as the land rises inland.
-      target.copy(palette.grass).lerp(palette.lowland, THREE.MathUtils.smoothstep(elevation, 3, 14));
-    } else if (elevation < hillHeight) {
-      target.copy(palette.lowland).lerp(palette.upland, THREE.MathUtils.clamp((elevation - 14) / Math.max(1, hillHeight - 14), 0, 1));
-    } else {
-      target.copy(palette.upland).lerp(palette.rock, THREE.MathUtils.clamp((elevation - hillHeight) / Math.max(1, mountainHeight - hillHeight), 0, 1));
+      return;
+    }
+
+    const biomePalette = this.getBiomePalette();
+    const biomeColor = biomePalette[this.sampleBiome(worldX, worldZ, elevation)] ?? biomePalette.grassland;
+    const hillHeight = this.parameters.hillHeightMetres;
+    const mountainHeight = this.parameters.mountainHeightMetres;
+    target.copy(biomeColor);
+    if (elevation > hillHeight) {
+      target.lerp(palette.rock, THREE.MathUtils.smoothstep(
+        elevation, hillHeight, hillHeight + mountainHeight * 0.58
+      ) * 0.72);
     }
   }
 
@@ -162,7 +206,7 @@ export class SphericalTerrainGenerator {
         positions[index * 3] = localX;
         positions[index * 3 + 1] = rawHeight - curvature;
         positions[index * 3 + 2] = localZ;
-        this.setTerrainColor(rawHeight, color, palette);
+        this.setTerrainColor(rawHeight, color, palette, worldX, worldZ);
         color.lerp(hazeColor, THREE.MathUtils.smoothstep(Math.hypot(localX, localZ), 18000, 160000) * 0.82);
         colors[index * 3] = color.r;
         colors[index * 3 + 1] = color.g;
@@ -386,7 +430,7 @@ export class SphericalTerrainGenerator {
         positions[index * 3] = localX;
         positions[index * 3 + 1] = y;
         positions[index * 3 + 2] = localZ;
-        this.setTerrainColor(rawHeight, color, palette);
+        this.setTerrainColor(rawHeight, color, palette, worldX, worldZ);
         colors[index * 3] = color.r;
         colors[index * 3 + 1] = color.g;
         colors[index * 3 + 2] = color.b;
@@ -954,6 +998,7 @@ export class SphericalTerrainGenerator {
     // key. The seed string itself is not re-derived or replaced.
     this.seed = this.hash(seedText);
     this.parameters = this.resolveParameters(definition, world);
+    this.climateParameters = worldData?.climate?.parameters ?? {};
     this.wireframe = Boolean(wireframe);
     const p = this.parameters;
     const waterThreshold = p.waterAllowed ? 1 - 2 * p.hydro : Infinity;
@@ -1138,7 +1183,7 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth].join('|');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v1'].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
     const waterSettings = {
