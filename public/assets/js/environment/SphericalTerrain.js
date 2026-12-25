@@ -1115,10 +1115,12 @@ export class SphericalTerrainGenerator {
       atmosphere, hydro, waterAllowed,
       continentalFrequency, regionalFrequency, mountainFrequency, detailFrequency, warp,
       mountainThreshold, hillThreshold, spawnLand, startingRegion,
-      elevationMetres: THREE.MathUtils.clamp(elevationScale * 0.003 * exaggeration, 12, 220),
-      oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth * 0.003, 8, 140),
-      hillHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.0009, 8, 55),
-      mountainHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.04 * exaggeration, 100, 800)
+      // Previous conversion produced only tens of metres of broad relief
+      // across a planetary landscape. Raise landforms to visible geological scale.
+      elevationMetres: THREE.MathUtils.clamp(elevationScale * 0.03 * exaggeration, 120, 1800),
+      oceanDepthMetres: THREE.MathUtils.clamp(oceanDepth * 0.012, 40, 700),
+      hillHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.009, 45, 260),
+      mountainHeightMetres: THREE.MathUtils.clamp(elevationScale * 0.25 * exaggeration, 700, 4200)
     };
   }
 
