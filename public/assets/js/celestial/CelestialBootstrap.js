@@ -316,6 +316,30 @@ function mapView(level) {
   resetSystem();
   const c = universeData?.constellations.find(item => item.id === constellationSelect.value);
   const entries = level === 'universe' ? (universeData?.constellations || []) : (c?.systems || []);
+  if (level === 'constellation' && entries.length > 1) {
+    // Draw the same nearest-neighbor tree used by the constellation preview.
+    const linked = new Set([0]);
+    const vertices = [];
+    while (linked.size < entries.length) {
+      let from = -1, to = -1, best = Infinity;
+      for (const i of linked) for (let j = 0; j < entries.length; j++) {
+        if (linked.has(j)) continue;
+        const d = (entries[i].x - entries[j].x) ** 2 + (entries[i].y - entries[j].y) ** 2;
+        if (d < best) { best = d; from = i; to = j; }
+      }
+      if (to < 0) break;
+      for (const index of [from, to]) {
+        vertices.push(entries[index].x * 0.012, 0, entries[index].y * 0.012);
+      }
+      linked.add(to);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+      color: 0x69717e, transparent: true, opacity: 0.8, depthWrite: false, fog: false
+    }));
+    root.add(lines);
+  }
   entries.forEach((item, i) => {
     const group = new THREE.Group();
     // Universe coordinates are generated from the universe seed.
