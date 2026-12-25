@@ -75,9 +75,9 @@ export class EnvironmentRuntime {
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(250000, 48, 24),
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false,
-        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 }, uAtmosphere: { value: 1 }, uDenseAtmosphere: { value: 0 }, uSkyEnergy: { value: 0.8 }, uSunElevation: { value: 0.5 }, uStarTint: { value: new THREE.Color(1, 0.92, 0.78) } },
+        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 }, uAtmosphere: { value: 1 }, uDenseAtmosphere: { value: 0 }, uSkyEnergy: { value: 0.8 }, uSunElevation: { value: 0.5 }, uStarTint: { value: new THREE.Color(1, 0.92, 0.78) }, uCompositionTint: { value: new THREE.Color(0.72, 0.84, 1.0) } },
         vertexShader: `varying vec3 vDirection; void main(){ vDirection=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight; uniform float uAtmosphere; uniform float uDenseAtmosphere; uniform float uSkyEnergy; uniform float uSunElevation; uniform vec3 uStarTint;
+        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight; uniform float uAtmosphere; uniform float uDenseAtmosphere; uniform float uSkyEnergy; uniform float uSunElevation; uniform vec3 uStarTint; uniform vec3 uCompositionTint;
           void main(){
             float h=clamp(vDirection.y*0.72+0.28,0.0,1.0);
             // A deliberately composition-neutral atmospheric approximation:
@@ -85,8 +85,11 @@ export class EnvironmentRuntime {
             // biases shorter wavelengths without assuming an Earth atmosphere.
             vec3 spectralScatter=normalize(max(uStarTint,vec3(0.001))) * vec3(0.72,0.92,1.28);
             spectralScatter=clamp(spectralScatter,vec3(0.0),vec3(1.0));
-            vec3 horizonTint=mix(vec3(0.72,0.68,0.62),spectralScatter,0.58);
-            vec3 zenithTint=mix(vec3(0.18,0.22,0.30),spectralScatter,0.82);
+            // Seeded gas-mixture estimates tint the scattering response. This
+            // remains a visual approximation, not a molecular radiative model.
+            spectralScatter=mix(spectralScatter,uCompositionTint,0.52);
+            vec3 horizonTint=mix(vec3(0.72,0.68,0.62)*uCompositionTint,spectralScatter,0.58);
+            vec3 zenithTint=mix(vec3(0.18,0.22,0.30)*uCompositionTint,spectralScatter,0.82);
             float twilight=exp(-abs(uSunElevation)/0.16) * (1.0-smoothstep(0.12,0.55,uAtmosphere));
             vec3 dayGradient=mix(horizonTint,zenithTint,pow(h,0.62));
             vec3 twilightGradient=mix(horizonTint*1.35,zenithTint*0.42,pow(h,0.55));
@@ -296,6 +299,14 @@ export class EnvironmentRuntime {
     if (uniforms.uSkyEnergy) uniforms.uSkyEnergy.value = energy;
     if (uniforms.uSunElevation) uniforms.uSunElevation.value = sunElevation;
     if (uniforms.uStarTint) uniforms.uStarTint.value.copy(this.starColor);
+    const compositionTint = atmosphereProfile.composition?.visual_tint_rgb;
+    if (uniforms.uCompositionTint && Array.isArray(compositionTint) && compositionTint.length === 3) {
+      uniforms.uCompositionTint.value.setRGB(
+        THREE.MathUtils.clamp(Number(compositionTint[0]) || 0, 0, 1),
+        THREE.MathUtils.clamp(Number(compositionTint[1]) || 0, 0, 1),
+        THREE.MathUtils.clamp(Number(compositionTint[2]) || 0, 0, 1)
+      );
+    }
     if (uniforms.uNight) uniforms.uNight.value = 1 - daylight;
     if (uniforms.uAtmosphere) uniforms.uAtmosphere.value = atmosphereDensity;
     if (uniforms.uDenseAtmosphere) uniforms.uDenseAtmosphere.value =
@@ -689,6 +700,14 @@ export class EnvironmentRuntime {
     const uniforms = this.sky?.material?.uniforms;
     if (uniforms?.uAtmosphere) uniforms.uAtmosphere.value = density;
     if (uniforms?.uDenseAtmosphere) uniforms.uDenseAtmosphere.value = dense;
+    const compositionTint = atmosphereProfile.composition?.visual_tint_rgb;
+    if (uniforms?.uCompositionTint && Array.isArray(compositionTint) && compositionTint.length === 3) {
+      uniforms.uCompositionTint.value.setRGB(
+        THREE.MathUtils.clamp(Number(compositionTint[0]) || 0, 0, 1),
+        THREE.MathUtils.clamp(Number(compositionTint[1]) || 0, 0, 1),
+        THREE.MathUtils.clamp(Number(compositionTint[2]) || 0, 0, 1)
+      );
+    }
     // An airless world has no atmospheric sky dome at all: show a black
     // vacuum backdrop while leaving celestial objects visible.
     if (this.sky) this.sky.visible = atmosphereCode > 0 && !this.underwater;
