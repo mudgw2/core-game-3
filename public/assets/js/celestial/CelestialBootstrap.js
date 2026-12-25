@@ -95,7 +95,7 @@ function addBodyLabel(parent, text) {
   const canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = 64;
   const ctx = canvas.getContext('2d');
-  ctx.font = '500 18px Inter, Arial, sans-serif';
+  ctx.font = '600 34px Inter, Arial, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(0,0,0,.92)';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -314,17 +314,58 @@ function mapView(level) {
   resetSystem();
   const c = universeData?.constellations.find(item => item.id === constellationSelect.value);
   const entries = level === 'universe' ? (universeData?.constellations || []) : (c?.systems || []);
-  const random = seededRandom(loadedSeed + ':' + (level === 'universe' ? 'universe' : c?.id));
   entries.forEach((item, i) => {
-    const angle = i * Math.PI * 2 / Math.max(1, entries.length) + random() * .35;
-    const radius = level === 'universe' ? 95 + random() * 45 : 45 + Math.sqrt(i + 1) * 29;
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(level === 'universe' ? 5 : 3.5, 24, 16),
-      new THREE.MeshBasicMaterial({color: level === 'universe' ? 0x99c9e8 : 0xffd49b}));
-    mesh.position.set(Math.cos(angle) * radius, (random() - .5) * 18, Math.sin(angle) * radius);
-    root.add(mesh);
-    addBodyLabel(mesh, item.name);
-    mesh.userData.mapId = item.id;
-    pickables.push(mesh);
+    const random = seededRandom(item.id);
+    const angle = i * Math.PI * 2 / Math.max(1, entries.length) + .2;
+    const radius = level === 'universe' ? 105 + random() * 25 : 65 + random() * 60;
+    const group = new THREE.Group();
+    group.position.set(Math.cos(angle) * radius, (random() - .5) * 15, Math.sin(angle) * radius);
+    root.add(group);
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 384;
+    const ctx = canvas.getContext('2d');
+    const color = level === 'universe' ? '#a5dfff' : '#ffd39a';
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    if (level === 'universe') {
+      const points = Array.from({length: 7}, (_, j) => ({
+        x: 65 + j * 62, y: 75 + random() * 190
+      }));
+      ctx.lineWidth = 4; ctx.globalAlpha = .75;
+      ctx.beginPath();
+      points.forEach((p,j) => j ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(points[1].x,points[1].y); ctx.lineTo(points[4].x,points[4].y); ctx.stroke();
+      ctx.globalAlpha = 1;
+      points.forEach(p => {
+        ctx.beginPath(); ctx.arc(p.x,p.y,8,0,Math.PI*2); ctx.fill();
+      });
+    } else {
+      ctx.translate(256,185);
+      const glow = ctx.createRadialGradient(0,0,5,0,0,110);
+      glow.addColorStop(0,'#fff4d8'); glow.addColorStop(.3,'#ffce87'); glow.addColorStop(1,'rgba(255,180,90,0)');
+      ctx.fillStyle = glow; ctx.fillRect(-115,-115,230,230);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let j=0;j<16;j++) {
+        const t=j*Math.PI/8, r=j%2 ? 23 : (j%4===0 ? 105 : 65);
+        const x=Math.cos(t)*r,y=Math.sin(t)*r;
+        if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map:texture, transparent:true, depthWrite:false, fog:false}));
+    sprite.scale.set(level === 'universe' ? 30 : 20, level === 'universe' ? 22.5 : 15, 1);
+    group.add(sprite);
+    sprite.userData.mapId = item.id;
+    pickables.push(sprite);
+    const label = addBodyLabel(group, item.name);
+    label.scale.set(24, 3, 1);
+    label.material.depthTest = false;
+    label.userData.mapLabel = true;
+    label.userData.mapId = item.id;
+    pickables.push(label);
   });
   distance = 420;
   status.textContent = level === 'universe' ? 'UNIVERSE MAP · SELECT CONSTELLATION' : 'CONSTELLATION MAP · SELECT SYSTEM';
@@ -507,7 +548,7 @@ function animate(timestamp) {
   });
   bodyLabels.forEach(({ sprite, target }) => {
     target.getWorldPosition(sprite.position);
-    sprite.position.y += target === root ? 0 : 1.4;
+    sprite.position.y += target.isGroup ? -13 : (target === root ? 0 : 1.4);
   });
   const horizontal = Math.cos(pitch) * distance;
   camera.position.set(Math.sin(yaw) * horizontal, Math.sin(pitch) * distance, Math.cos(yaw) * horizontal);
