@@ -615,14 +615,12 @@ export class EnvironmentRuntime {
     this.moonlight.userData.reflectedFluxRatio = reflectedFluxRatio;
   }
 
-  setTimeOfDay(hour) {
-    this.dayTime = THREE.MathUtils.clamp(hour,0,24);
-    if (this.clouds?.material?.uniforms?.uSunElevation) this.clouds.material.uniforms.uSunElevation.value = Math.sin((this.dayTime / 24) * Math.PI * 2 - Math.PI / 2);
+  updateSolarLighting() {
     const angle = (this.dayTime / 24) * Math.PI * 2 - Math.PI / 2;
     const elevation = Math.sin(angle);
-    const daylight = THREE.MathUtils.smoothstep(elevation,-0.16,0.22);
+    const daylight = THREE.MathUtils.smoothstep(elevation, -0.16, 0.22);
     const night = 1 - daylight;
-    const direction = new THREE.Vector3(Math.cos(angle), Math.max(-0.2,elevation), Math.sin(angle)).normalize();
+    const direction = new THREE.Vector3(Math.cos(angle), Math.max(-0.2, elevation), Math.sin(angle)).normalize();
     this.sun.position.copy(direction).multiplyScalar(5000);
     if (this.terrain?.waterMaterial?.uniforms?.uSunDirection) {
       this.terrain.waterMaterial.uniforms.uSunDirection.value.copy(direction);
@@ -634,7 +632,7 @@ export class EnvironmentRuntime {
     this.hemisphere.intensity = 0.035 + daylight * 1.65 * Math.sqrt(irradiance);
     this.hemisphere.color.copy(this.starColor);
     this.hemisphere.groundColor.set(0x252b35);
-    this.updateAtmosphericSky(elevation, this.stellarIrradianceRatio || 1);
+    this.updateAtmosphericSky(elevation, irradiance);
     this.skyColor.copy(this.starColor).lerp(new THREE.Color(0x7b858d), 0.65);
     const atmosphereCode = this.getAtmosphereCode();
     // In vacuum, stars remain visible even in daylight; there is no air to
@@ -649,8 +647,14 @@ export class EnvironmentRuntime {
     if (this.moonGroup) this.moonGroup.visible = atmosphereCode < 9;
     this.updateMoonPositions();
     this.updateMoonlight();
-    const output=this.element('time-value');
-    if(output) output.textContent=String(Math.floor(this.dayTime)).padStart(2,'0')+':'+String(Math.round((this.dayTime%1)*60)).padStart(2,'0');
+  }
+
+  setTimeOfDay(hour) {
+    this.dayTime = THREE.MathUtils.clamp(hour, 0, 24);
+    this.updateSolarLighting();
+    const output = this.element('time-value');
+    if (output) output.textContent = String(Math.floor(this.dayTime)).padStart(2, '0')
+      + ':' + String(Math.round((this.dayTime % 1) * 60)).padStart(2, '0');
     this.applyFog();
   }
 
@@ -1143,6 +1147,9 @@ export class EnvironmentRuntime {
     this.lastFrameTime = now;
     this.timer.update();
     this.dayTime = (this.dayTime + deltaSeconds * 24 / 1200) % 24;
+    // Keep the star, sky, and solar-driven effects synchronized with the
+    // advancing simulation clock, not only with manual slider changes.
+    this.updateSolarLighting();
     this.orbitalEpochSeconds += deltaSeconds * 72;
     this.updateMovement(deltaSeconds);
     this.terrain.update(this.timer.getElapsed());
