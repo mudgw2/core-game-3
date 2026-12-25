@@ -446,7 +446,7 @@ export class EnvironmentRuntime {
         eccentricAnomaly -= (eccentricAnomaly - eccentricity * Math.sin(eccentricAnomaly) - meanAnomaly)
           / (1 - eccentricity * Math.cos(eccentricAnomaly));
       }
-      const semiMajorAu = Math.max(0.05, Number(record?.orbit_au || 1));
+      const semiMajorAu = Math.max(0.000001, Number(record?.orbit_au || 1));
       const xOrbit = semiMajorAu * (Math.cos(eccentricAnomaly) - eccentricity);
       const zOrbit = semiMajorAu * Math.sqrt(1 - eccentricity * eccentricity) * Math.sin(eccentricAnomaly);
       const periapsis = THREE.MathUtils.degToRad(Number(record?.argument_periapsis_deg || 0));
