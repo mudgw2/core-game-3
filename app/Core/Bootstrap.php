@@ -11,6 +11,7 @@ use Core\Http\CandidateDeleteController;
 use Core\Http\AnimationLibraryImportController;
 use Core\Http\DiagnosticsController;
 use Core\Http\EnvironmentWorldDataController;
+use Core\Http\CelestialSystemController;
 use Core\Http\GameController;
 use Core\Http\RoadmapController;
 use Core\Http\WaterConfigController;
