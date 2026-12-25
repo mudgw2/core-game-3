@@ -33,6 +33,7 @@ export class EnvironmentRuntime {
     this.sun.shadow.camera.top = 360;
     this.sun.shadow.camera.bottom = -360;
     this.scene.add(this.sun);
+    this.scene.add(this.sun.target);
 
     this.createSky();
     this.reflectionTarget = new THREE.WebGLCubeRenderTarget(512, {
@@ -193,6 +194,21 @@ export class EnvironmentRuntime {
     this.starColor = new THREE.Color(spectralColors[spectral] || 0xfff0bd);
     this.sunDisc.material.color.copy(this.starColor);
     this.sun.color.copy(this.starColor);
+    this.companionRecords = Array.isArray(celestial.companions) ? celestial.companions : [];
+    this.companionGroup = new THREE.Group();
+    this.companionMeshes = this.companionRecords.map((record, index) => {
+      const companionSpectral = String(record.spectral_class || 'K').charAt(0).toUpperCase();
+      const companionColor = new THREE.Color(spectralColors[companionSpectral] || 0xffd0a1);
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(115, 20, 12),
+        new THREE.MeshBasicMaterial({ color: companionColor })
+      );
+      mesh.name = 'CORE_Companion_Star_' + (index + 1);
+      mesh.userData.companionRecord = record;
+      this.companionGroup.add(mesh);
+      return mesh;
+    });
+    this.scene.add(this.companionGroup);
     this.orbitalEpochSeconds = 0;
     this.worldOrbitalPhase = this.seedPhase(String(this.worldData?.world?.seed || this.worldData?.world?.id || 'CORE'));
   }
@@ -256,6 +272,16 @@ export class EnvironmentRuntime {
     if (this.terrain?.waterMaterial?.uniforms?.uSunDirection) {
       this.terrain.waterMaterial.uniforms.uSunDirection.value.copy(starDirection);
     }
+
+    this.companionGroup.position.copy(this.camera.position);
+    this.companionMeshes.forEach((mesh, index) => {
+      const record = mesh.userData.companionRecord || {};
+      const periodHours = Math.max(1, Number(record.orbital_period_days || 40) * 24);
+      const angle = this.seedPhase(String(record.id || 'companion-' + index)) + elapsedHours / periodHours * Math.PI * 2;
+      const direction = new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0).applyQuaternion(rotation).normalize();
+      mesh.position.copy(direction).multiplyScalar(skyRadius);
+      mesh.visible = direction.y > -0.015;
+    });
 
     this.systemBodies.forEach((mesh, index) => {
       const record = mesh.userData.systemBodyRecord || {};
@@ -878,6 +904,8 @@ export class EnvironmentRuntime {
     this.moonGroup?.clear();
     this.systemBodyGroup?.traverse(obj => { if (obj.isMesh) { obj.geometry?.dispose(); obj.material?.dispose(); } });
     this.systemBodyGroup?.clear();
+    this.companionMeshes?.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });
+    this.companionGroup?.clear();
     this.reflectionTarget?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
