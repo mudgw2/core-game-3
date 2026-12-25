@@ -8,7 +8,7 @@ $config = require dirname(__DIR__, 2) . '/config/app.php';
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Universe &amp; Celestial Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/celestial-dev.css?v=20261225-02">
-<script type="module" src="/core-game-3/public/assets/build/celestial/celestial.js?v=20261225-04"></script>
+<script type="module" src="/core-game-3/public/assets/build/celestial/celestial.js?v=20261225-05"></script>
 </head>
 <body>
 <main class="celestial-shell">
@@ -24,12 +24,13 @@ $config = require dirname(__DIR__, 2) . '/config/app.php';
 <div class="celestial-overlay celestial-help">DRAG · ORBIT &nbsp; / &nbsp; WHEEL · ZOOM &nbsp; / &nbsp; CLICK BODY · INSPECT</div>
 </section>
 <aside class="celestial-panel">
-<header class="panel-heading"><p>CORE / NATURAL UNIVERSE</p><h1>System Laboratory</h1><span>Deterministic generation · independent from planetary surface rendering</span></header>
+<header class="panel-heading"><p>CORE / NATURAL UNIVERSE</p><h1>Universe Laboratory</h1><span>Deterministic generation · independent from planetary surface rendering</span></header>
 <section class="panel-section">
 <h2>Generation</h2>
 <label>Universe seed<input id="celestial-seed" value="1337" maxlength="120"></label>
-<label>System number<input id="celestial-system-number" type="number" min="1" max="100" value="1"></label>
-<button id="celestial-generate" class="primary-button" type="button">Generate system</button>
+<button id="celestial-generate" class="primary-button" type="button">Load universe</button>
+<label>Constellation<select id="celestial-constellation"><option value="">Select constellation</option></select></label>
+<label>Star system<select id="celestial-system"><option value="">Select system</option></select></label>
 <p id="celestial-generation-status" class="muted">Awaiting system generation.</p>
 </section>
 <section class="panel-section">
