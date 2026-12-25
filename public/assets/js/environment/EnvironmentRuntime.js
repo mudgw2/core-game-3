@@ -1327,7 +1327,16 @@ export class EnvironmentRuntime {
       'Climate mean: ' + String(this.worldData?.climate?.parameters?.mean_surface_temperature_c ?? 'unknown') + ' C',
       ...(this.terrain?.sampleSurfaceTemperature && (this.actor?.position || this.camera?.position) ? [
         'Local terrain temperature: ' + this.terrain.sampleSurfaceTemperature((this.actor?.position || this.camera.position).x, (this.actor?.position || this.camera.position).z, this.terrain.sampleHeight((this.actor?.position || this.camera.position).x, (this.actor?.position || this.camera.position).z)).toFixed(1) + ' C',
-        'Local terrain moisture: ' + this.terrain.sampleMoisture((this.actor?.position || this.camera.position).x, (this.actor?.position || this.camera.position).z).toFixed(3)
+        'Local terrain moisture: ' + this.terrain.sampleMoisture((this.actor?.position || this.camera.position).x, (this.actor?.position || this.camera.position).z).toFixed(3),
+        ...(() => {
+          const p = this.actor?.position || this.camera.position;
+          const m = this.terrain.sampleMoistureComponents(p.x, p.z);
+          return [
+            'Terrain moisture before heat: ' + m.before.toFixed(3),
+            'Terrain moisture after heat: ' + m.after.toFixed(3),
+            'Terrain heat drying factor: ' + m.heatDrying.toFixed(3)
+          ];
+        })()
       ] : []),
       'Solar light intensity: ' + this.sun.intensity + ' · eclipse: ' + this.solarEclipseObscuration + ' · disc visible: ' + this.sunDisc.visible + ' · underwater: ' + this.underwater,
       'Viewport: ' + this.renderer.domElement.width + 'x' + this.renderer.domElement.height,
