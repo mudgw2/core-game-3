@@ -175,15 +175,20 @@ export class EnvironmentRuntime {
     this.systemBodies = this.systemBodyRecords
       .filter(record => record && record.id !== this.worldData?.world?.id)
       .map((record, index) => {
-        const visual = Number(record.visual_radius || 0.12);
-        const radius = THREE.MathUtils.clamp(245000 * Math.tan(THREE.MathUtils.degToRad(0.035 + visual * 0.08)), 55, 900);
+        // System bodies use a unit sphere. Their physical apparent radius is
+        // applied exactly once in updateSystemBodyPositions(); pre-sizing this
+        // geometry as well caused close moons to be magnified twice.
         const mesh = new THREE.Mesh(
-          new THREE.SphereGeometry(radius, 20, 12),
+          new THREE.SphereGeometry(1, 24, 16),
           new THREE.MeshStandardMaterial({
             color: new THREE.Color(record.color_hex || '#9aa5ad'),
-            roughness: 0.94, metalness: 0, emissive: 0x000000
+            roughness: 0.94, metalness: 0, emissive: 0x000000,
+            // Render the apparent disc independently of terrain depth. The
+            // curved-horizon test below decides when the complete disc is gone.
+            depthTest: false, depthWrite: false
           })
         );
+        mesh.renderOrder = 10;
         mesh.name = 'CORE_System_Body_' + String(record.name || index + 1).replace(/[^a-z0-9_-]/gi, '_');
         const unresolvedPoint = new THREE.Points(
           new THREE.BufferGeometry().setFromPoints([new THREE.Vector3()]),
