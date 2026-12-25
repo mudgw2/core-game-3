@@ -78,7 +78,18 @@ final class UniverseGenerator
 
                 $systemId = 'sys_' . substr($systemHash, 0, 16);
                 $systemSeed = 'SYS-' . strtoupper(substr(hash('sha256', "CORE-SYSTEM-SEED-V2\n" . $constellationSeed . "\n" . $systemId), 0, 24));
-                $starClass = ['O', 'B', 'A', 'F', 'G', 'K', 'M'][hexdec(substr($systemHash, 12, 2)) % 7];
+                $stellarRoll = hexdec(substr($systemHash, 16, 6)) % 1000000;
+                // Approximate observed main-sequence population: M/K stars dominate;
+                // massive O/B stars are intentionally very rare.
+                $starClass = match (true) {
+                    $stellarRoll < 1 => 'O',
+                    $stellarRoll < 1301 => 'B',
+                    $stellarRoll < 7301 => 'A',
+                    $stellarRoll < 37301 => 'F',
+                    $stellarRoll < 113301 => 'G',
+                    $stellarRoll < 233301 => 'K',
+                    default => 'M',
+                };
                 $system = [
                     'id' => $systemId,
                     'seed' => $systemSeed,
