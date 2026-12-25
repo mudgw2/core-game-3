@@ -232,8 +232,11 @@ export class EnvironmentRuntime {
     const elevation = starDirection.y;
     const daylight = THREE.MathUtils.smoothstep(elevation, -0.16, 0.22);
     const atmosphereCode = this.getAtmosphereCode();
-    this.sun.intensity = 0.12 + daylight * 2.9;
+    const stellarLuminosity = THREE.MathUtils.clamp(Number(this.systemStarRecord?.luminosity_solar || 1), 0.05, 30);
+    this.sun.color.copy(this.starColor);
+    this.sun.intensity = (0.12 + daylight * 2.9) * Math.sqrt(stellarLuminosity);
     this.hemisphere.intensity = 0.18 + daylight * 1.65;
+    if (this.sky?.material?.uniforms?.uNight) this.sky.material.uniforms.uNight.value = 1 - daylight;
     this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
     if (this.stars?.material?.uniforms?.uOpacity) {
       this.stars.material.uniforms.uOpacity.value = atmosphereCode >= 9 ? 0
@@ -734,6 +737,7 @@ export class EnvironmentRuntime {
     const deltaSeconds = Math.min(frameElapsedMs / 1000, 0.05);
     this.lastFrameTime = now;
     this.timer.update();
+    this.dayTime = (this.dayTime + deltaSeconds * 24 / 1200) % 24;
     this.orbitalEpochSeconds += deltaSeconds * 60;
     this.updateMovement(deltaSeconds);
     this.terrain.update(this.timer.getElapsed());
