@@ -125,7 +125,7 @@ export class EnvironmentRuntime {
     const starGeometry = new THREE.BufferGeometry();
     starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
     this.stars = new THREE.Points(starGeometry, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: true, fog: false,
+      transparent: false, depthWrite: false, depthTest: false, fog: false,
       uniforms: { uOpacity: { value: 0 }, uColor: { value: new THREE.Color(0xdce8ff) } },
       vertexShader: `varying float vSkyHeight;
         void main() {
@@ -142,12 +142,14 @@ export class EnvironmentRuntime {
           float halo = 1.0 - smoothstep(0.22, 0.50, radius);
           float alpha = max(core, halo * 0.22) * uOpacity;
           if (alpha < 0.008) discard;
-          gl_FragColor = vec4(uColor, alpha);
+          gl_FragColor = vec4(uColor * alpha, 1.0);
         }`
     }));
     this.stars.name = 'CORE_Starfield';
-    // Draw stars after opaque celestial discs so those bodies can occlude them.
-    this.stars.renderOrder = 20;
+    // Draw the starfield as a non-blended background layer. Celestial discs
+    // are rendered afterward, so they physically cover stars without relying
+    // on depth writes from materials that intentionally bypass terrain depth.
+    this.stars.renderOrder = 1;
     this.scene.add(this.stars);
 
     // Render only deterministic moon records supplied by CORE's WorldGenerator.
@@ -171,7 +173,7 @@ export class EnvironmentRuntime {
           depthTest: false, depthWrite: true
         })
       );
-      mesh.renderOrder = 10;
+      mesh.renderOrder = 2;
       mesh.name = 'CORE_' + String(record.name || ('Moon ' + (index + 1))).replace(/[^a-z0-9_-]/gi, '_');
       mesh.userData.moonRecord = record;
       this.moonGroup.add(mesh);
@@ -201,7 +203,7 @@ export class EnvironmentRuntime {
             depthTest: false, depthWrite: true
           })
         );
-        mesh.renderOrder = 10;
+        mesh.renderOrder = 2;
         mesh.name = 'CORE_System_Body_' + String(record.name || index + 1).replace(/[^a-z0-9_-]/gi, '_');
         const unresolvedPoint = new THREE.Points(
           new THREE.BufferGeometry().setFromPoints([new THREE.Vector3()]),
