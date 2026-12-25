@@ -105,7 +105,7 @@ The universe and world generators are direct ports from `mudgw2/Core-Game`; the 
 ## Canonical environment contract (schema 3)
 
 The environment endpoint now delegates planetary assembly to
-`Core\\Modules\\Universe\\PlanetaryEnvironmentBuilder`. This is the
+`Core\Modules\Universe\PlanetaryEnvironmentBuilder`. This is the
 single orchestration boundary for the environmental profile, geography,
 climate, and terrain definitions.
 
