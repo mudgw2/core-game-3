@@ -38,7 +38,7 @@ $config = require dirname(__DIR__, 2) . '/config/app.php';
 <section class="panel-section">
 <h2>Simulation</h2>
 <label class="toggle-label"><span>Animate orbits</span><input id="celestial-play" type="checkbox" checked></label>
-<label>Time rate <output id="celestial-rate-value">1 day / sec</output><input id="celestial-rate" type="range" min="0" max="100" value="20"></label>
+<label>Time rate <output id="celestial-rate-value">40 days / sec</output><input id="celestial-rate" type="range" min="0" max="100" value="20"></label>
 <button id="celestial-reset-view" class="secondary-button" type="button">Reset camera</button>
 </section>
 <section class="panel-section selected-panel">
