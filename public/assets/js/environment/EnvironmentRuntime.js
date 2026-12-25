@@ -338,7 +338,8 @@ export class EnvironmentRuntime {
     };
     for (let i = 0; i < count; i++) {
       positions[i * 3] = (random() - 0.5) * 420;
-      positions[i * 3 + 1] = (random() - 0.5) * 300;
+      // Begin inside the cloud layer, just below its visual deck.
+      positions[i * 3 + 1] = -random() * 35;
       positions[i * 3 + 2] = (random() - 0.5) * 420;
       this.weatherVelocities[i] = 0.65 + random() * 0.7;
       this.weatherPhases[i] = random() * Math.PI * 2;
@@ -346,7 +347,7 @@ export class EnvironmentRuntime {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     this.weatherMaterial = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: false,
+      transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
       uniforms: { uSnow: { value: 0 }, uOpacity: { value: 0 } },
       vertexShader: `uniform float uSnow; varying float vSnow;
         void main() {
@@ -374,6 +375,7 @@ export class EnvironmentRuntime {
     this.weatherParticles = new THREE.Points(geometry, this.weatherMaterial);
     this.weatherParticles.name = 'CORE_Weather_Precipitation';
     this.weatherParticles.frustumCulled = false;
+    this.weatherParticles.renderOrder = 4;
     this.weatherParticles.visible = false;
     this.scene.add(this.weatherParticles);
     this.weatherPositions = positions;
@@ -401,7 +403,13 @@ export class EnvironmentRuntime {
       return;
     }
     this.weatherParticles.visible = true;
-    this.weatherParticles.position.copy(this.camera.position);
+    // Precipitation belongs to the cloud deck, not the camera. Keep its
+    // emitter centered with the same terrain-following cloud plane.
+    const cloudCenterX = Number(this.target?.x ?? this.camera.position.x);
+    const cloudCenterZ = Number(this.target?.z ?? this.camera.position.z);
+    const centerGround = this.terrain.groundHeightAt(cloudCenterX, cloudCenterZ);
+    const cloudAltitude = Math.max(250, Number(this.cloudAltitudeMetres || 2500));
+    this.weatherParticles.position.set(cloudCenterX, centerGround + cloudAltitude, cloudCenterZ);
     const speedKmh = Math.max(0, Number(this.currentWindSpeedKmh ?? this.cloudModel?.wind_speed_kmh) || 0);
     const windSpeed = speedKmh / 3.6;
     const direction = THREE.MathUtils.degToRad(Number(this.cloudModel?.wind_direction_degrees) || 0);
@@ -420,8 +428,10 @@ export class EnvironmentRuntime {
         positions[j] += Math.sin(this.weatherPhases[i] + this.orbitalEpochSeconds * 0.8) * elapsed * 1.8;
         positions[j + 2] += Math.cos(this.weatherPhases[i] + this.orbitalEpochSeconds * 0.65) * elapsed * 1.8;
       }
-      if (positions[j + 1] < -150) {
-        positions[j + 1] = 150 + Math.random() * 20;
+      // Recycle only after the particle has traversed the cloud-to-ground
+      // column. It re-enters at cloud base, never beside the camera.
+      if (positions[j + 1] < -cloudAltitude + 5) {
+        positions[j + 1] = -Math.random() * 35;
         positions[j] = (Math.random() - 0.5) * 420;
         positions[j + 2] = (Math.random() - 0.5) * 420;
       }
