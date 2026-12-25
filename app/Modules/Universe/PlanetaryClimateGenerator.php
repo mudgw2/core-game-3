@@ -58,17 +58,20 @@ final class PlanetaryClimateGenerator
             'surface_water_climate_warning' => $flux !== null && $hydrographics > 0 && ($meanTemperature < 0 || $meanTemperature > 50),
             'temperature_source' => $flux === null ? 'seeded_fallback' : 'energy_balance_estimate',
         ];
-        $cloudCoverage = $atmosphereCode < 2 ? 0.0 : min(0.96, max(0.0,
+        $cloudBaseline = $atmosphereCode < 2 ? 0.0 : (
             $hydrographics * 0.68
             + (hexdec(substr($cloudHash, 0, 4)) / 65535) * 0.24
-            + ($meanTemperature > 18 ? 0.08 : 0.0)
-        ));
+        );
+        $cloudHeatAdjustment = $atmosphereCode >= 2 && $meanTemperature > 18 ? 0.08 : 0.0;
+        $cloudCoverage = min(0.96, max(0.0, $cloudBaseline + $cloudHeatAdjustment));
         $windDirection = (hexdec(substr($cloudHash, 4, 4)) / 65535) * 360.0;
         $windSpeed = $atmosphereCode < 2 ? 0.0 : round(4 + (hexdec(substr($cloudHash, 8, 4)) / 65535) * 56, 1);
         $cloudModel = [
             'model' => 'seeded_procedural_cloud_field_v1',
             'source' => 'world_seed_climate_estimate',
             'is_simulated_weather' => false,
+            'coverage_baseline_fraction' => round($cloudBaseline, 3),
+            'coverage_heat_adjustment' => round($cloudHeatAdjustment, 3),
             'coverage_fraction' => round($cloudCoverage, 3),
             'optical_depth' => round($cloudCoverage * (0.45 + (hexdec(substr($cloudHash, 12, 2)) / 255) * 0.9), 3),
             'base_altitude_km' => round(1.2 + (hexdec(substr($cloudHash, 14, 2)) / 255) * 5.8, 2),
