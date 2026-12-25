@@ -236,10 +236,9 @@ export class EnvironmentRuntime {
         new THREE.MeshStandardMaterial({
           color: 0xbfc2c5, roughness: 1, metalness: 0,
           emissive: 0x000000, emissiveIntensity: 0,
-          // Moon visibility is governed by the curved-horizon angular test.
-          // Do not let the terrain depth buffer cut a nearby moon in half
-          // before its complete apparent disc reaches the horizon.
-          depthTest: false, depthWrite: true
+          // Terrain depth must occlude the moon once it passes below the
+          // local surface. Keep depth writes enabled for later sky objects.
+          depthTest: true, depthWrite: true
         })
       );
       mesh.renderOrder = 2;
@@ -267,9 +266,9 @@ export class EnvironmentRuntime {
           new THREE.MeshStandardMaterial({
             color: new THREE.Color(record.color_hex || '#9aa5ad'),
             roughness: 0.94, metalness: 0, emissive: 0x000000,
-            // Render the apparent disc independently of terrain depth. The
-            // curved-horizon test below decides when the complete disc is gone.
-            depthTest: false, depthWrite: true
+            // Use the terrain depth buffer so planets and moons disappear
+            // naturally behind the local ground and horizon.
+            depthTest: true, depthWrite: true
           })
         );
         mesh.renderOrder = 2;
