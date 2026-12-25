@@ -93,6 +93,51 @@ function clearSystem() {
   bodyLabels.length = 0;
 }
 
+// Deterministic illustrative surface, driven by the world's UWP.
+function worldSurface(body) {
+  const uwp = String(body.uwp || body.UWP || '').toUpperCase();
+  const digit = (i, fallback) => {
+    const n = parseInt(uwp[i], 16);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const size = digit(1, 6), atmosphere = digit(2, 6), water = digit(3, 5);
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  let seed = 2166136261;
+  for (const ch of String(body.id || body.name)) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const giant = body.type === 'gas_giant';
+  const base = giant ? '#c9a27e' : atmosphere < 2 ? '#827a72' : atmosphere > 9 ? '#b99b69' : water > 6 ? '#285b89' : '#9a795a';
+  ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 256);
+  if (giant) {
+    for (let y = 0; y < 256; y += 5) {
+      ctx.fillStyle = rand() > .5 ? 'rgba(255,220,170,.25)' : 'rgba(85,48,35,.22)';
+      ctx.fillRect(0, y, 512, 3 + rand() * 9);
+    }
+  } else {
+    for (let i = 0; i < 220; i++) {
+      const x = rand() * 512, y = rand() * 256, radius = 4 + rand() * (12 + size * 2);
+      ctx.fillStyle = water > 0 && rand() < water / 12 ? 'rgba(40,100,155,.65)' :
+        atmosphere >= 4 && atmosphere <= 9 && water > 3 ? 'rgba(82,125,65,.6)' : 'rgba(75,58,48,.3)';
+      ctx.beginPath(); ctx.ellipse(x, y, radius, radius * .55, rand() * 3, 0, Math.PI * 2); ctx.fill();
+    }
+    if (atmosphere >= 2 && atmosphere <= 9) {
+      for (let i = 0; i < 35; i++) {
+        ctx.fillStyle = 'rgba(235,240,245,.16)';
+        ctx.beginPath(); ctx.ellipse(rand()*512, rand()*256, 12+rand()*25, 3+rand()*6, 0, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    if (water > 0) {
+      ctx.fillStyle = 'rgba(225,235,240,.75)';
+      ctx.fillRect(0, 0, 512, 4 + water); ctx.fillRect(0, 252 - water, 512, 4 + water);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function addBodyLabel(parent, text, moons = null) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -230,7 +275,7 @@ function buildSystem(data) {
     const group = new THREE.Group();
     root.add(group);
     const geometry = new THREE.SphereGeometry(Math.max(.75, body.visual_radius * 7), 32, 24);
-    const material = new THREE.MeshStandardMaterial({ color: body.color_hex, roughness: body.type === 'gas_giant' ? .82 : .94, metalness: 0.02 });
+    const material = new THREE.MeshStandardMaterial({ map: worldSurface(body), color: 0xffffff, roughness: body.type === 'gas_giant' ? .82 : .94, metalness: 0.02 });
     const planet = new THREE.Mesh(geometry, material);
     group.add(planet);
     planet.position.set(orbitRadius, 0, 0);
@@ -594,7 +639,7 @@ function animate(timestamp) {
   const delta = Math.min(timer.getDelta(), .05);
   const playing = document.getElementById('celestial-play').checked;
   const rate = Number(document.getElementById('celestial-rate').value);
-  if (playing && systemData) elapsedDays += delta * ((rate / 100) ** 2 * 500);
+  if (playing && systemData) elapsedDays += delta * ((rate / 100) ** 2 * 250);
   companionOrbiters.forEach(({ pivot, companion }) => {
     const period = Math.max(1, companion.orbital_period_days || 60);
     pivot.rotation.y = elapsedDays / period * Math.PI * 2;
