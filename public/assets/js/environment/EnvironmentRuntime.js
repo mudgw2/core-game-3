@@ -227,43 +227,13 @@ export class EnvironmentRuntime {
 
   updateCelestialHorizon(mesh) {
     if (!mesh) return;
-    const planetRadius = Math.max(1, Number(this.terrain?.planetRadiusMetres || 4000000));
-    const observer = this.camera.position;
-    const radial = new THREE.Vector3(observer.x, observer.y + planetRadius, observer.z);
-    const radialDistance = radial.length();
-    if (radialDistance < 1) return;
-    const up = radial.normalize();
-    const altitude = Math.max(0, radialDistance - planetRadius);
-    // The geometric horizon drops below the local tangent as observer altitude
-    // increases. Use the full apparent angular radius so a large nearby moon
-    // remains eligible for rendering until its entire disc is below that horizon.
-    const depression = Math.acos(THREE.MathUtils.clamp(planetRadius / (planetRadius + altitude), -1, 1));
-    const direction = mesh.position.clone().normalize();
-    const elevation = Math.asin(THREE.MathUtils.clamp(direction.dot(up), -1, 1));
-    const apparentRadius = (mesh.geometry?.parameters?.radius || 0) * Math.max(1, mesh.scale?.x || 1);
-    const angularRadius = Math.atan2(apparentRadius, Math.max(1, mesh.position.length()));
-    const discElevation = elevation + angularRadius;
-    const horizonElevation = -depression;
-    const now = performance.now();
-
-    // Keep a celestial disc visible well after it has crossed the geometric
-    // horizon. Once its apparent upper edge is 15 degrees below the horizon,
-    // begin a 10-second grace period before hiding it. If it rises again during that period,
-    // cancel the pending hide immediately.
-    const fullyBeyondHorizon = discElevation <= horizonElevation - THREE.MathUtils.degToRad(15);
-    if (mesh.visible && !fullyBeyondHorizon) {
-      mesh.userData.horizonHiddenAt = null;
-    } else if (mesh.visible && fullyBeyondHorizon) {
-      if (!Number.isFinite(mesh.userData.horizonHiddenAt)) {
-        mesh.userData.horizonHiddenAt = now;
-      }
-      if (now - mesh.userData.horizonHiddenAt >= 10000) {
-        mesh.visible = false;
-      }
-    } else if (!mesh.visible && discElevation > horizonElevation) {
-      mesh.visible = true;
-      mesh.userData.horizonHiddenAt = null;
-    }
+    // Do not toggle celestial visibility here. The previous horizon culling
+    // state could hide every sky object and fail to restore them when the
+    // camera/world orientation changed. Keep celestial discs rendered; their
+    // sky-space depth settings prevent terrain depth from abruptly slicing
+    // large nearby moons.
+    mesh.visible = true;
+    mesh.userData.horizonHiddenAt = null;
   }
 
   seedPhase(seed) {
