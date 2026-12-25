@@ -1335,7 +1335,7 @@ export class EnvironmentRuntime {
   }
 
   copyPerformanceReport() {
-    const info = this.renderer.info;
+    const info = { render: { ...this.renderer.info.render }, memory: { ...this.renderer.info.memory } };
     const samples = this.frameSamples;
     const sorted = [...samples].sort((a, b) => a - b);
     const averageMs = sorted.length ? sorted.reduce((sum, value) => sum + value, 0) / sorted.length : 0;
