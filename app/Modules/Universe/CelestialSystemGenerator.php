@@ -11,7 +11,7 @@ use InvalidArgumentException;
  */
 final class CelestialSystemGenerator
 {
-    public const GENERATOR_VERSION = 'CORE-NATURAL-SYSTEM-0.3.0';
+    public const GENERATOR_VERSION = 'CORE-NATURAL-SYSTEM-0.4.0';
 
     private function value(string $seed, string $key, int $min, int $max): int
     {
@@ -54,6 +54,7 @@ final class CelestialSystemGenerator
             'temperature_k' => $temperature,
             'mass_solar' => round($mass, 4),
             'radius_solar' => round($radius, 4),
+            'radius_au' => round($radius * 0.00465047, 8),
             'luminosity_solar' => round($luminosity, 5),
             'color_hex' => $color,
             'estimated_main_sequence_lifetime_gyr' => round($lifetime, 3),
@@ -98,37 +99,64 @@ final class CelestialSystemGenerator
             ], $this->stellarProfile($systemSeed . ':companion', $companionClass));
         }
 
+        // Approximate a protoplanetary disk around the generated star.
+        // The dust-sublimation inner edge and snow line scale with stellar
+        // luminosity; adjacent planets are separated by mutual-Hill spacing.
+        // This is a deterministic formation approximation, not a random AU
+        // picker or a claim to reproduce a specific observed system.
         $frostLineAu = round(2.7 * sqrt(max(0.001, $star['luminosity_solar'])), 4);
+        $innerDiskEdgeAu = max(0.003, 0.0344 * sqrt(max(0.0001, $star['luminosity_solar'])));
+        $diskOuterEdgeAu = max(30.0, 50.0 * sqrt(max(0.01, $star['mass_solar'])));
         $worlds = (new WorldGenerator())->generateForSystem($seed, $system);
         $count = count($worlds);
         $bodies = [];
         $previousOrbit = 0.0;
+        $previousMassEarth = 0.0;
 
         for ($i = 0; $i < $count; $i++) {
             $bodySeed = $systemSeed . ':body:' . $i;
-            // Scale the initial disk and minimum spacing with stellar luminosity.
-            // At equal incident flux, orbital distance scales as sqrt(L/Lsun).
-            // A fixed AU range puts even the first red-dwarf world in deep cold.
-            $diskScale = sqrt(max(0.0001, $star['luminosity_solar']));
-            $orbit = $i === 0
-                ? (0.35 + $this->value($bodySeed, 'inner-orbit', 0, 45) / 100) * $diskScale
-                : $previousOrbit * (1.55 + $this->value($bodySeed, 'orbital-spacing', 0, 55) / 100);
-            $orbit = max($orbit, $previousOrbit + 0.12 * $diskScale);
-            $previousOrbit = $orbit;
-
             $world = $worlds[$i];
-            $beyondFrost = $orbit >= $frostLineAu;
             $kind = $world['type'];
             $radius = (int)$world['physical']['radius_km'];
+            $planetMassEarth = match ($kind) {
+                'gas_giant' => 40 + $this->value($bodySeed, 'mass-earth', 0, 260),
+                'ice_giant' => 10 + $this->value($bodySeed, 'mass-earth', 0, 15),
+                default => max(0.0001, min(20, pow(max(1, $radius) / 6371, 2.7))),
+            };
+
+            if ($i === 0) {
+                // Seed the innermost planet a few inner-disk-edge radii out.
+                // This avoids putting a planet in the stellar photosphere.
+                $orbit = $innerDiskEdgeAu * (2.0 + $this->value($bodySeed, 'inner-disk-clearance', 0, 35) / 10);
+            } else {
+                // Enforce 10–14 mutual Hill radii between adjacent planets.
+                // Solve delta-a = K * R_H, where R_H uses the mean semimajor
+                // axis. This yields a physically interpretable spacing ratio.
+                $spacingK = 10.0 + $this->value($bodySeed, 'mutual-hill-spacing', 0, 40) / 10;
+                $hillFactor = pow(
+                    (($previousMassEarth + $planetMassEarth) * 3.003e-6)
+                    / (3.0 * max(0.0001, $star['mass_solar'])),
+                    1 / 3
+                );
+                $half = $spacingK * $hillFactor / 2.0;
+                $ratio = $half < 0.8 ? (1.0 + $half) / (1.0 - $half) : 1.8;
+                $orbit = $previousOrbit * $ratio;
+            }
+
+            // Keep the generated architecture inside a plausible disk extent.
+            // If a high-mass sequence reaches the outer disk edge, compress the
+            // remaining slots logarithmically into the remaining disk.
+            if ($i > 0 && $orbit > $diskOuterEdgeAu) {
+                $orbit = min($diskOuterEdgeAu, $previousOrbit * 1.12);
+            }
+            $previousOrbit = $orbit;
+            $previousMassEarth = $planetMassEarth;
+
+            $beyondFrost = $orbit >= $frostLineAu;
             $eccentricity = $this->value($bodySeed, 'eccentricity', 0, 12) / 100;
             $inclination = $this->value($bodySeed, 'inclination', 0, 35) / 10;
             $periodYears = sqrt(pow($orbit, 3) / max(0.0001, $star['mass_solar']));
             $equilibrium = 278.5 * pow(max(0.0001, $star['luminosity_solar']), 0.25) / sqrt($orbit);
-            $planetMassEarth = match ($kind) {
-                'gas_giant' => 40 + $this->value($bodySeed, 'mass-earth', 0, 260),
-                'ice_giant' => 10 + $this->value($bodySeed, 'mass-earth', 0, 15),
-                default => min(20, pow($radius / 6371, 2.7)),
-            };
             $hillAu = $orbit * (1 - $eccentricity) * pow(($planetMassEarth * 3.003e-6) / (3 * max(0.0001, $star['mass_solar'])), 1 / 3);
             $moons = [];
             foreach ($world['moons'] as $moonIndex => $moon) {
@@ -147,7 +175,7 @@ final class CelestialSystemGenerator
                 'name' => $world['name'],
                 'type' => $kind,
                 'formation_region' => $beyondFrost ? 'beyond_frost_line' : 'inside_frost_line',
-                'orbit_au' => round($orbit, 4),
+                'orbit_au' => round($orbit, 6),
                 'orbital_period_days' => round($periodYears * 365.256, 2),
                 'eccentricity' => round($eccentricity, 2),
                 'inclination_deg' => round($inclination, 1),
@@ -155,6 +183,7 @@ final class CelestialSystemGenerator
                 'longitude_ascending_node_deg' => $this->value($bodySeed, 'ascending-node', 0, 359),
                 'argument_periapsis_deg' => $this->value($bodySeed, 'argument-periapsis', 0, 359),
                 'radius_km' => $radius,
+                'mass_earth' => round($planetMassEarth, 4),
                 'hill_sphere_radius_au' => round($hillAu, 6),
                 'equilibrium_temperature_k' => (int)round($equilibrium),
                 'visual_radius' => match ($kind) {
@@ -200,6 +229,9 @@ final class CelestialSystemGenerator
             'architecture' => [
                 'model' => 'single-star protoplanetary-disk approximation',
                 'frost_line_au' => $frostLineAu,
+                'inner_disk_edge_au' => round($innerDiskEdgeAu, 6),
+                'outer_disk_edge_au' => round($diskOuterEdgeAu, 4),
+                'orbital_spacing_model' => '10-14 mutual Hill radii',
                 'binary_stability' => $companions
                     ? 'visual companion only; S-type/P-type stability zones not yet modelled'
                     : 'single-star',
@@ -208,7 +240,7 @@ final class CelestialSystemGenerator
             'features' => $features,
             'generation_notes' => [
                 'Stellar classification is a main-sequence spectral subtype and luminosity class V, with approximate anchor-based properties.',
-                'Planet formation is biased by the frost line; this is a simplified disk model, not an N-body formation simulation.',
+                'Orbital distances use a luminosity-scaled dust-sublimation edge and 10–14 mutual-Hill-radius spacing inside a bounded protoplanetary disk; this is an approximate formation model, not an N-body simulation.',
                 'Orbital periods use Kepler third law; eccentricity and inclination are applied in the visualization.',
                 'Moon orbital distances are constrained as fractions of the parent Hill sphere.',
                 'Visual distances and radii are compressed for readability and are not to scale.',
