@@ -405,7 +405,7 @@ export class EnvironmentRuntime {
       shadowUniforms.uCloudShadowStrength.value = Math.min(0.62, 0.48 * Math.sqrt(coverage))
         * THREE.MathUtils.smoothstep(daylightEnergy, 0.015, 0.16);
       shadowUniforms.uCloudShadowTime.value = this.orbitalEpochSeconds || 0;
-      shadowUniforms.uCloudShadowDrift.value = Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) * 0.00028;
+      shadowUniforms.uCloudShadowDrift.value = Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) * (this.windStrengthMultiplier ?? 1) * 0.00028;
       shadowUniforms.uCloudShadowWind.value.set(
         Math.cos(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0)),
         Math.sin(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0))
@@ -784,7 +784,19 @@ export class EnvironmentRuntime {
     bind('fog-enabled', 'change', () => this.applyFog());
     bind('fog-distance', 'input', () => this.applyFog());
     bind('time-of-day', 'input', event => this.setTimeOfDay(Number(event.target.value)));
-    bind('wind-strength', 'input', event => { const out=this.element('wind-value'); if(out) out.textContent=event.target.value; });
+    const applyWindStrength = value => {
+      // The control is a percentage multiplier: 0 stops wind, 100 is the
+      // world-generated baseline, and 200 doubles it.
+      this.windStrengthMultiplier = THREE.MathUtils.clamp(Number(value) / 100, 0, 2);
+      const out = this.element('wind-value');
+      if (out) out.textContent = String(value);
+      const baseSpeed = Math.max(0, Number(this.cloudModel?.wind_speed_kmh) || 0);
+      if (this.clouds?.material?.uniforms?.uWindSpeed) {
+        this.clouds.material.uniforms.uWindSpeed.value = baseSpeed * this.windStrengthMultiplier;
+      }
+    };
+    bind('wind-strength', 'input', event => applyWindStrength(event.target.value));
+    applyWindStrength(this.value('wind-strength') || 100);
     bind('weather-type', 'change', event => { this.weather = event.target.value; });
     this.setTimeOfDay(Number(this.value('time-of-day') || 14));
 
