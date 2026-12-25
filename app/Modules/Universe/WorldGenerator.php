@@ -1,17 +1,20 @@
 <?php
 declare(strict_types=1);
 
-namespace Core\Modules\Universe;
+namespace Core\\Modules\\Universe;
 
 /**
- * Deterministic, seed-derived world profiles. World records are calculated from
- * the universe seed and stable system ID, so existing universe JSON needs no migration.
+ * Deterministic Mongoose Traveller 2e (Third Imperium baseline) UWP generation.
+ *
+ * Each UWP characteristic has its own dice stream derived from the world's
+ * stable seed. Re-running generation therefore reproduces the same world,
+ * while different world seeds receive independent Traveller-style rolls.
  */
 final class WorldGenerator
 {
     private const HEX = '0123456789ABCDEF';
 
-    /** @return list<array<string, int|string>> */
+    /** @return list<array<string, mixed>> */
     public function generateForSystem(string $universeSeed, array $system): array
     {
         $seed = trim($universeSeed);
@@ -22,60 +25,84 @@ final class WorldGenerator
         $constellationSeed = trim((string)($system['constellation_seed'] ?? ''));
         $systemSeed = trim((string)($system['seed'] ?? ''));
         if ($systemSeed === '') {
-            // Legacy systems receive a deterministic derived seed without rewriting saved universe data.
             $parentSeed = $constellationSeed !== '' ? $constellationSeed : $seed;
             $systemSeed = 'SYS-' . strtoupper(substr(hash('sha256', "CORE-SYSTEM-SEED-V2\n" . $parentSeed . "\n" . $systemId), 0, 24));
         }
+
         $systemHash = hash('sha256', "CORE-WORLD-GENERATION-V2\n" . $systemSeed . "\n" . $systemId);
         $worldCount = 1 + $this->roll($systemHash, 0, 2, 0, 8);
         $systemName = trim((string)($system['name'] ?? 'Unknown System')) ?: 'Unknown System';
         $worlds = [];
-        $usedUwps = [];
 
         for ($slot = 1; $slot <= $worldCount; $slot++) {
             $worldSeed = 'WLD-' . strtoupper(substr(hash('sha256', "CORE-WORLD-SEED-V1\n" . $systemSeed . ":world:" . $slot), 0, 24));
-            $hash = hash('sha256', "CORE-WORLD-PROFILE-V2\n" . $worldSeed);
-            $worldRoll = $this->roll($hash, 0, 2, 0, 255);
-            $size = $this->roll($hash, 2, 4, 0, 10);
-            $atmosphere = $this->roll($hash, 6, 4, 0, 15);
-            $hydrographics = $this->roll($hash, 10, 4, 0, 10);
-            $population = $this->roll($hash, 14, 4, 0, 10);
-            $government = $population === 0 ? 0 : $this->roll($hash, 18, 4, 0, 15);
-            $lawLevel = $population === 0 ? 0 : $this->roll($hash, 22, 4, 0, 15);
-            $techLevel = $this->roll($hash, 26, 4, 0, 15);
-            $starport = ['A', 'B', 'C', 'D', 'E', 'X'][$this->roll($hash, 30, 2, 0, 5)];
+            $profileSeed = hash('sha256', "CORE-WORLD-PROFILE-V3\n" . $worldSeed);
 
-            if ($worldRoll < 16) {
+            // Gas giants are separate bodies, not ordinary terrestrial UWP rolls.
+            // Keep their deterministic system-population slot, but do not give
+            // them inhabited-world social characteristics.
+            $gasGiantRoll = $this->roll($profileSeed, 0, 2, 0, 255);
+            $isGasGiant = $gasGiantRoll < 16;
+
+            if ($isGasGiant) {
                 $type = 'gas_giant';
+                $starport = 'X';
                 $size = 10;
-                $atmosphere = 10 + $this->roll($hash, 32, 2, 0, 5);
+                $atmosphere = 10 + $this->dice($worldSeed, 'gas-giant-atmosphere', 2) - 2;
                 $hydrographics = 0;
                 $population = 0;
                 $government = 0;
                 $lawLevel = 0;
-                $techLevel = $this->roll($hash, 34, 2, 0, 15);
-                $starport = 'X';
-            } elseif ($size === 0) {
-                $type = 'asteroid';
-            } elseif ($atmosphere === 0) {
-                $type = 'airless';
-            } elseif ($atmosphere >= 10) {
-                $type = 'exotic';
-            } elseif ($hydrographics >= 7) {
-                $type = 'ocean';
-            } elseif ($hydrographics <= 1) {
-                $type = 'desert';
-            } elseif ($size >= 8) {
-                $type = 'large_terrestrial';
+                $techLevel = 0;
             } else {
-                $type = 'temperate';
-            }
+                // Mongoose Traveller 2e: Size 2D-2.
+                $size = $this->dice($worldSeed, 'uwp-size', 2) - 2;
+                $size = $this->clamp($size, 0, 10);
 
-            // UWP atmosphere 0 is vacuum: hydrographics cannot describe exposed
-            // surface liquid water on an airless world. Preserve geological
-            // resources, but normalize the UWP itself before it becomes identity.
-            if ($atmosphere === 0 && $type !== 'gas_giant') {
-                $hydrographics = 0;
+                // Atmosphere 2D-7+Size.
+                $atmosphere = $this->clamp($this->dice($worldSeed, 'uwp-atmosphere', 2) - 7 + $size, 0, 15);
+
+                // Hydrographics 2D-7+Size. Atmospheres 0, 1, A, B and C
+                // receive -4. Temperature DMs are deferred because climate
+                // generation runs after UWP creation and is not yet authoritative.
+                $hydrographicsDm = in_array($atmosphere, [0, 1, 10, 11, 12], true) ? -4 : 0;
+                $hydrographics = $size <= 1
+                    ? 0
+                    : $this->clamp($this->dice($worldSeed, 'uwp-hydrographics', 2) - 7 + $size + $hydrographicsDm, 0, 10);
+
+                // Population 2D-2; Government 2D-7+Population;
+                // Law Level 2D-7+Government.
+                $population = $this->clamp($this->dice($worldSeed, 'uwp-population', 2) - 2, 0, 12);
+                $government = $population === 0
+                    ? 0
+                    : $this->clamp($this->dice($worldSeed, 'uwp-government', 2) - 7 + $population, 0, 15);
+                $lawLevel = $population === 0
+                    ? 0
+                    : $this->clamp($this->dice($worldSeed, 'uwp-law-level', 2) - 7 + $government, 0, 15);
+
+                // Starport 2D table: <=2 X, 3-4 E, 5-6 D, 7-8 C,
+                // 9-10 B, 11+ A.
+                $starportRoll = $this->dice($worldSeed, 'uwp-starport', 2);
+                $starport = match (true) {
+                    $starportRoll <= 2 => 'X',
+                    $starportRoll <= 4 => 'E',
+                    $starportRoll <= 6 => 'D',
+                    $starportRoll <= 8 => 'C',
+                    $starportRoll <= 10 => 'B',
+                    default => 'A',
+                };
+
+                // Traveller 2e Technology Level: 1D plus characteristic DMs.
+                $techLevel = $population === 0
+                    ? 0
+                    : $this->clamp(
+                        $this->dice($worldSeed, 'uwp-tech-level', 1)
+                        + $this->technologyLevelModifier($starport, $size, $atmosphere, $hydrographics, $population, $government),
+                        0,
+                        15
+                    );
+
+                $type = $this->worldType($size, $atmosphere, $hydrographics);
             }
 
             $uwp = $starport
@@ -86,20 +113,13 @@ final class WorldGenerator
                 . self::HEX[$government]
                 . self::HEX[$lawLevel]
                 . self::HEX[$techLevel];
-            // UWP is a profile, not an identity. Resolve the rare in-system collision
-            // deterministically so each world in one system has its own displayed UWP.
-            while (isset($usedUwps[$uwp])) {
-                $techLevel = ($techLevel + 1) % 16;
-                $uwp = substr($uwp, 0, 7) . self::HEX[$techLevel];
-            }
-            $usedUwps[$uwp] = true;
 
+            $hash = hash('sha256', "CORE-WORLD-PROFILE-V3\n" . $worldSeed);
             $worldId = 'wld_' . substr($hash, 0, 20);
             $physical = $this->physicalProfile($worldSeed, $type, $size, $atmosphere, $hydrographics);
             $moons = $this->generateMoons($worldSeed, $type, $size);
-            // Universe 1337 / Constellation 01 / System 01 is a controlled
-            // astronomy test fixture. Add satellites only to its worlds that
-            // would otherwise have none, without changing any other seed.
+
+            // Universe 1337 / System 01 is a controlled astronomy test fixture.
             if ($seed === '1337' && $systemName === 'System 01' && $moons === []) {
                 $moons[] = $this->generateTestMoon($worldSeed, $slot, $type);
             }
@@ -115,6 +135,11 @@ final class WorldGenerator
                 'orbital_slot' => $slot,
                 'type' => $type,
                 'uwp' => $uwp,
+                'uwp_generation' => [
+                    'model' => 'mongoose_traveller_2e_third_imperium_v1',
+                    'world_seed' => $worldSeed,
+                    'temperature_hydrographics_dm_applied' => false,
+                ],
                 'starport' => $starport,
                 'size' => $size,
                 'atmosphere' => $atmosphere,
@@ -131,11 +156,81 @@ final class WorldGenerator
         return $worlds;
     }
 
+    private function technologyLevelModifier(string $starport, int $size, int $atmosphere, int $hydrographics, int $population, int $government): int
+    {
+        $modifier = match ($starport) {
+            'A' => 6,
+            'B' => 4,
+            'C' => 2,
+            'X' => -4,
+            default => 0,
+        };
 
-    /**
-     * Lightweight deterministic estimates for world presentation and simulation.
-     * These are explicitly estimates, not measured astrophysical values.
-     */
+        $modifier += match (true) {
+            $size <= 1 => 2,
+            $size <= 4 => 1,
+            default => 0,
+        };
+        if ($atmosphere <= 3 || $atmosphere >= 10) $modifier++;
+        if ($hydrographics === 0) $modifier++;
+        if ($hydrographics >= 9) $modifier += $hydrographics === 10 ? 2 : 1;
+        $modifier += match (true) {
+            $population === 1 => 1,
+            $population >= 2 && $population <= 8 => 0,
+            $population === 9 => 1,
+            $population === 10 => 2,
+            $population === 11 => 3,
+            $population >= 12 => 4,
+            default => 0,
+        };
+        $modifier += match ($government) {
+            0 => 1,
+            5 => 1,
+            7 => 2,
+            13, 14 => -2,
+            default => 0,
+        };
+
+        return $modifier;
+    }
+
+    private function worldType(int $size, int $atmosphere, int $hydrographics): string
+    {
+        if ($size === 0) return 'asteroid';
+        return match ($atmosphere) {
+            0 => 'airless',
+            10 => 'exotic',
+            11 => 'corrosive',
+            12 => 'insidious',
+            13 => 'dense_high',
+            14 => 'thin_low',
+            15 => 'unusual',
+            default => match (true) {
+                $hydrographics >= 7 => 'ocean',
+                $hydrographics <= 1 => 'desert',
+                $size >= 8 => 'large_terrestrial',
+                default => 'temperate',
+            },
+        };
+    }
+
+    private function dice(string $seed, string $stream, int $count): int
+    {
+        $hash = hash('sha256', "CORE-TRAVELLER-2E-DICE-V1\n" . $seed . "\n" . $stream);
+        $total = 0;
+        for ($die = 0; $die < $count; $die++) {
+            $byte = hexdec(substr($hash, $die * 2, 2));
+            $total += ($byte % 6) + 1;
+        }
+        return $total;
+    }
+
+    private function clamp(int $value, int $minimum, int $maximum): int
+    {
+        return max($minimum, min($maximum, $value));
+    }
+
+    /** Lightweight deterministic estimates; not measured astrophysical values. */
     private function physicalProfile(string $worldSeed, string $type, int $size, int $atmosphere, int $hydrographics): array
     {
         $radiusKm = $size === 0 ? 80 : $size * 800;
