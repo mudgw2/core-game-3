@@ -635,7 +635,12 @@ export class SphericalTerrainGenerator {
     // Restore at most one cached chunk per frame. IndexedDB reads happen in
     // parallel, while geometry creation remains frame-budgeted.
     if (this.cacheReadyChunks.size) {
-      const [key, payload] = this.cacheReadyChunks.entries().next().value;
+      const [key, payload] = [...this.cacheReadyChunks.entries()].sort(([a], [b]) => {
+        const [ax, az] = a.split(',').map(Number);
+        const [bx, bz] = b.split(',').map(Number);
+        return (ax - this.centerChunkX) ** 2 + (az - this.centerChunkZ) ** 2
+          - ((bx - this.centerChunkX) ** 2 + (bz - this.centerChunkZ) ** 2);
+      })[0];
       this.cacheReadyChunks.delete(key);
       if (this.requiredChunkKeys.has(key) && !this.chunks.has(key)) {
         const [x, z] = key.split(',').map(Number);
