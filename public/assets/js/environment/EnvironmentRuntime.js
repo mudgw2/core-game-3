@@ -348,7 +348,7 @@ export class EnvironmentRuntime {
     this.weatherMaterial = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: false,
       uniforms: { uSnow: { value: 0 }, uOpacity: { value: 0 } },
-      vertexShader: `attribute vec3 position; uniform float uSnow; varying float vSnow;
+      vertexShader: `uniform float uSnow; varying float vSnow;
         void main() {
           vSnow = uSnow;
           vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
