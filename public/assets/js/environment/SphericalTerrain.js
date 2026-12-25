@@ -1259,8 +1259,8 @@ export class SphericalTerrainGenerator {
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
     const waterSettings = {
-      shallowColor: '#06add1', deepColor: '#04203d', shallowTint: '#04c7e0',
-      shallowTintStrength: 0.62, shallowTintDepthEnd: 3, depthColorStart: 0, depthColorEnd: 35,
+      shallowColor: '#17191b', deepColor: '#030405', shallowTint: '#111315',
+      shallowTintStrength: 0, shallowTintDepthEnd: 3, depthColorStart: 0, depthColorEnd: 35,
       opacityShallow: 0.62, opacityDeep: 0.86, opacityDepthStart: 0.25, opacityDepthEnd: 18,
       reflectionStrength: 0.65, reflectionDepthStart: 3, reflectionDepthEnd: 14,
       waveDistanceStart: 1400, waveDistanceEnd: 4200,
@@ -1276,7 +1276,7 @@ export class SphericalTerrainGenerator {
     this.waterMaterial = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: {
-        uUnderwater: { value: 0 }, uFreeze: { value: freezeFactor },
+        uUnderwater: { value: 0 }, uFreeze: { value: freezeFactor }, uAtmosphereCode: { value: Number(this.parameters?.atmosphere ?? 0) },
         uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() },
         uSkyReflection: { value: null }, uReflectionReady: { value: 0 }, uTime: { value: 0 },
         uShallowColor: { value: waterColor('shallowColor') }, uDeepColor: { value: waterColor('deepColor') },
@@ -1316,7 +1316,7 @@ export class SphericalTerrainGenerator {
           vDepth = depth; vWorld = world.xyz;
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
-        fragmentShader: `uniform float uUnderwater; uniform float uTime; uniform float uFreeze;
+        fragmentShader: `uniform float uUnderwater; uniform float uTime; uniform float uFreeze; uniform float uAtmosphereCode;
         uniform samplerCube uSkyReflection; uniform float uReflectionReady;
         uniform vec3 uSunDirection;
         uniform vec3 uShallowColor, uDeepColor, uShallowTint;
@@ -1345,7 +1345,7 @@ export class SphericalTerrainGenerator {
           float fresnel = 0.035 + 0.965*pow(1.0-max(dot(normal,viewDir),0.0),5.0);
           vec3 sky = textureCube(uSkyReflection, reflect(-viewDir,normal)).rgb;
           // Keep shallow water luminous rather than mirroring a dark horizon.
-          float reflectionStrength = uReflectionStrength * smoothstep(uReflectionDepthStart, uReflectionDepthEnd, vDepth);
+          float reflectionStrength = uReflectionStrength * mix(0.72, 1.0, smoothstep(uReflectionDepthStart, uReflectionDepthEnd, vDepth));
           water = mix(water, sky, fresnel*uReflectionReady*reflectionStrength);
           float spec = pow(max(dot(reflect(-normalize(uSunDirection), normal), viewDir), 0.0), 90.0);
           water += vec3(1.0,0.90,0.68)*spec*0.45;
@@ -1365,8 +1365,9 @@ export class SphericalTerrainGenerator {
           float opacity = mix(uOpacityShallow,uOpacityDeep,smoothstep(uOpacityDepthStart,uOpacityDepthEnd,vDepth));
           opacity = mix(opacity, 0.96, uFreeze);
           opacity = mix(opacity, 1.0, foam) * smoothstep(0.02,0.35,vDepth);
-          water = mix(water, vec3(0.015,0.045,0.06), uUnderwater*0.55);
+          water = mix(water, vec3(0.015,0.018,0.02), uUnderwater*0.55);
           opacity = mix(opacity, 0.18, uUnderwater);
+          if (uAtmosphereCode < 0.5) { water = vec3(0.0); opacity = 1.0; foam = 0.0; spec = 0.0; }
           gl_FragColor = vec4(water, opacity);
         }`
     });
