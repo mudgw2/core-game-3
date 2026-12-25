@@ -103,6 +103,7 @@ export class SphericalTerrainGenerator {
   getBiomePalette() {
     if (!this.biomePalette) {
       this.biomePalette = {
+        barren: new THREE.Color(0x817f78),
         desert: new THREE.Color(0xc5a36d),
         scrubland: new THREE.Color(0x9a9862),
         grassland: new THREE.Color(0x718b50),
@@ -116,13 +117,30 @@ export class SphericalTerrainGenerator {
     return this.biomePalette;
   }
 
+  sampleSurfaceTemperature(x, z, elevation = 0) {
+    const climate = this.climateParameters ?? {};
+    const meanTemperature = Number(climate.mean_surface_temperature_c ?? 12);
+    const lapseRate = Number(climate.elevation_lapse_rate_c_per_km ?? 6.5);
+    return meanTemperature + this.noise(x / 78000, z / 78000, 0x4a91) * 17
+      - Math.max(0, elevation) / 1000 * lapseRate;
+  }
+
+  sampleMoisture(x, z) {
+    const moistureNoise = this.noise(x / 26000, z / 26000, 0x6d2b);
+    return THREE.MathUtils.clamp(
+      (0.5 + moistureNoise * 0.34) * (0.35 + this.parameters.hydro * 0.9), 0, 1
+    );
+  }
+
   sampleBiome(x, z, elevation) {
     if (elevation < 0) return 'ocean';
     if (elevation < 3) return 'coastal';
     const p = this.parameters;
-    const climate = this.climateParameters ?? {};
-    const meanTemperature = Number(climate.mean_surface_temperature_c ?? 12);
-    const lapseRate = Number(climate.elevation_lapse_rate_c_per_km ?? 6.5);
+    // Airless and very thin-atmosphere worlds cannot support ordinary surface
+    // vegetation. Keep their geology visible instead of assigning green biomes.
+    if (p.atmosphere <= 3) return 'barren';
+    const moisture = this.sampleMoisture(x, z);
+    const temperature = this.sampleSurfaceTemperature(x, z, elevation);
     const moistureNoise = this.noise(x / 26000, z / 26000, 0x6d2b);
     const temperatureNoise = this.noise(x / 78000, z / 78000, 0x4a91);
     const moisture = THREE.MathUtils.clamp(
@@ -149,7 +167,21 @@ export class SphericalTerrainGenerator {
       return;
     }
     if (elevation < 3) {
-      target.copy(palette.sand).lerp(palette.grass, THREE.MathUtils.smoothstep(elevation, 0.8, 3));
+      const atmosphere = this.parameters.atmosphere;
+      const temperature = this.sampleSurfaceTemperature(worldX, worldZ, elevation);
+      const moisture = this.sampleMoisture(worldX, worldZ);
+      if (atmosphere <= 3) {
+        target.copy(this.getBiomePalette().barren).lerp(palette.rock, 0.28);
+      } else if (temperature <= 1) {
+        target.copy(this.getBiomePalette().ice).lerp(palette.rock, 0.12);
+      } else {
+        // Dry coasts stay mineral/sandy; only moisture-rich, temperate coasts
+        // transition toward grassland instead of receiving a green fringe.
+        const greenBlend = moisture > 0.42
+          ? THREE.MathUtils.smoothstep(elevation, 0.8, 3) * THREE.MathUtils.smoothstep(moisture, 0.42, 0.68)
+          : 0;
+        target.copy(palette.sand).lerp(palette.grass, greenBlend);
+      }
       return;
     }
 
@@ -1183,7 +1215,7 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v1','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v2-atmosphere-coast-ice','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
     const waterSettings = {
@@ -1199,10 +1231,12 @@ export class SphericalTerrainGenerator {
       ...waterConfig
     };
     const waterColor = key => new THREE.Color(waterSettings[key]);
+    const meanSurfaceTemperature = Number(this.climateParameters?.mean_surface_temperature_c ?? 12);
+    const freezeFactor = THREE.MathUtils.smoothstep(-meanSurfaceTemperature, -1, 12);
     this.waterMaterial = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: {
-        uUnderwater: { value: 0 },
+        uUnderwater: { value: 0 }, uFreeze: { value: freezeFactor },
         uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() },
         uSkyReflection: { value: null }, uReflectionReady: { value: 0 }, uTime: { value: 0 },
         uShallowColor: { value: waterColor('shallowColor') }, uDeepColor: { value: waterColor('deepColor') },
@@ -1222,7 +1256,7 @@ export class SphericalTerrainGenerator {
         uFoamEdgeStart: { value: waterSettings.foamEdgeStart }, uFoamEdgeEnd: { value: waterSettings.foamEdgeEnd }
       },
       vertexShader: `attribute float depth;
-        uniform float uTime;
+        uniform float uTime; uniform float uFreeze;
         uniform float uWaveDistanceStart, uWaveDistanceEnd;
         uniform float uWaveFrequency1, uWaveFrequency2, uWaveFrequency3;
         uniform float uWaveSpeed1, uWaveSpeed2, uWaveSpeed3;
@@ -1234,7 +1268,7 @@ export class SphericalTerrainGenerator {
           float p1 = world.x * uWaveFrequency1 + uTime * uWaveSpeed1;
           float p2 = world.z * uWaveFrequency2 + uTime * uWaveSpeed2;
           float p3 = (world.x + world.z) * uWaveFrequency3 + uTime * uWaveSpeed3;
-          waveFade *= smoothstep(0.0, 3.0, depth);
+          waveFade *= smoothstep(0.0, 3.0, depth) * (1.0-uFreeze);
           world.y += (sin(p1) * uWaveAmplitude1 + sin(p2) * uWaveAmplitude2 + sin(p3) * uWaveAmplitude3) * waveFade;
           float dx = (cos(p1) * 0.0341 + cos(p3) * 0.00484) * waveFade;
           float dz = (cos(p2) * 0.01482 + cos(p3) * 0.00484) * waveFade;
@@ -1242,7 +1276,7 @@ export class SphericalTerrainGenerator {
           vDepth = depth; vWorld = world.xyz;
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
-        fragmentShader: `uniform float uUnderwater; uniform float uTime;
+        fragmentShader: `uniform float uUnderwater; uniform float uTime; uniform float uFreeze;
         uniform samplerCube uSkyReflection; uniform float uReflectionReady;
         uniform vec3 uSunDirection;
         uniform vec3 uShallowColor, uDeepColor, uShallowTint;
@@ -1264,6 +1298,8 @@ export class SphericalTerrainGenerator {
           float fine = noise(p*0.38 + vec2(-uTime*0.13, uTime*0.09));
           float depthFactor = smoothstep(uDepthColorStart, uDepthColorEnd, vDepth);
           vec3 water = mix(uShallowColor, uDeepColor, depthFactor);
+          vec3 iceColor = mix(vec3(0.58,0.72,0.77), vec3(0.88,0.94,0.96), depthFactor*0.55);
+          water = mix(water, iceColor, uFreeze);
           vec3 normal = normalize(vNormal + vec3((n-0.5)*0.12, 0.0, (fine-0.5)*0.12));
           vec3 viewDir = normalize(cameraPosition - vWorld);
           float fresnel = 0.035 + 0.965*pow(1.0-max(dot(normal,viewDir),0.0),5.0);
@@ -1278,7 +1314,7 @@ export class SphericalTerrainGenerator {
           // several feet offshore which the editor controls could not remove.
           float foamEnd = max(uFoamEdgeStart + 0.001, uFoamEdgeEnd);
           float edge = 1.0-smoothstep(uFoamEdgeStart, foamEnd, vDepth);
-          float foam = edge * smoothstep(0.28,0.68,fine) * 0.75 * uFoamOpacity;
+          float foam = edge * smoothstep(0.28,0.68,fine) * 0.75 * uFoamOpacity * (1.0-uFreeze);
           float glints = smoothstep(0.78,0.94,n)*smoothstep(0.55,0.85,fine)*0.18;
           // Tint only the immediate shoreline shallows. This is deliberately
           // independent of the broad shallow/deep water color transition.
@@ -1287,6 +1323,7 @@ export class SphericalTerrainGenerator {
           // Foam strength controls both its visible whiteness and opacity.
           water = mix(water, vec3(0.83,0.98,0.95), max(foam,glints));
           float opacity = mix(uOpacityShallow,uOpacityDeep,smoothstep(uOpacityDepthStart,uOpacityDepthEnd,vDepth));
+          opacity = mix(opacity, 0.96, uFreeze);
           opacity = mix(opacity, 1.0, foam) * smoothstep(0.02,0.35,vDepth);
           water = mix(water, vec3(0.015,0.045,0.06), uUnderwater*0.55);
           opacity = mix(opacity, 0.18, uUnderwater);
@@ -1301,7 +1338,8 @@ export class SphericalTerrainGenerator {
     // Use the already-resolved authoritative UWP parameters. The world record's
     // display UWP is not guaranteed to be present in every environment response.
     const vegetationAllowed = p.atmosphere >= 4 && p.atmosphere <= 9
-      && p.hydro > 0 && p.waterAllowed;
+      && p.hydro > 0 && p.waterAllowed
+      && Number(this.climateParameters?.mean_surface_temperature_c ?? 12) > -5;
     this.grass = new GrassSystem(this.scene, this);
     this.grass.setEnabled(vegetationAllowed);
 
