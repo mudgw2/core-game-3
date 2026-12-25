@@ -269,7 +269,7 @@ function selectBody(data, kind) {
   const grid = document.createElement('div');
   grid.className = 'selected-grid';
   const fields = Object.entries(data).filter(([key, value]) => !['moons','color_hex','id','name'].includes(key) && (typeof value === 'string' || typeof value === 'number'));
-  fields.slice(0, 8).forEach(([key, value]) => {
+  fields.slice(0, 12).forEach(([key, value]) => {
     const cell = document.createElement('div');
     const label = document.createElement('span');
     label.textContent = key.replaceAll('_', ' ').toUpperCase();
@@ -360,8 +360,8 @@ function animate() {
     for (let n = 0; n < 5; n++) eccentric -= (eccentric - e * Math.sin(eccentric) - mean) / (1 - e * Math.cos(eccentric));
     const x = orbitRadius * (Math.cos(eccentric) - e);
     const z = orbitRadius * Math.sqrt(1 - e * e) * Math.sin(eccentric);
-    group.position.set(x - orbitRadius, 0, z);
-    group.rotation.z = THREE.MathUtils.degToRad(body.inclination_deg || 0);
+    const inclination = THREE.MathUtils.degToRad(body.inclination_deg || 0);
+    group.position.set(x - orbitRadius, z * Math.sin(inclination), z * Math.cos(inclination));
     moonPivots.forEach((pivot, moonIndex) => { pivot.rotation.y += delta * (0.2 + moonIndex * .08); });
   });
   const horizontal = Math.cos(pitch) * distance;
