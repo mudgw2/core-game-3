@@ -21,7 +21,8 @@ const root = new THREE.Group();
 scene.add(root);
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
-const clock = new THREE.Clock();
+const timer = new THREE.Timer();
+timer.connect(document);
 const pickables = [];
 const orbiters = [];
 const companionOrbiters = [];
@@ -412,9 +413,10 @@ canvasRoot.addEventListener('wheel', event => {
   distance = THREE.MathUtils.clamp(distance + event.deltaY * .18, 35, 1800);
 }, { passive: true });
 
-function animate() {
+function animate(timestamp) {
   requestAnimationFrame(animate);
-  const delta = Math.min(clock.getDelta(), .05);
+  timer.update(timestamp);
+  const delta = Math.min(timer.getDelta(), .05);
   const playing = document.getElementById('celestial-play').checked;
   const rate = Number(document.getElementById('celestial-rate').value);
   if (playing && systemData) elapsedDays += delta * ((rate / 100) ** 2 * 1000);
@@ -446,10 +448,11 @@ function animate() {
   camera.lookAt(0, 0, 0);
   renderer.render(scene, camera);
 }
-animate();
+requestAnimationFrame(animate);
 
 loadUniverse();
 window.addEventListener('pagehide', () => {
+  timer.dispose();
   renderer.dispose();
   scene.traverse(object => { object.geometry?.dispose?.(); object.material?.dispose?.(); });
 }, { once: true });
