@@ -1288,6 +1288,52 @@ export class EnvironmentRuntime {
       ' m · Z ' + position.z.toFixed(0) + ' m · DRAW ' + this.renderer.info.render.calls;
   }
 
+  measureCloudField() {
+    const source = this.clouds?.material;
+    if (!source?.fragmentShader || !source.uniforms?.uCoverage) return null;
+    const main = source.fragmentShader.indexOf('void main()');
+    if (main < 0) return null;
+    // Sample the same procedural field over the full cloud UV plane, without
+    // lighting, terrain occlusion or camera projection. Not visible-sky coverage.
+    const material = new THREE.ShaderMaterial({
+      uniforms: source.uniforms,
+      vertexShader: `varying vec2 vUv;
+        void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }`,
+      fragmentShader: source.fragmentShader.slice(0, main) + `void main(){
+        if(uCoverage<0.015 || uOpticalDepth<0.01){ gl_FragColor=vec4(0.0); return; }
+        vec2 p=vUv*vec2(18.0,18.0);
+        p += uWind*(uTime*uWindSpeed*0.000035);
+        float field=0.58*noise2(p)+0.27*noise2(p*2.05+7.1)+0.15*noise2(p*4.1-3.7);
+        float threshold=mix(0.91,0.36,uCoverage);
+        float cloud=smoothstep(threshold,threshold+0.16,field);
+        cloud*=smoothstep(0.015,0.11,uCoverage);
+        gl_FragColor=vec4(cloud>=0.012 ? 1.0 : 0.0,cloud,0.0,1.0);
+      }`,
+      toneMapped: false, depthTest: false, depthWrite: false
+    });
+    const target = new THREE.WebGLRenderTarget(128, 128);
+    const geometry = new THREE.PlaneGeometry(2, 2);
+    const scene = new THREE.Scene();
+    scene.add(new THREE.Mesh(geometry, material));
+    const camera = new THREE.Camera();
+    const previous = this.renderer.getRenderTarget();
+    const pixels = new Uint8Array(128 * 128 * 4);
+    try {
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(scene, camera);
+      this.renderer.readRenderTargetPixels(target, 0, 0, 128, 128, pixels);
+      let covered = 0, density = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        covered += pixels[i] / 255;
+        density += pixels[i + 1] / 255;
+      }
+      return { coverage: covered / (128 * 128), density: density / (128 * 128) };
+    } finally {
+      this.renderer.setRenderTarget(previous);
+      target.dispose(); geometry.dispose(); material.dispose();
+    }
+  }
+
   copyPerformanceReport() {
     const info = this.renderer.info;
     const samples = this.frameSamples;
@@ -1295,6 +1341,7 @@ export class EnvironmentRuntime {
     const averageMs = sorted.length ? sorted.reduce((sum, value) => sum + value, 0) / sorted.length : 0;
     const p95Ms = sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] : 0;
     const fps = averageMs > 0 ? 1000 / averageMs : 0;
+    const cloudField = this.measureCloudField();
     const report = [
       'CORE Environment Performance',
       'Environment build: CORE-WATER-20261224-02',
@@ -1324,6 +1371,8 @@ export class EnvironmentRuntime {
       ] : []),
       'Solar telemetry: ' + JSON.stringify(this.solarTelemetry || {}),
       'Climate energy: ' + JSON.stringify(this.worldData?.climate?.parameters?.stellar_energy || {}),
+      'Cloud field coverage (UV sample): ' + (cloudField ? cloudField.coverage.toFixed(3) : 'unknown'),
+      'Cloud field mean density (UV sample): ' + (cloudField ? cloudField.density.toFixed(3) : 'unknown'),
       'Cloud coverage baseline: ' + String(this.cloudModel?.coverage_baseline_fraction ?? 'unknown'),
       'Cloud coverage heat adjustment: ' + String(this.cloudModel?.coverage_heat_adjustment ?? 'unknown'),
       'Cloud coverage model: ' + String(this.cloudModel?.coverage_fraction ?? 'unknown'),
