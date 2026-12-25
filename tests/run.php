@@ -4,17 +4,17 @@ $root=dirname(__DIR__);
 $files=[
  '/index.php','/assets.php','/avatar-processing-save.php','/app/Core/Logger.php','/app/Core/Bootstrap.php',
  '/app/Http/DiagnosticsController.php','/app/Http/AssetCatalogController.php','/app/Http/EnvironmentWorldDataController.php',
- '/app/Modules/Universe/UniverseGenerator.php','/app/Modules/Universe/WorldGenerator.php',
+ '/app/Modules/Universe/UniverseGenerator.php','/app/Modules/Universe/CelestialSystemGenerator.php','/app/Modules/Universe/WorldGenerator.php',
  '/app/Modules/Universe/WorldEnvironmentProfile.php','/app/Modules/Universe/PlanetaryGeographyGenerator.php',
  '/app/Modules/Universe/PlanetaryTerrainGenerator.php','/app/Modules/Universe/PlanetaryClimateGenerator.php',
- '/app/Http/GameController.php','/app/Http/AvatarProcessingController.php',
+ '/app/Http/GameController.php','/app/Http/AvatarProcessingController.php','/app/Http/CelestialSystemController.php',
  '/app/Http/CandidateAnimationSaveController.php','/config/app.php','/app/Views/game.php'
 ];
 $failed=[];
 $phpOutput=[];
 foreach($files as $file){$out=[];$status=0;exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($root.$file).' 2>&1',$out,$status);
  if($status!==0)$failed[]=$file.': '.implode("\n",$out);}
-foreach (['AssetCatalogControllerTest.php', 'CandidateAnimationSaveControllerTest.php', 'ProjectAssetBoundaryTest.php', 'EnvironmentWorldDataControllerTest.php', 'PlanetaryGenerationTest.php'] as $test) {
+foreach (['AssetCatalogControllerTest.php', 'CandidateAnimationSaveControllerTest.php', 'ProjectAssetBoundaryTest.php', 'EnvironmentWorldDataControllerTest.php', 'PlanetaryGenerationTest.php', 'CelestialSystemGenerationTest.php'] as $test) {
  $phpTestOutput=[];$phpTestStatus=0;
  exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/tests/php/'.$test).' 2>&1',$phpTestOutput,$phpTestStatus);
  if($phpTestStatus!==0)$failed[]=$test.' failed: '.implode("\n",$phpTestOutput);
@@ -30,7 +30,8 @@ $jsFiles=[
  '/public/assets/js/assets/AssetBrowser.js','/public/assets/js/assets/CandidateAnimationProcessor.js','/public/assets/js/assets/GLBInspector.js',
  '/public/assets/js/assets/ObjectPreviewLoader.js','/public/assets/js/player/PlayerController.js',
  '/public/assets/js/player/PlayerAnimationController.js','/public/assets/js/camera/FollowCamera.js',
- '/public/assets/js/environment/SphericalTerrain.js','/public/assets/js/environment/EnvironmentRuntime.js'
+ '/public/assets/js/environment/SphericalTerrain.js','/public/assets/js/environment/EnvironmentRuntime.js',
+ '/public/assets/js/celestial/CelestialBootstrap.js'
 ];
 foreach($jsFiles as $file){$out=[];$status=0;exec('node --check '.escapeshellarg($root.$file).' 2>&1',$out,$status);
  if($status!==0)$failed[]=$file.': '.implode("\n",$out);}
