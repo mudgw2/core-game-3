@@ -75,22 +75,29 @@ export class EnvironmentRuntime {
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(250000, 48, 24),
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false,
-        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 }, uAtmosphere: { value: 1 }, uDenseAtmosphere: { value: 0 } },
+        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 }, uAtmosphere: { value: 1 }, uDenseAtmosphere: { value: 0 }, uSkyEnergy: { value: 0.8 }, uSunElevation: { value: 0.5 }, uStarTint: { value: new THREE.Color(1, 0.92, 0.78) } },
         vertexShader: `varying vec3 vDirection; void main(){ vDirection=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight; uniform float uAtmosphere; uniform float uDenseAtmosphere;
+        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight; uniform float uAtmosphere; uniform float uDenseAtmosphere; uniform float uSkyEnergy; uniform float uSunElevation; uniform vec3 uStarTint;
           void main(){
             float h=clamp(vDirection.y*0.72+0.28,0.0,1.0);
+            // A deliberately composition-neutral atmospheric approximation:
+            // stellar spectrum supplies the illuminant; Rayleigh-like weighting
+            // biases shorter wavelengths without assuming an Earth atmosphere.
+            vec3 spectralScatter=normalize(max(uStarTint,vec3(0.001))) * vec3(0.72,0.92,1.28);
+            spectralScatter=clamp(spectralScatter,vec3(0.0),vec3(1.0));
+            vec3 horizonTint=mix(vec3(0.72,0.68,0.62),spectralScatter,0.58);
+            vec3 zenithTint=mix(vec3(0.18,0.22,0.30),spectralScatter,0.82);
+            float twilight=exp(-abs(uSunElevation)/0.16) * (1.0-smoothstep(0.12,0.55,uAtmosphere));
+            vec3 dayGradient=mix(horizonTint,zenithTint,pow(h,0.62));
+            vec3 twilightGradient=mix(horizonTint*1.35,zenithTint*0.42,pow(h,0.55));
+            vec3 nightGradient=mix(vec3(0.004,0.006,0.012),vec3(0.008,0.012,0.024),pow(h,0.7));
+            vec3 atmospheric=mix(dayGradient,nightGradient,uNight);
+            atmospheric=mix(atmospheric,twilightGradient,twilight*(1.0-uNight));
+            float energy=clamp(uSkyEnergy,0.0,1.4);
+            atmospheric*=energy;
+            vec3 denseHaze=mix(vec3(0.22,0.20,0.18),vec3(0.34,0.31,0.27),pow(h,0.22))*energy;
+            atmospheric=mix(atmospheric,denseHaze,uDenseAtmosphere);
             vec3 vacuum=mix(vec3(0.001,0.002,0.006),vec3(0.003,0.006,0.016),pow(h,0.7));
-            vec3 thinHaze=mix(vec3(0.075,0.16,0.24),vec3(0.16,0.29,0.39),pow(h,0.42));
-            vec3 normalDay=mix(uHorizon,uTop,pow(h,0.62));
-            vec3 normalNight=mix(vec3(0.008,0.014,0.035),vec3(0.015,0.035,0.09),pow(h,0.7));
-            vec3 denseDay=mix(vec3(0.36,0.48,0.55),vec3(0.48,0.59,0.64),pow(h,0.22));
-            vec3 denseNight=mix(vec3(0.10,0.15,0.19),vec3(0.14,0.19,0.23),pow(h,0.22));
-            vec3 ordinary=mix(normalDay,normalNight,uNight);
-            vec3 dense=mix(denseDay,denseNight,uNight);
-            vec3 thin=mix(thinHaze,vec3(0.018,0.032,0.048),uNight);
-            vec3 atmospheric=mix(thin,ordinary,smoothstep(0.12,0.72,uAtmosphere));
-            atmospheric=mix(atmospheric,dense,uDenseAtmosphere);
             gl_FragColor=vec4(mix(vacuum,atmospheric,uAtmosphere),1.0);
           }`
       }));
@@ -209,8 +216,7 @@ export class EnvironmentRuntime {
     this.companionRecords = Array.isArray(celestial.companions) ? celestial.companions : [];
     this.companionGroup = new THREE.Group();
     this.companionMeshes = this.companionRecords.map((record, index) => {
-      const companionSpectral = String(record.spectral_class || 'K').charAt(0).toUpperCase();
-      const companionColor = new THREE.Color(spectralColors[companionSpectral] || 0xffd0a1);
+      const companionColor = this.getStellarColor(record);
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(115, 20, 12),
         new THREE.MeshBasicMaterial({ color: companionColor })
@@ -276,6 +282,24 @@ export class EnvironmentRuntime {
     return luminosity / (distance * distance);
   }
 
+  updateAtmosphericSky(sunElevation, irradianceRatio) {
+    const uniforms = this.sky?.material?.uniforms;
+    if (!uniforms) return;
+    const atmosphereCode = this.getAtmosphereCode();
+    const atmosphereDensity = THREE.MathUtils.clamp(atmosphereCode / 6, 0, 1);
+    const daylight = THREE.MathUtils.smoothstep(sunElevation, -0.16, 0.22);
+    // Atmospheric brightness is tied to incoming stellar energy. The square
+    // root keeps the response perceptually useful while still dimming faint
+    // stars and distant habitable zones substantially.
+    const energy = Math.sqrt(Math.max(0, irradianceRatio)) * daylight;
+    if (uniforms.uSkyEnergy) uniforms.uSkyEnergy.value = energy;
+    if (uniforms.uSunElevation) uniforms.uSunElevation.value = sunElevation;
+    if (uniforms.uStarTint) uniforms.uStarTint.value.copy(this.starColor);
+    if (uniforms.uNight) uniforms.uNight.value = 1 - daylight;
+    if (uniforms.uAtmosphere) uniforms.uAtmosphere.value = atmosphereDensity;
+    if (uniforms.uDenseAtmosphere) uniforms.uDenseAtmosphere.value = atmosphereCode >= 9 ? 1 : 0;
+  }
+
   updateSystemBodyPositions() {
     if (!this.systemBodies) return;
     const skyRadius = 245000;
@@ -326,7 +350,7 @@ export class EnvironmentRuntime {
     // and daylight fill by the physical relative stellar flux (L / d²).
     this.sun.intensity = 2.9 * stellarIrradiance * daylight;
     this.hemisphere.intensity = 0.035 + daylight * 1.65 * Math.sqrt(stellarIrradiance);
-    if (this.sky?.material?.uniforms?.uNight) this.sky.material.uniforms.uNight.value = 1 - daylight;
+    this.updateAtmosphericSky(elevation, stellarIrradiance);
     this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
     if (this.stars?.material?.uniforms?.uOpacity) {
       const transmission = this.getCelestialAtmosphereTransmission();
@@ -422,12 +446,8 @@ export class EnvironmentRuntime {
     this.hemisphere.intensity = 0.18 + daylight * 1.65;
     this.hemisphere.color.set(0x8fb9e8);
     this.hemisphere.groundColor.set(0x252b35);
-    const top = new THREE.Color().setRGB(0.012+daylight*0.12,0.025+daylight*0.30,0.07+daylight*0.48);
-    const horizon = new THREE.Color().setRGB(0.018+daylight*0.66,0.025+daylight*0.68,0.055+daylight*0.66);
-    this.sky.material.uniforms.uTop.value.copy(top);
-    this.sky.material.uniforms.uHorizon.value.copy(horizon);
-    this.sky.material.uniforms.uNight.value = night;
-    this.skyColor.copy(horizon);
+    this.updateAtmosphericSky(elevation, this.stellarIrradianceRatio || 1);
+    this.skyColor.copy(this.starColor).lerp(new THREE.Color(0x7b858d), 0.65);
     const atmosphereCode = this.getAtmosphereCode();
     // In vacuum, stars remain visible even in daylight; there is no air to
     // scatter sunlight and wash out the background. Keep the system star
