@@ -229,7 +229,9 @@ export class EnvironmentRuntime {
             // is supplied by the same physical flux estimate used by terrain.
             float illumination=max(stellarIllumination,clamp(uMoonlight,0.0,0.2));
             if(illumination<0.003) discard;
-            vec3 color=vec3(0.78,0.82,0.86)*uStarColor*illumination;
+            vec3 neutralCloud=vec3(0.91,0.93,0.95);
+            vec3 subtleStarTint=mix(vec3(1.0),uStarColor,0.16);
+            vec3 color=neutralCloud*subtleStarTint*illumination;
             float alpha=cloud*(0.16+0.68*clamp(uOpticalDepth,0.0,1.0))*smoothstep(0.003,0.10,illumination);
             gl_FragColor=vec4(color,alpha);
           }`
@@ -601,9 +603,8 @@ export class EnvironmentRuntime {
         : THREE.MathUtils.clamp(Number(cloudModel.coverage_fraction) || 0, 0, 0.96);
       const daylightEnergy = Math.sqrt(Math.max(0, irradianceRatio)) * daylight;
       shadowUniforms.uCloudShadowCoverage.value = coverage;
-      // Cloud shadows are a subtle weather cue, not a global exposure control.
-      shadowUniforms.uCloudShadowStrength.value = Math.min(0.22, 0.16 * Math.sqrt(coverage))
-        * THREE.MathUtils.smoothstep(daylightEnergy, 0.015, 0.16);
+      // Disable projected cloud shadows until lighting/exposure are independently validated.
+      shadowUniforms.uCloudShadowStrength.value = 0;
       shadowUniforms.uCloudShadowTime.value = this.orbitalEpochSeconds || 0;
       shadowUniforms.uCloudShadowDrift.value = Math.max(0, Number(this.currentWindSpeedKmh ?? cloudModel.wind_speed_kmh) || 0) / 3.6;
       shadowUniforms.uCloudShadowWind.value.set(
