@@ -66,6 +66,29 @@ final class CelestialSystemGenerator
             'role' => 'primary',
         ];
 
+        $companions = [];
+        if ($system['classification'] === 'binary') {
+            $companionClass = $this->pick($systemSeed, 'companion-spectral-class', ['G', 'K', 'M']);
+            $companionRanges = [
+                'G' => ['temperature_k' => [5200, 6000], 'radius_solar' => [0.85, 1.15], 'mass_solar' => [0.8, 1.04], 'luminosity_solar' => [0.6, 1.5]],
+                'K' => ['temperature_k' => [3700, 5200], 'radius_solar' => [0.6, 0.9], 'mass_solar' => [0.45, 0.8], 'luminosity_solar' => [0.08, 0.6]],
+                'M' => ['temperature_k' => [2400, 3700], 'radius_solar' => [0.1, 0.6], 'mass_solar' => [0.08, 0.45], 'luminosity_solar' => [0.001, 0.08]],
+            ][$companionClass];
+            $companions[] = [
+                'id' => 'star_' . substr(hash('sha256', $system['id'] . ':companion:1'), 0, 16),
+                'name' => 'Secondary ' . $companionClass . '-' . strtoupper(substr(hash('sha256', $systemSeed . ':companion-name'), 0, 2)),
+                'spectral_class' => $companionClass,
+                'temperature_k' => $this->value($systemSeed, 'companion-temperature', ...$companionRanges['temperature_k']),
+                'radius_solar' => round(($companionRanges['radius_solar'][0] + $companionRanges['radius_solar'][1]) / 2, 3),
+                'mass_solar' => round(($companionRanges['mass_solar'][0] + $companionRanges['mass_solar'][1]) / 2, 3),
+                'luminosity_solar' => round(($companionRanges['luminosity_solar'][0] + $companionRanges['luminosity_solar'][1]) / 2, 4),
+                'color_hex' => ['G' => '#fff0bd', 'K' => '#ffd0a1', 'M' => '#ff9a78'][$companionClass],
+                'role' => 'secondary',
+                'orbit_visual_radius' => 5.8,
+                'orbital_period_days' => 24.0 + $this->value($systemSeed, 'binary-period', 0, 160),
+            ];
+        }
+
         $bodies = [];
         $orbitCount = $this->value($systemSeed, 'planet-count', 4, 8);
         $orbit = 0.28;
@@ -127,7 +150,7 @@ final class CelestialSystemGenerator
             'constellation' => ['id' => $system['constellation_id'], 'name' => $system['constellation_id']],
             'system' => ['id' => $system['id'], 'seed' => $systemSeed, 'name' => $system['name'], 'classification' => $system['classification']],
             'star' => $star,
-            'companions' => [],
+            'companions' => $companions,
             'bodies' => $bodies,
             'features' => $features,
             'generation_notes' => [
