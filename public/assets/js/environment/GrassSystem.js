@@ -30,7 +30,7 @@ export class GrassSystem {
     this.material.onBeforeCompile = shader => {
       shader.uniforms.uGrassTime = { value: this.time };
       shader.uniforms.uGrassRange = {
-        value: this.terrain.chunkWidth * 0.45
+        value: this.terrain.chunkWidth * (11 / 12)
       };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
@@ -57,7 +57,7 @@ export class GrassSystem {
           vec3 grassWorld = (modelMatrix * vec4(aGrassOffset, 1.0)).xyz;
           float grassDistance = distance(grassWorld, cameraPosition);
           float grassFade = 1.0 - smoothstep(
-            uGrassRange * 0.666667, uGrassRange, grassDistance
+            uGrassRange * (9.0 / 11.0), uGrassRange, grassDistance
           );
           float bend = aTip * aTip;
           transformed.x = aGrassOffset.x + (bladeXZ.x + wind.x * aGrassHeight * bend) * grassFade;
@@ -68,7 +68,7 @@ export class GrassSystem {
           diffuseColor.rgb *= vGrassColor;`);
       this.shader = shader;
     };
-    this.material.customProgramCacheKey = () => 'core-grass-neighbor-stream-distance-fade-v3';
+    this.material.customProgramCacheKey = () => 'core-grass-seamless-neighbor-fade-v4';
   }
 
   createBladeGeometry() {
@@ -268,8 +268,8 @@ export class GrassSystem {
       this.loadProgress = this.chunks.has(key) ? 1 : 0;
 
       const wanted = new Set();
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -2; dz <= 2; dz++) {
+        for (let dx = -2; dx <= 2; dx++) {
           wanted.add((chunkX + dx) + ',' + (chunkZ + dz));
         }
       }
@@ -289,10 +289,16 @@ export class GrassSystem {
     }
 
     // Prioritize the player's chunk, then cardinal and diagonal neighbors.
-    const offsets = [
-      [0, 0], [1, 0], [-1, 0], [0, 1], [0, -1],
-      [1, 1], [1, -1], [-1, 1], [-1, -1]
-    ];
+    const offsets = [];
+    for (let dz = -2; dz <= 2; dz++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        offsets.push([dx, dz]);
+      }
+    }
+    offsets.sort((a, b) =>
+      (a[0] * a[0] + a[1] * a[1]) -
+      (b[0] * b[0] + b[1] * b[1])
+    );
     for (const [dx, dz] of offsets) {
       const x = chunkX + dx, z = chunkZ + dz;
       const candidate = x + ',' + z;

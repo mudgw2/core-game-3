@@ -967,7 +967,16 @@ export class SphericalTerrainGenerator {
         + mountainSignal * p.mountainHeightMetres * atmosphereFactor;
       const detail = detailNoise * Math.min(4, p.hillHeightMetres * 0.12);
       const coastalBase = p.hillHeightMetres * 0.42 * blendedLandSignal;
-      const landRelief = (plains + hills + rollingDetail + mountains + detail - valleyCarve) * blendedLandSignal;
+      // Regional relief varies continuously in world space, not per chunk.
+      // Keep the coastline and mountain uplift unchanged.
+      const reliefRegion = this.noise(x / 4200, z / 4200, 0x54a31);
+      const rollingStrength = THREE.MathUtils.lerp(
+        0.35, 1.35, THREE.MathUtils.smoothstep(reliefRegion, -0.55, 0.55)
+      );
+      const landRelief = (
+        (plains + hills + rollingDetail) * rollingStrength
+        + mountains + detail - valleyCarve
+      ) * blendedLandSignal;
       // Elevation approaches sea level smoothly at the shoreline instead of
       // snapping to a fixed-height land plateau.
       return Math.max(0, coastalBase + landRelief);
