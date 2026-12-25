@@ -596,10 +596,13 @@ export class EnvironmentRuntime {
     const shadowUniforms = this.terrain?.terrainMaterial?.userData?.cloudShadowUniforms;
     if (shadowUniforms) {
       const cloudModel = this.cloudModel || {};
-      const coverage = THREE.MathUtils.clamp(Number(cloudModel.coverage_fraction) || 0, 0, 0.96);
+      const coverage = atmosphereCode === 0
+        ? 0
+        : THREE.MathUtils.clamp(Number(cloudModel.coverage_fraction) || 0, 0, 0.96);
       const daylightEnergy = Math.sqrt(Math.max(0, irradianceRatio)) * daylight;
       shadowUniforms.uCloudShadowCoverage.value = coverage;
-      shadowUniforms.uCloudShadowStrength.value = Math.min(0.62, 0.48 * Math.sqrt(coverage))
+      // Cloud shadows are a subtle weather cue, not a global exposure control.
+      shadowUniforms.uCloudShadowStrength.value = Math.min(0.22, 0.16 * Math.sqrt(coverage))
         * THREE.MathUtils.smoothstep(daylightEnergy, 0.015, 0.16);
       shadowUniforms.uCloudShadowTime.value = this.orbitalEpochSeconds || 0;
       shadowUniforms.uCloudShadowDrift.value = Math.max(0, Number(this.currentWindSpeedKmh ?? cloudModel.wind_speed_kmh) || 0) / 3.6;
