@@ -276,8 +276,14 @@ export class EnvironmentRuntime {
     this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
     if (this.stars?.material?.uniforms?.uOpacity) {
       const transmission = this.getCelestialAtmosphereTransmission();
+      // Stellar visibility follows astronomical twilight, not the broader
+      // daylight-lighting curve. Fade in only after the star clears the
+      // observer's horizon, reaching full visibility at 18 degrees depression.
+      const twilightVisibility = atmosphereCode === 0
+        ? 1
+        : 1 - THREE.MathUtils.smoothstep(elevation, -0.31416, 0);
       this.stars.material.uniforms.uOpacity.value =
-        (atmosphereCode === 0 ? 0.92 : (1 - daylight) * 0.92 * transmission);
+        twilightVisibility * 0.92 * transmission;
       this.stars.visible = !this.underwater;
     }
     this.sunDisc.position.copy(this.camera.position).addScaledVector(starDirection, skyRadius);
