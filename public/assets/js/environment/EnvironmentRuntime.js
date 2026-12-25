@@ -15,6 +15,10 @@ export class EnvironmentRuntime {
     this.scene.fog = null;
     this.camera = new THREE.PerspectiveCamera(55, 1, .1, 260000);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // Clip celestial discs against the observer's local horizon plane so they
+    // descend continuously instead of disappearing when their centers cross it.
+    this.renderer.localClippingEnabled = true;
+    this.horizonClipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -151,7 +155,8 @@ export class EnvironmentRuntime {
         new THREE.SphereGeometry(visualRadius, 24, 16),
         new THREE.MeshStandardMaterial({
           color: 0xbfc2c5, roughness: 1, metalness: 0,
-          emissive: 0x000000, emissiveIntensity: 0
+          emissive: 0x000000, emissiveIntensity: 0,
+          clippingPlanes: [this.horizonClipPlane]
         })
       );
       mesh.name = 'CORE_' + String(record.name || ('Moon ' + (index + 1))).replace(/[^a-z0-9_-]/gi, '_');
@@ -176,7 +181,8 @@ export class EnvironmentRuntime {
           new THREE.SphereGeometry(radius, 20, 12),
           new THREE.MeshStandardMaterial({
             color: new THREE.Color(record.color_hex || '#9aa5ad'),
-            roughness: 0.94, metalness: 0, emissive: 0x000000
+            roughness: 0.94, metalness: 0, emissive: 0x000000,
+            clippingPlanes: [this.horizonClipPlane]
           })
         );
         mesh.name = 'CORE_System_Body_' + String(record.name || index + 1).replace(/[^a-z0-9_-]/gi, '_');
@@ -203,7 +209,7 @@ export class EnvironmentRuntime {
       const companionColor = new THREE.Color(spectralColors[companionSpectral] || 0xffd0a1);
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(115, 20, 12),
-        new THREE.MeshBasicMaterial({ color: companionColor })
+        new THREE.MeshBasicMaterial({ color: companionColor, clippingPlanes: [this.horizonClipPlane] })
       );
       mesh.name = 'CORE_Companion_Star_' + (index + 1);
       mesh.userData.companionRecord = record;
@@ -288,7 +294,7 @@ export class EnvironmentRuntime {
       const angle = this.seedPhase(String(record.id || 'companion-' + index)) + elapsedHours / periodHours * Math.PI * 2;
       const direction = new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0).applyQuaternion(rotation).normalize();
       mesh.position.copy(direction).multiplyScalar(skyRadius);
-      mesh.visible = direction.y > -0.015;
+      mesh.visible = true;
     });
 
     this.systemBodies.forEach((mesh, index) => {
@@ -301,7 +307,7 @@ export class EnvironmentRuntime {
       const radiusKm = Math.max(1, Number(record.radius_km || 1000));
       const apparentRadius = skyRadius * radiusKm / (distanceAu * 149597870.7);
       mesh.scale.setScalar(Math.max(1, apparentRadius));
-      mesh.visible = relative.y > -0.015;
+      mesh.visible = true;
     });
   }
 
@@ -325,7 +331,7 @@ export class EnvironmentRuntime {
       const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), axialTilt);
       direction.applyQuaternion(tilt).applyQuaternion(rotation).normalize();
       moon.position.copy(direction).multiplyScalar(skyRadius);
-      moon.visible = direction.y > -0.015;
+      moon.visible = true;
     });
   }
 
@@ -795,6 +801,10 @@ export class EnvironmentRuntime {
         ' m · ' + metrics.loadedChunks + ' CHUNKS · ' + metrics.triangles.toLocaleString() + ' triangles';
     }
     this.updateCamera();
+    // The plane is tangent to the local horizon at the observer. Celestial
+    // spheres are geometrically clipped at this plane, revealing a gradual
+    // half-disc descent instead of a center-point visibility toggle.
+    this.horizonClipPlane.constant = -this.camera.position.y;
     this.keepCameraAboveGround();
     this.updateUnderwater();
     this.sky.position.copy(this.camera.position);
