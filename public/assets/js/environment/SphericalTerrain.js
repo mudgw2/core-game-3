@@ -656,8 +656,8 @@ export class SphericalTerrainGenerator {
     }
 
     // Keep several IndexedDB reads in flight instead of serializing all 49.
-    if (!changed && this.chunkCache?.enabled && this.cachePlanetId && this.cacheVariant) {
-      while (this.cacheLoadsInFlight.size < this.maxConcurrentCacheReads && this.pendingChunkKeys.length) {
+    if (this.chunkCache?.enabled && this.cachePlanetId && this.cacheVariant) {
+      while (this.cacheLoadsInFlight.size + this.cacheReadyChunks.size < this.maxConcurrentCacheReads && this.pendingChunkKeys.length) {
         const key = this.pendingChunkKeys.shift();
         if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)
             || this.cacheLoadsInFlight.has(key) || this.cacheReadyChunks.has(key)) continue;
