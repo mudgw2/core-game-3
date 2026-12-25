@@ -107,6 +107,34 @@ export class GrassSystem {
     return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
   }
 
+  queueGrassBatch(callback) {
+    this.grassWorkQueue ??= [];
+    this.grassWorkQueue.push(callback);
+    if (this.grassWorkFrame != null) return;
+
+    const pump = () => {
+      this.grassWorkFrame = null;
+      const queue = this.grassWorkQueue;
+      const deadline = performance.now() + 3;
+      const initialCount = queue.length;
+      let processed = 0;
+
+      // Each queued chunk gets at most one turn in this frame.
+      while (queue.length && processed < initialCount) {
+        const next = queue.shift();
+        next();
+        processed++;
+        if (performance.now() >= deadline) break;
+      }
+
+      if (queue.length && this.grassWorkFrame == null) {
+        this.grassWorkFrame = requestAnimationFrame(pump);
+      }
+    };
+
+    this.grassWorkFrame = requestAnimationFrame(pump);
+  }
+
   createChunk(chunkX, chunkZ) {
     const key = chunkX + ',' + chunkZ;
     if (!this.enabled || !this.grassWantedKeys.has(key) ||
@@ -222,7 +250,7 @@ export class GrassSystem {
       }
 
       if (job.cursor < count) {
-        requestAnimationFrame(processBatch);
+        this.queueGrassBatch(processBatch);
         return;
       }
 
@@ -256,7 +284,7 @@ export class GrassSystem {
       if (this.activeChunkKey === key) this.loadProgress = 1;
     };
 
-    requestAnimationFrame(processBatch);
+    this.queueGrassBatch(processBatch);
     return null;
   }
   setActiveChunk(chunkX, chunkZ) {
@@ -333,6 +361,10 @@ export class GrassSystem {
   }
 
   dispose() {
+    if (this.grassWorkFrame != null) cancelAnimationFrame(this.grassWorkFrame);
+    this.grassWorkFrame = null;
+    if (this.grassWorkQueue) this.grassWorkQueue.length = 0;
+
     for (const job of this.pendingChunks?.values() ?? []) job.cancelled = true;
     this.pendingChunks?.clear();
     this.activeChunkKey = null;
