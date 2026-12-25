@@ -107,15 +107,15 @@ export class SphericalTerrainGenerator {
   getBiomePalette() {
     if (!this.biomePalette) {
       this.biomePalette = {
-        barren: new THREE.Color(0x96958e),
-        desert: new THREE.Color(0xc5a36d),
-        scrubland: new THREE.Color(0x9a9862),
-        grassland: new THREE.Color(0x718b50),
-        woodland: new THREE.Color(0x496f43),
-        wetland: new THREE.Color(0x526f59),
-        tundra: new THREE.Color(0x929b91),
-        ice: new THREE.Color(0xd1d9d8),
-        alpine: new THREE.Color(0xaaa99e)
+        barren: new THREE.Color(0xa6a49b),
+        desert: new THREE.Color(0xd2a45f),
+        scrubland: new THREE.Color(0x9a9b62),
+        grassland: new THREE.Color(0x668b4c),
+        woodland: new THREE.Color(0x315f3b),
+        wetland: new THREE.Color(0x477b70),
+        tundra: new THREE.Color(0x9eabb0),
+        ice: new THREE.Color(0xc4e1e8),
+        alpine: new THREE.Color(0xb4b1a7)
       };
     }
     return this.biomePalette;
@@ -183,9 +183,30 @@ export class SphericalTerrainGenerator {
     } else {
       // Worlds without a supported ordinary-vegetation profile remain
       // mineral: moisture changes soil/salt tones, never generic green cover.
-      target.copy(palette.barren);
-      target.lerp(palette.desert, THREE.MathUtils.smoothstep(moisture, 0.12, 0.42));
-      target.lerp(palette.scrubland, THREE.MathUtils.smoothstep(moisture, 0.42, 0.78) * 0.42);
+      const code = atmosphere;
+      const mineralNoise = this.noise(worldX / 18000, worldZ / 18000, 0x71a9);
+      const strataNoise = this.noise(worldX / 5200, worldZ / 5200, 0x29d3);
+      // Mineral worlds get distinct seeded geological palettes rather than a
+      // single grey-brown fallback. These are surface lithologies, not biomes.
+      const mineralBase = code === 0
+        ? new THREE.Color(0x9b9b98)
+        : code === 1 || code === 2
+          ? new THREE.Color(0x9b8b72)
+          : code === 10
+            ? new THREE.Color(0xb39a48)
+            : code === 11
+              ? new THREE.Color(0x9d654e)
+              : code === 12
+                ? new THREE.Color(0x826c91)
+                : new THREE.Color(0x9a927f);
+      const mineralAccent = code === 0
+        ? new THREE.Color(0x6f7882)
+        : code >= 10
+          ? new THREE.Color(0xc08b3e)
+          : new THREE.Color(0x667d82);
+      target.copy(mineralBase).lerp(mineralAccent, THREE.MathUtils.smoothstep(mineralNoise, -0.45, 0.65) * 0.72);
+      target.lerp(palette.desert, THREE.MathUtils.smoothstep(moisture, 0.12, 0.42) * 0.24);
+      target.offsetHSL(strataNoise * 0.025, 0, strataNoise * 0.045);
     }
 
     const coldBlend = THREE.MathUtils.smoothstep(-temperature, 0, 14);
