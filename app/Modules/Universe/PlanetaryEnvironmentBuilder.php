@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Core\\Modules\\Universe;
+namespace Core\Modules\Universe;
 
 /**
  * Builds the single versioned data contract consumed by the planetary
@@ -24,12 +24,12 @@ final class PlanetaryEnvironmentBuilder
         $worldSeed = trim((string)($world['seed'] ?? ''));
         $uwp = strtoupper(trim((string)($world['uwp'] ?? '')));
         if ($worldId === '' || $worldSeed === '' || !preg_match('/^[A-EX][0-9A-F]{7}$/', $uwp)) {
-            throw new \\InvalidArgumentException('A canonical world ID, seed, and valid UWP are required for environment generation.');
+            throw new \InvalidArgumentException('A canonical world ID, seed, and valid UWP are required for environment generation.');
         }
 
         $climateProfile = strtolower(trim($climateProfile));
         if ($climateProfile !== '' && !array_key_exists($climateProfile, self::CLIMATE_PRESETS)) {
-            throw new \\InvalidArgumentException('Climate test profile must be temperate, arid, tropical or frozen.');
+            throw new \InvalidArgumentException('Climate test profile must be temperate, arid, tropical or frozen.');
         }
 
         // Resolve the shared UWP policy once at the orchestration boundary.
@@ -55,7 +55,7 @@ final class PlanetaryEnvironmentBuilder
         foreach ($sections as $name => $section) {
             $sectionWorld = $section['world'] ?? [];
             if (($sectionWorld['id'] ?? null) !== $worldId || ($sectionWorld['seed'] ?? null) !== $worldSeed) {
-                throw new \\UnexpectedValueException('Environment contract identity mismatch in ' . $name . ' section.');
+                throw new \UnexpectedValueException('Environment contract identity mismatch in ' . $name . ' section.');
             }
         }
         if (($environment['uwp'] ?? null) !== $uwp
@@ -65,7 +65,7 @@ final class PlanetaryEnvironmentBuilder
             || (int)($terrain['generator']['parameters']['atmosphere_code'] ?? -1) !== hexdec($uwp[2])
             || abs((float)($terrain['generator']['parameters']['hydrographics_fraction'] ?? -1) - (float)$environment['surface_hydrographics_fraction']) > 0.000001
         ) {
-            throw new \\UnexpectedValueException('Environment contract contains conflicting UWP-derived values.');
+            throw new \UnexpectedValueException('Environment contract contains conflicting UWP-derived values.');
         }
 
         $identity = [
