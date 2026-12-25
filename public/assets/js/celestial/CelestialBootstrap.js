@@ -24,6 +24,7 @@ const pointer = new THREE.Vector2();
 const clock = new THREE.Clock();
 const pickables = [];
 const orbiters = [];
+const companionOrbiters = [];
 let systemData = null;
 let selectedObject = null;
 let drag = null;
@@ -81,6 +82,7 @@ function clearSystem() {
   }
   pickables.length = 0;
   orbiters.length = 0;
+  companionOrbiters.length = 0;
   selectedObject = null;
 }
 
@@ -153,6 +155,20 @@ function buildSystem(data) {
   clearSystem();
   systemData = data;
   addStar(data.star);
+  (data.companions || []).forEach(companion => {
+    const radius = companion.orbit_visual_radius || 5.8;
+    makeOrbit(radius, 0x9a8791);
+    const pivot = new THREE.Group();
+    root.add(pivot);
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(Math.max(1.0, companion.radius_solar * 2.2), 32, 24),
+      new THREE.MeshBasicMaterial({ color: companion.color_hex || '#ffd0a1' })
+    );
+    mesh.position.set(radius, 0, 0);
+    pivot.add(mesh);
+    addPickable(mesh, companion, 'SECONDARY STAR');
+    companionOrbiters.push({ pivot, companion });
+  });
   data.bodies.forEach((body, index) => {
     const orbitRadius = body.orbit_au * AU_SCALE;
     makeOrbit(orbitRadius);
@@ -303,6 +319,10 @@ function animate() {
   const playing = document.getElementById('celestial-play').checked;
   const rate = Number(document.getElementById('celestial-rate').value);
   if (playing && systemData) elapsedDays += delta * ((rate / 100) ** 2 * 1000);
+  companionOrbiters.forEach(({ pivot, companion }) => {
+    const period = Math.max(1, companion.orbital_period_days || 60);
+    pivot.rotation.y = elapsedDays / period * Math.PI * 2;
+  });
   orbiters.forEach(({ group, moonPivots, body, index, orbitRadius }) => {
     const period = Math.max(12, body.orbital_period_days);
     const angle = elapsedDays / period * Math.PI * 2 + index * .7;
