@@ -83,7 +83,17 @@ final class EnvironmentWorldDataController
 
             $geography = (new PlanetaryGeographyGenerator())->generate($world);
             $terrain = (new PlanetaryTerrainGenerator())->generate($world, $geography);
-            $climate = (new PlanetaryClimateGenerator())->generate($world, $geography);
+            $orbitalBody = null;
+            foreach ($celestial['bodies'] ?? [] as $body) {
+                if (($body['id'] ?? null) === ($world['id'] ?? null)) {
+                    $orbitalBody = $body;
+                    break;
+                }
+            }
+            $climate = (new PlanetaryClimateGenerator())->generate($world, $geography, [
+                'star' => $celestial['star'] ?? [],
+                'body' => $orbitalBody,
+            ]);
             $climateProfile = strtolower(trim((string)($_GET['climate'] ?? '')));
             $climatePresets = [
                 'temperate' => 12.0,
