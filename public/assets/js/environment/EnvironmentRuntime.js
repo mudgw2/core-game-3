@@ -320,11 +320,12 @@ export class EnvironmentRuntime {
     const daylight = THREE.MathUtils.smoothstep(elevation, -0.16, 0.22);
     const atmosphereCode = this.getAtmosphereCode();
     const stellarIrradiance = this.getStellarIrradianceRatio(observerOrbitAuForStar);
+    this.stellarIrradianceRatio = stellarIrradiance;
     this.sun.color.copy(this.starColor);
     // Keep the renderer's Earth-at-1-AU calibration, but scale direct light
-    // by the physically correct relative stellar flux (L / d²).
+    // and daylight fill by the physical relative stellar flux (L / d²).
     this.sun.intensity = 2.9 * stellarIrradiance * daylight;
-    this.hemisphere.intensity = 0.18 + daylight * 1.65;
+    this.hemisphere.intensity = 0.035 + daylight * 1.65 * Math.sqrt(stellarIrradiance);
     if (this.sky?.material?.uniforms?.uNight) this.sky.material.uniforms.uNight.value = 1 - daylight;
     this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
     if (this.stars?.material?.uniforms?.uOpacity) {
@@ -416,12 +417,7 @@ export class EnvironmentRuntime {
       this.terrain.waterMaterial.uniforms.uSunDirection.value.copy(direction);
     }
     this.sunDisc.position.copy(direction).multiplyScalar(245000);
-    const observerOrbitAu = Math.max(1e-7, Math.hypot(
-      Number(this.worldData?.celestial?.observer_orbit_au?.x || 0),
-      Number(this.worldData?.celestial?.observer_orbit_au?.y || 0),
-      Number(this.worldData?.celestial?.observer_orbit_au?.z || 0)
-    ) || 1);
-    this.sun.intensity = 2.9 * this.getStellarIrradianceRatio(observerOrbitAu) * daylight;
+    this.sun.intensity = 2.9 * (this.stellarIrradianceRatio || 1) * daylight;
     this.sun.color.copy(this.starColor);
     this.hemisphere.intensity = 0.18 + daylight * 1.65;
     this.hemisphere.color.set(0x8fb9e8);
