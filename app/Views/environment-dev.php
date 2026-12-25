@@ -92,7 +92,7 @@ $bundleReady = is_file($bundlePath);
 <summary><span class="group-name">Weather &amp; Wind</span><span class="group-meta">04 · CLIMATE</span></summary>
 <div class="control-section">
 <label>Weather<select id="weather-type"><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select></label>
-<label>Wind strength <output id="wind-value">0</output><input id="wind-strength" type="range" min="0" max="100" value="0"></label>
+<label>Wind strength <output id="wind-value">0%</output><input id="wind-strength" type="range" min="0" max="100" value="50"></label>
 </div></details><details class="control-group">
 <summary><span class="group-name">Water &amp; Surface</span><span class="group-meta">05 · MATERIAL</span></summary>
 <div class="control-section water-editor-section"><p class="control-hint">Tune the water shader live. Changes apply live. Save to Server to update the default water configuration.</p><div id="water-editor-controls"></div></div>
