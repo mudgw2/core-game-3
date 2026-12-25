@@ -34,6 +34,11 @@ export class EnvironmentRuntime {
     this.sun.shadow.camera.bottom = -360;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
+    this.moonlight = new THREE.DirectionalLight(0xdce6ff, 0);
+    this.moonlight.position.set(0, 5000, 0);
+    this.moonlight.target.position.set(0, 0, 0);
+    this.moonlight.castShadow = false;
+    this.scene.add(this.moonlight, this.moonlight.target);
 
     this.createSky();
     this.reflectionTarget = new THREE.WebGLCubeRenderTarget(512, {
@@ -75,9 +80,9 @@ export class EnvironmentRuntime {
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(250000, 48, 24),
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false,
-        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 }, uAtmosphere: { value: 1 }, uDenseAtmosphere: { value: 0 }, uSkyEnergy: { value: 0.8 }, uSunElevation: { value: 0.5 }, uStarTint: { value: new THREE.Color(1, 0.92, 0.78) }, uCompositionTint: { value: new THREE.Color(0.72, 0.84, 1.0) } },
+        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 }, uAtmosphere: { value: 1 }, uDenseAtmosphere: { value: 0 }, uSkyEnergy: { value: 0.8 }, uSunElevation: { value: 0.5 }, uStarTint: { value: new THREE.Color(1, 0.92, 0.78) }, uCompositionTint: { value: new THREE.Color(0.72, 0.84, 1.0) }, uMoonlight: { value: 0 } },
         vertexShader: `varying vec3 vDirection; void main(){ vDirection=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight; uniform float uAtmosphere; uniform float uDenseAtmosphere; uniform float uSkyEnergy; uniform float uSunElevation; uniform vec3 uStarTint; uniform vec3 uCompositionTint;
+        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight; uniform float uAtmosphere; uniform float uDenseAtmosphere; uniform float uSkyEnergy; uniform float uSunElevation; uniform vec3 uStarTint; uniform vec3 uCompositionTint; uniform float uMoonlight;
           void main(){
             float h=clamp(vDirection.y*0.72+0.28,0.0,1.0);
             // A deliberately composition-neutral atmospheric approximation:
@@ -94,6 +99,7 @@ export class EnvironmentRuntime {
             vec3 dayGradient=mix(horizonTint,zenithTint,pow(h,0.62));
             vec3 twilightGradient=mix(horizonTint*1.35,zenithTint*0.42,pow(h,0.55));
             vec3 nightGradient=mix(vec3(0.004,0.006,0.012),vec3(0.008,0.012,0.024),pow(h,0.7));
+            nightGradient += uStarTint * vec3(0.012,0.015,0.022) * clamp(uMoonlight,0.0,0.2);
             vec3 atmospheric=mix(dayGradient,nightGradient,uNight);
             atmospheric=mix(atmospheric,twilightGradient,twilight*(1.0-uNight));
             float energy=clamp(uSkyEnergy,0.0,1.4);
@@ -179,6 +185,7 @@ export class EnvironmentRuntime {
           uWindSpeed: { value: Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) },
           uSunElevation: { value: 0.2 },
           uStellarEnergy: { value: 1 },
+          uMoonlight: { value: 0 },
           uStarColor: { value: new THREE.Color(1, 0.92, 0.78) },
           uPlanetRadius: { value: cloudRadius }
         },
@@ -192,7 +199,7 @@ export class EnvironmentRuntime {
           }`,
         fragmentShader: `varying vec2 vUv;
           uniform float uTime; uniform float uCoverage; uniform float uOpticalDepth;
-          uniform vec2 uWind; uniform float uWindSpeed; uniform float uSunElevation; uniform float uStellarEnergy; uniform vec3 uStarColor;
+          uniform vec2 uWind; uniform float uWindSpeed; uniform float uSunElevation; uniform float uStellarEnergy; uniform float uMoonlight; uniform vec3 uStarColor;
           float hash21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
           float noise2(vec2 p){
             vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -210,13 +217,13 @@ export class EnvironmentRuntime {
             cloud*=smoothstep(0.015,0.11,uCoverage);
             if(cloud<0.012) discard;
             float daylight=smoothstep(-0.12,0.08,uSunElevation);
-            float illumination=daylight*clamp(uStellarEnergy,0.0,1.0);
-            // Clouds are only rendered when illuminated by the host star.
-            // No artificial night-side base color: without direct/twilight
-            // stellar illumination the deck fades completely into darkness.
-            if(illumination<0.008) discard;
+            float stellarIllumination=daylight*clamp(uStellarEnergy,0.0,1.0);
+            // Reflected moonlight can reveal clouds after sunset. Its strength
+            // is supplied by the same physical flux estimate used by terrain.
+            float illumination=max(stellarIllumination,clamp(uMoonlight,0.0,0.2));
+            if(illumination<0.003) discard;
             vec3 color=vec3(0.78,0.82,0.86)*uStarColor*illumination;
-            float alpha=cloud*(0.16+0.68*clamp(uOpticalDepth,0.0,1.0))*smoothstep(0.008,0.12,illumination);
+            float alpha=cloud*(0.16+0.68*clamp(uOpticalDepth,0.0,1.0))*smoothstep(0.003,0.10,illumination);
             gl_FragColor=vec4(color,alpha);
           }`
       })
@@ -249,6 +256,8 @@ export class EnvironmentRuntime {
       mesh.renderOrder = 2;
       mesh.name = 'CORE_' + String(record.name || ('Moon ' + (index + 1))).replace(/[^a-z0-9_-]/gi, '_');
       mesh.userData.moonRecord = record;
+      mesh.userData.radiusKm = moonRadiusKm;
+      mesh.userData.orbitRadiusKm = orbitRadiusKm;
       this.moonGroup.add(mesh);
       return mesh;
     });
@@ -545,6 +554,68 @@ export class EnvironmentRuntime {
     });
   }
 
+  /**
+   * Reflected lunar flux estimate shared by terrain, clouds, and night sky.
+   * Uses a Lambert-sphere phase function and inverse-square geometry. The
+   * renderer gain only converts the tiny physical ratio into scene-light units.
+   */
+  updateMoonlight() {
+    const sunDirection = this.sun.position.clone().sub(this.camera.position).normalize();
+    const weightedDirection = new THREE.Vector3();
+    let reflectedFluxRatio = 0;
+
+    (this.moons || []).forEach(moon => {
+      const record = moon.userData.moonRecord || {};
+      const moonDirection = moon.position.clone().normalize();
+      const radiusKm = Math.max(1, Number(moon.userData.radiusKm || Number(record.diameter_km || 1000) / 2));
+      const orbitDistanceKm = Math.max(1, Number(
+        moon.userData.orbitRadiusKm
+        || Number(record.orbital_radius_planet_radii || 12) * Number(this.worldData?.world?.physical?.radius_km || 800)
+      ));
+      const albedo = THREE.MathUtils.clamp(Number(record.bond_albedo ?? record.albedo ?? 0.12), 0.02, 0.9);
+      // Full phase occurs when the moon lies opposite the host star in the sky.
+      const phaseCosine = THREE.MathUtils.clamp(sunDirection.dot(moonDirection.clone().negate()), -1, 1);
+      const phaseAngle = Math.acos(phaseCosine);
+      const lambertPhase = (Math.sin(phaseAngle) + (Math.PI - phaseAngle) * Math.cos(phaseAngle)) / Math.PI;
+      const aboveHorizon = THREE.MathUtils.smoothstep(moonDirection.y, -0.04, 0.12);
+      const moonFlux = Math.max(0, this.stellarIrradianceRatio || 0)
+        * albedo * (radiusKm / orbitDistanceKm) ** 2
+        * (2 / 3) * Math.max(0, lambertPhase) * aboveHorizon;
+      if (moonFlux > 0) {
+        reflectedFluxRatio += moonFlux;
+        weightedDirection.addScaledVector(moonDirection, moonFlux);
+      }
+    });
+
+    if (weightedDirection.lengthSq() > 1e-20) {
+      weightedDirection.normalize();
+      this.moonlight.position.copy(this.camera.position).addScaledVector(weightedDirection, 5000);
+      this.moonlight.target.position.copy(this.camera.position);
+      this.moonlight.target.updateMatrixWorld();
+    }
+    // Earth/full-Moon geometry yields a reflected flux ratio on the order of
+    // 10^-6. This gain is renderer calibration, not a physical multiplier.
+    const sceneIntensity = Math.min(0.22, reflectedFluxRatio * 2.9 * 6000);
+    this.moonlight.intensity = sceneIntensity;
+    this.moonlight.visible = sceneIntensity > 0.00001;
+    this.moonlight.color.copy(this.starColor).lerp(new THREE.Color(0xb9c9e4), 0.28);
+
+    const shaderEnergy = Math.min(0.2, sceneIntensity / 2.9 * 8);
+    const skyUniforms = this.sky?.material?.uniforms;
+    if (skyUniforms?.uMoonlight) skyUniforms.uMoonlight.value = shaderEnergy;
+    const cloudUniforms = this.clouds?.material?.uniforms;
+    if (cloudUniforms?.uMoonlight) cloudUniforms.uMoonlight.value = shaderEnergy;
+    if (cloudUniforms?.uStarColor) cloudUniforms.uStarColor.value.copy(this.moonlight.color);
+
+    const daylight = THREE.MathUtils.smoothstep(sunDirection.y, -0.16, 0.22);
+    this.hemisphere.intensity = 0.006
+      + daylight * 1.65 * Math.sqrt(Math.max(0, this.stellarIrradianceRatio || 0))
+      + sceneIntensity * 0.55;
+    this.hemisphere.color.copy(this.starColor).lerp(this.moonlight.color, daylight < 0.05 ? 0.72 : 0.05);
+    this.hemisphere.groundColor.set(0x252b35);
+    this.moonlight.userData.reflectedFluxRatio = reflectedFluxRatio;
+  }
+
   setTimeOfDay(hour) {
     this.dayTime = THREE.MathUtils.clamp(hour,0,24);
     if (this.clouds?.material?.uniforms?.uSunElevation) this.clouds.material.uniforms.uSunElevation.value = Math.sin((this.dayTime / 24) * Math.PI * 2 - Math.PI / 2);
@@ -578,6 +649,7 @@ export class EnvironmentRuntime {
     this.stars.visible = atmosphereCode < 9 && !this.underwater;
     if (this.moonGroup) this.moonGroup.visible = atmosphereCode < 9;
     this.updateMoonPositions();
+    this.updateMoonlight();
     const output=this.element('time-value');
     if(output) output.textContent=String(Math.floor(this.dayTime)).padStart(2,'0')+':'+String(Math.round((this.dayTime%1)*60)).padStart(2,'0');
     this.applyFog();
@@ -1100,6 +1172,7 @@ export class EnvironmentRuntime {
     this.systemBodyGroup.position.copy(this.camera.position);
     this.updateMoonPositions();
     this.updateSystemBodyPositions();
+    this.updateMoonlight();
     this.updateWaterReflection(deltaSeconds);
     this.renderer.render(this.scene, this.camera);
     this.recordPerformance(now, frameElapsedMs);
@@ -1211,6 +1284,7 @@ export class EnvironmentRuntime {
     this.sky?.geometry.dispose(); this.sky?.material.dispose();
     this.clouds?.geometry.dispose(); this.clouds?.material.dispose();
     this.sunDisc?.geometry.dispose(); this.sunDisc?.material.dispose();
+    this.scene.remove(this.moonlight, this.moonlight?.target);
     this.stars?.geometry.dispose(); this.stars?.material.dispose();
     this.moons?.forEach(moon => { moon.geometry.dispose(); moon.material.dispose(); });
     this.moonGroup?.clear();
