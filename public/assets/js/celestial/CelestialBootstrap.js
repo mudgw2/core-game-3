@@ -201,14 +201,21 @@ function makeOrbit(radius, color = 0x60717d, inclinationDeg = 0, eccentricity = 
 }
 
 function addStar(data) {
-  const radius = 4.2;
-  const geometry = new THREE.SphereGeometry(radius, 48, 32);
+  // The system map is deliberately not drawn to true physical scale (world
+  // radii are enlarged for legibility), but stellar display size must still
+  // come from THIS system's generated physical radius, not a fixed sphere.
+  // A square-root display curve preserves clear class-to-class differences
+  // without allowing massive stars to swallow the inner system.
+  const radiusSolar = Math.max(0.08, Number(data.radius_solar ?? 1));
+  const displayRadius = 18 * Math.sqrt(radiusSolar);
+  const geometry = new THREE.SphereGeometry(1, 48, 32);
   const material = new THREE.MeshBasicMaterial({ color: data.color_hex || '#fff0bd' });
   const mesh = new THREE.Mesh(geometry, material);
+  mesh.scale.setScalar(displayRadius);
   mesh.name = data.name;
   root.add(mesh);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: createGlowTexture(), color: data.color_hex || '#fff0bd', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-  glow.scale.set(28, 28, 1);
+  glow.scale.set(displayRadius * 4.2, displayRadius * 4.2, 1);
   root.add(glow);
   keyLight.color.set(data.color_hex || '#fff0bd');
   keyLight.position.set(0, 0, 0);
@@ -217,7 +224,6 @@ function addStar(data) {
   // Do not clamp low-luminosity stars to a fixed minimum; that breaks L / r².
   const luminosity = Math.max(0, Number(data.luminosity_solar ?? 1));
   keyLight.intensity = 2.5 * luminosity * AU_SCALE * AU_SCALE;
-  mesh.scale.setScalar(Math.max(0.65, Math.min(5.5, (data.radius_solar || 1) * 1.8)));
   addBodyLabel(mesh, data.stellar_classification || data.name);
   addPickable(mesh, data, 'STAR');
 }
