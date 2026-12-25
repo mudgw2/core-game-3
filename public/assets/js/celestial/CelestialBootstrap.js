@@ -331,7 +331,8 @@ function buildSystem(data) {
   );
   const primaryRadius = Number(data.star.radius_au || 0) * AU_SCALE * 3;
   const systemExtent = Math.max(outermostOrbit + 1, primaryRadius * 2, 4);
-  distance = THREE.MathUtils.clamp(systemExtent * 2.8, 12, 1800);
+  fittedDistance = THREE.MathUtils.clamp(systemExtent * 2.8, 12, 1800);
+  distance = fittedDistance;
   status.textContent = data.bodies.length + ' NATURAL WORLDS · ' + data.features.length + ' SYSTEM FEATURES';
   updateHierarchy(data);
   updateInventory(data);
@@ -352,7 +353,7 @@ function updateInventory(data) {
   const entries = [{ data: data.star, kind: 'STAR' }];
   data.bodies.forEach(body => {
     entries.push({ data: body, kind: body.type.toUpperCase().replace('_', ' ') });
-    body.moons.forEach(moon => entries.push({ data: { ...moon, parent: body.name }, kind: 'MOON' }));
+    (Array.isArray(body.moons) ? body.moons : []).forEach(moon => entries.push({ data: { ...moon, parent: body.name }, kind: 'MOON' }));
   });
   data.features.forEach(feature => entries.push({ data: feature, kind: 'FEATURE' }));
   entries.forEach(entry => {
@@ -605,7 +606,7 @@ worldSelect.addEventListener('change', () => {
 });
 document.getElementById('celestial-generate').addEventListener('click', loadUniverse);
 document.getElementById('celestial-seed').addEventListener('keydown', event => { if (event.key === 'Enter') loadUniverse(); });
-document.getElementById('celestial-reset-view').addEventListener('click', () => { yaw = .45; pitch = .34; distance = 420; });
+document.getElementById('celestial-reset-view').addEventListener('click', () => { yaw = .45; pitch = .34; distance = fittedDistance; });
 document.getElementById('celestial-labels').addEventListener('change', event => {
   labelsVisible = event.target.checked;
   bodyLabels.forEach(({ sprite }) => { sprite.visible = labelsVisible; });
@@ -695,7 +696,7 @@ function animate(timestamp) {
     target.getWorldPosition(sprite.position);
     if (worldSign) {
       // Offset in camera space so the sign stays below the world on screen.
-      const radius = target.geometry?.parameters?.radius || 1;
+      const radius = target.geometry?.parameters?.radius || target.scale?.x || 1;
       const down = new THREE.Vector3(0, -1, 0).applyQuaternion(camera.quaternion);
       sprite.position.addScaledVector(down, radius + Math.max(0.12, radius * 0.65) + sprite.scale.y * 0.55);
     } else {
