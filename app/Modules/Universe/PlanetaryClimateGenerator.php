@@ -25,12 +25,21 @@ final class PlanetaryClimateGenerator
         $flux = $luminosity > 0 && $orbit > 0 ? $luminosity / ($orbit * $orbit * sqrt(1 - $eccentricity * $eccentricity)) : null;
         $albedo = 0.30;
         $pressure = (float)($environment['atmosphere_model']['pressure_atm_estimate'] ?? 0);
-        $greenhouse = min(45.0, 33.0 * sqrt(max(0.0, $pressure)));
-        $meanTemperature = $flux === null
+        // Illustrative heuristic, not radiative transfer. Coefficients are
+        // relative warming weights per unit partial pressure, not measured constants.
+        $weights = ['CO2' => 1.0, 'CH4' => 8.0, 'NH3' => 5.0, 'H2S' => 2.0, 'SO2' => 0.5, 'HCl' => 0.2, 'H2' => 0.1];
+        $weighted = 0.0;
+        $gases = $environment['atmosphere_model']['composition']['gases'] ?? [];
+        foreach ($gases as $gas) {
+            $weighted += ($weights[$gas['formula'] ?? ''] ?? 0.0) * max(0.0, (float)($gas['volume_percent'] ?? 0)) / 100.0;
+        }
+        $greenhouse = min(60.0, 25.0 * log1p(max(0.0, $pressure * $weighted)));
+        $equilibrium = $flux === null ? null : 278.5 * pow($flux * (1 - $albedo), 0.25) - 273.15;
+        $meanTemperature = $equilibrium === null
             ? -12 + (hexdec(substr($hash, 0, 4)) / 65535) * 42
-            : 278.5 * pow($flux, 0.25) * pow(1 - $albedo, 0.25) - 273.15 + $greenhouse;
+            : $equilibrium + $greenhouse;
         $energy = [
-            'model' => 'annual_mean_energy_balance_v1',
+            'model' => 'annual_mean_energy_balance_v2',
             'available' => $flux !== null,
             'luminosity_solar' => $luminosity ?: null,
             'semi_major_axis_au' => $orbit ?: null,
@@ -40,9 +49,13 @@ final class PlanetaryClimateGenerator
             'aphelion_flux_earth' => $flux === null ? null : $luminosity / pow($orbit * (1 + $eccentricity), 2),
             'earth_flux_reference_orbit_au' => $flux === null ? null : round(sqrt($luminosity), 5),
             'albedo_assumed' => $albedo,
-            'greenhouse_warming_c_estimate' => $greenhouse,
+            'absorbed_flux_earth' => $flux === null ? null : $flux * (1 - $albedo),
+            'equilibrium_temperature_c' => $equilibrium === null ? null : round($equilibrium, 2),
+            'greenhouse_model' => 'illustrative_partial_pressure_weights_v1',
+            'greenhouse_warming_c_estimate' => round($greenhouse, 2),
             'temperature_c_estimate' => round($meanTemperature, 2),
             'outside_temperate_range' => $flux === null ? null : ($meanTemperature < 0 || $meanTemperature > 40),
+            'surface_water_climate_warning' => $flux !== null && $hydrographics > 0 && ($meanTemperature < 0 || $meanTemperature > 50),
             'temperature_source' => $flux === null ? 'seeded_fallback' : 'energy_balance_estimate',
         ];
         $cloudCoverage = $atmosphereCode < 2 ? 0.0 : min(0.96, max(0.0,
