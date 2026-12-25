@@ -180,6 +180,12 @@ export class EnvironmentRuntime {
           })
         );
         mesh.name = 'CORE_System_Body_' + String(record.name || index + 1).replace(/[^a-z0-9_-]/gi, '_');
+        const unresolvedPoint = new THREE.Points(
+          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3()]),
+          new THREE.PointsMaterial({ color: new THREE.Color(record.color_hex || '#9aa5ad'), size: 3, sizeAttenuation: false, depthWrite: false })
+        );
+        unresolvedPoint.name = 'CORE_Unresolved_Body_Point';
+        mesh.add(unresolvedPoint);
         mesh.userData.systemBodyRecord = record;
         this.systemBodyGroup.add(mesh);
         return mesh;
@@ -294,7 +300,7 @@ export class EnvironmentRuntime {
       const distanceAu = Math.max(0.05, orbitalPosition(record, index).distanceTo(observerPosition));
       const radiusKm = Math.max(1, Number(record.radius_km || 1000));
       const apparentRadius = skyRadius * radiusKm / (distanceAu * 149597870.7);
-      mesh.scale.setScalar(Math.max(180, apparentRadius));
+      mesh.scale.setScalar(Math.max(1, apparentRadius));
       mesh.visible = relative.y > -0.015;
     });
   }
