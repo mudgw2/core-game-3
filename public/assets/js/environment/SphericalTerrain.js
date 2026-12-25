@@ -128,8 +128,11 @@ export class SphericalTerrainGenerator {
 
   sampleMoisture(x, z) {
     const moistureNoise = this.noise(x / 26000, z / 26000, 0x6d2b);
+    // Illustrative drying tendency, not a physical hydrology simulation.
+    const meanTemperature = Number(this.climateParameters?.mean_surface_temperature_c ?? 12);
+    const heatDrying = THREE.MathUtils.clamp((meanTemperature - 20) / 100, 0, 0.45);
     return THREE.MathUtils.clamp(
-      (0.5 + moistureNoise * 0.34) * (0.35 + this.parameters.hydro * 0.9), 0, 1
+      (0.5 + moistureNoise * 0.34) * (0.35 + this.parameters.hydro * 0.9) * (1 - heatDrying), 0, 1
     );
   }
 
@@ -1287,7 +1290,7 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v2-atmosphere-coast-ice','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // A deterministic, animated cloud-shadow field is evaluated in the terrain
     // shader, so streamed and cached chunks receive identical moving shadows.
