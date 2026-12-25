@@ -580,6 +580,15 @@ export class EnvironmentRuntime {
     if (uniforms.uSkyEnergy) uniforms.uSkyEnergy.value = energy;
     if (uniforms.uSunElevation) uniforms.uSunElevation.value = sunElevation;
     if (this.clouds?.material?.uniforms?.uSunElevation) this.clouds.material.uniforms.uSunElevation.value = sunElevation;
+    // An airless world cannot have a meteorological cloud deck. Test presets
+    // must immediately suppress inherited cloud coverage when UWP changes.
+    const cloudCoverage = atmosphereCode === 0
+      ? 0
+      : THREE.MathUtils.clamp(Number(this.cloudModel?.coverage_fraction) || 0, 0, 0.96);
+    if (this.clouds?.material?.uniforms?.uCoverage) this.clouds.material.uniforms.uCoverage.value = cloudCoverage;
+    if (this.clouds?.material?.uniforms?.uOpticalDepth && atmosphereCode === 0) {
+      this.clouds.material.uniforms.uOpticalDepth.value = 0;
+    }
     if (this.clouds?.material?.uniforms?.uStellarEnergy) this.clouds.material.uniforms.uStellarEnergy.value = Math.sqrt(Math.max(0, irradianceRatio)) * eclipseTransmission;
     if (this.clouds?.material?.uniforms?.uStarColor) this.clouds.material.uniforms.uStarColor.value.copy(this.starColor);
     const shadowUniforms = this.terrain?.terrainMaterial?.userData?.cloudShadowUniforms;
@@ -679,7 +688,11 @@ export class EnvironmentRuntime {
     const observerOrbitAuForStar = Math.max(1e-7, observerPosition.length());
     this.observerOrbitAu = observerOrbitAuForStar;
     const starRadiusKm = Number(this.systemStarRecord?.radius_solar || 1) * 695700;
-    const apparentStarRadius = skyRadius * starRadiusKm / (observerOrbitAuForStar * 149597870.7);
+    // Keep the visible stellar disc physically plausible and prevent malformed or
+    // extremely close orbital records from filling the entire sky.
+    const stellarRadiusAu = starRadiusKm / 149597870.7;
+    const angularStarRadius = Math.min(0.012, Math.atan2(stellarRadiusAu, observerOrbitAuForStar));
+    const apparentStarRadius = skyRadius * Math.tan(angularStarRadius);
     // sunDisc geometry already has an 85-unit base radius; convert the
     // physical apparent radius into a scale factor instead of applying it twice.
     this.sunDisc.scale.setScalar(Math.max(0.01, apparentStarRadius / 85));
@@ -700,8 +713,13 @@ export class EnvironmentRuntime {
     this.sun.color.copy(this.starColor);
     // Keep the renderer's Earth-at-1-AU calibration, but scale direct light
     // and daylight fill by the physical relative stellar flux (L / d²).
-    this.sun.intensity = 2.9 * stellarIrradiance * daylight;
-    this.hemisphere.intensity = 0.035 + daylight * 1.65 * Math.sqrt(stellarIrradiance);
+    // Bound the real-time preview's lighting range. The physical flux remains
+    // available in telemetry, but extreme close-star values must not blow out
+    // the entire scene or leave airless terrain unreadably black.
+    const previewIrradiance = THREE.MathUtils.clamp(stellarIrradiance, 0.015, 4);
+    this.sun.intensity = 2.9 * previewIrradiance * daylight;
+    this.hemisphere.intensity = (atmosphereCode === 0 ? 0.22 : 0.08)
+      + daylight * 1.35 * Math.sqrt(previewIrradiance);
     this.updateAtmosphericSky(elevation, stellarIrradiance);
     this.sunDisc.visible = !this.underwater && elevation + apparentStarRadius / skyRadius > 0;
     if (this.stars?.material?.uniforms?.uOpacity) {
