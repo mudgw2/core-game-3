@@ -106,8 +106,8 @@ final class CelestialSystemGenerator
         for ($i = 0; $i < $count; $i++) {
             $bodySeed = $systemSeed . ':body:' . $i;
             $orbit = $i === 0
-                ? 0.22 + $this->value($bodySeed, 'inner-orbit', 0, 30) / 100
-                : $previousOrbit * (1.35 + $this->value($bodySeed, 'orbital-spacing', 0, 45) / 100);
+                ? 0.35 + $this->value($bodySeed, 'inner-orbit', 0, 45) / 100
+                : $previousOrbit * (1.55 + $this->value($bodySeed, 'orbital-spacing', 0, 55) / 100);
             $orbit = max($orbit, $previousOrbit + 0.12);
             $previousOrbit = $orbit;
 
