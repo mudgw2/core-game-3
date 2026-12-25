@@ -207,33 +207,39 @@ export class EnvironmentRuntime {
     if (!this.systemBodies) return;
     const skyRadius = 245000;
     const elapsedHours = this.orbitalEpochSeconds / 3600;
-    const worldAngle = this.worldOrbitalPhase;
-    const worldOrbit = new THREE.Vector3(Math.cos(worldAngle), 0, Math.sin(worldAngle));
+    const orbitalPosition = (record, fallbackId) => {
+      const periodHours = Math.max(1, Number(record?.orbital_period_days || 365.25) * 24);
+      const meanAnomaly = this.seedPhase(String(record?.id || fallbackId)) + elapsedHours / periodHours * Math.PI * 2;
+      const eccentricity = THREE.MathUtils.clamp(Number(record?.eccentricity || 0), 0, 0.85);
+      // Solve Kepler's equation for eccentric anomaly; four Newton steps are
+      // sufficient for the low-eccentricity systems currently generated.
+      let eccentricAnomaly = meanAnomaly;
+      for (let i = 0; i < 5; i++) {
+        eccentricAnomaly -= (eccentricAnomaly - eccentricity * Math.sin(eccentricAnomaly) - meanAnomaly)
+          / (1 - eccentricity * Math.cos(eccentricAnomaly));
+      }
+      const semiMajorAu = Math.max(0.05, Number(record?.orbit_au || 1));
+      const x = semiMajorAu * (Math.cos(eccentricAnomaly) - eccentricity);
+      const z = semiMajorAu * Math.sqrt(1 - eccentricity * eccentricity) * Math.sin(eccentricAnomaly);
+      const inclination = THREE.MathUtils.degToRad(Number(record?.inclination_deg || 0));
+      return new THREE.Vector3(x, z * Math.sin(inclination), z * Math.cos(inclination));
+    };
+
+    const observerRecord = this.systemBodyRecords.find(record => record.id === this.worldData?.world?.id);
+    const observerPosition = orbitalPosition(observerRecord, this.worldData?.world?.id || 'observer');
     const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (this.dayTime / 24) * Math.PI * 2);
-    const starDirection = worldOrbit.clone().negate().applyQuaternion(rotation).normalize();
+    const starDirection = observerPosition.clone().negate().normalize().applyQuaternion(rotation).normalize();
     this.sunDisc.position.copy(this.camera.position).addScaledVector(starDirection, skyRadius);
     this.sun.position.copy(this.camera.position).addScaledVector(starDirection, 5000);
-    this.sun.target.position.set(0, 0, 0);
+    this.sun.target.position.copy(this.camera.position);
     this.sun.target.updateMatrixWorld();
     if (this.terrain?.waterMaterial?.uniforms?.uSunDirection) {
       this.terrain.waterMaterial.uniforms.uSunDirection.value.copy(starDirection);
     }
 
-    const observerRecord = this.systemBodyRecords.find(record => record.id === this.worldData?.world?.id);
-    const observerOrbitAu = Math.max(0.05, Number(observerRecord?.orbit_au || 1));
     this.systemBodies.forEach((mesh, index) => {
       const record = mesh.userData.systemBodyRecord || {};
-      const periodHours = Math.max(1, Number(record.orbital_period_days || 365.25) * 24);
-      const angle = this.seedPhase(String(record.id || index)) + elapsedHours / periodHours * Math.PI * 2;
-      const inclination = THREE.MathUtils.degToRad(Number(record.inclination_deg || 0));
-      const orbitAu = Math.max(0.05, Number(record.orbit_au || 1));
-      const bodyPosition = new THREE.Vector3(
-        Math.cos(angle) * Math.cos(inclination) * orbitAu,
-        Math.sin(inclination) * Math.sin(angle) * orbitAu,
-        Math.sin(angle) * Math.cos(inclination) * orbitAu
-      );
-      const observerPosition = worldOrbit.clone().multiplyScalar(observerOrbitAu);
-      const relative = bodyPosition.sub(observerPosition);
+      const relative = orbitalPosition(record, index).sub(observerPosition);
       if (relative.lengthSq() < 1e-8) relative.set(1, 0, 0);
       relative.applyQuaternion(rotation).normalize();
       mesh.position.copy(relative).multiplyScalar(skyRadius);
