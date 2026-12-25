@@ -82,6 +82,21 @@ final class EnvironmentWorldDataController
             $geography = (new PlanetaryGeographyGenerator())->generate($world);
             $terrain = (new PlanetaryTerrainGenerator())->generate($world, $geography);
             $climate = (new PlanetaryClimateGenerator())->generate($world, $geography);
+            $climateProfile = strtolower(trim((string)($_GET['climate'] ?? '')));
+            $climatePresets = [
+                'temperate' => 12.0,
+                'arid' => 26.0,
+                'tropical' => 29.0,
+                'frozen' => -32.0,
+            ];
+            if ($climateProfile !== '') {
+                if (!array_key_exists($climateProfile, $climatePresets)) {
+                    throw new \InvalidArgumentException('Climate test profile must be temperate, arid, tropical or frozen.');
+                }
+                $climate['parameters']['mean_surface_temperature_c'] = $climatePresets[$climateProfile];
+                $climate['parameters']['test_profile'] = $climateProfile;
+                $climate['parameters']['test_override'] = true;
+            }
             $environment = WorldEnvironmentProfile::fromWorld($world);
 
             header('Content-Type: application/json; charset=utf-8');
@@ -89,7 +104,7 @@ final class EnvironmentWorldDataController
             echo json_encode([
                 'schema_version' => 2,
                 'source' => 'CORE legacy authoritative generation modules',
-                'preview' => ['uwp_override' => $testUwp !== '', 'original_uwp' => $worlds[$worldSlot - 1]['uwp']],
+                'preview' => ['uwp_override' => $testUwp !== '', 'original_uwp' => $worlds[$worldSlot - 1]['uwp'], 'climate_profile' => $climateProfile],
                 'universe' => [
                     'id' => $universe['id'],
                     'seed' => $universe['seed'],
