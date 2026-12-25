@@ -207,10 +207,15 @@ export class EnvironmentRuntime {
     this.sky.material.uniforms.uHorizon.value.copy(horizon);
     this.sky.material.uniforms.uNight.value = night;
     this.skyColor.copy(horizon);
-    this.sunDisc.visible = elevation > -0.12;
-    this.sunDisc.material.color.setRGB(1,0.68+daylight*0.25,0.42+daylight*0.48);
     const atmosphereCode = this.getAtmosphereCode();
-    this.stars.material.uniforms.uOpacity.value = atmosphereCode >= 9 ? 0 : night * 0.92;
+    // In vacuum, stars remain visible even in daylight; there is no air to
+    // scatter sunlight and wash out the background. Keep the system star
+    // visible as a distinct luminous disc as well.
+    this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
+    this.sunDisc.material.color.setRGB(1,0.68+daylight*0.25,0.42+daylight*0.48);
+    this.stars.material.uniforms.uOpacity.value = atmosphereCode >= 9
+      ? 0
+      : (atmosphereCode === 0 ? 0.92 : night * 0.92);
     this.stars.visible = atmosphereCode < 9 && !this.underwater;
     if (this.moonGroup) this.moonGroup.visible = atmosphereCode < 9;
     this.updateMoonPositions();
