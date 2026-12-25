@@ -255,7 +255,7 @@ function buildSystem(data) {
     orbiters.push({ group, planet, moonPivots, body, index, orbitRadius });
     // Never create a planetary orbit line without its corresponding rendered body.
     if (group.children.includes(planet) && root.children.includes(group)) {
-      makeOrbit(orbitRadius, 0x60717d, body.inclination_deg || 0, body.eccentricity || 0);
+      makeOrbit(orbitRadius, 0x69717e, body.inclination_deg || 0, body.eccentricity || 0);
     }
   });
   data.features.filter(feature => feature.type === 'planetoid_belt').forEach(addBelt);
