@@ -6,7 +6,7 @@ namespace Core\Modules\Universe;
 /** Independent climate baseline; elevation is an input to later climate simulation, not its generator. */
 final class PlanetaryClimateGenerator
 {
-    public function generate(array $world, array $geography): array
+    public function generate(array $world, array $geography, array $stellarContext = []): array
     {
         $worldId = trim((string)($world['id'] ?? ''));
         $seed = trim((string)($world['seed'] ?? ''));
@@ -19,7 +19,28 @@ final class PlanetaryClimateGenerator
         $cloudHash = hash('sha256', "CORE-CLOUD-CLIMATE-V1\n" . $climateSeed . "\n" . $worldId);
         $hydrographics = (float)$environment['surface_hydrographics_fraction'];
         $atmosphereCode = (int)$environment['atmosphere_code'];
-        $meanTemperature = -12 + (hexdec(substr($hash, 0, 4)) / 65535) * 42;
+        $luminosity = (float)($stellarContext['star']['luminosity_solar'] ?? 0);
+        $orbit = (float)($stellarContext['body']['orbit_au'] ?? 0);
+        $eccentricity = min(0.95, max(0.0, (float)($stellarContext['body']['eccentricity'] ?? 0)));
+        $flux = $luminosity > 0 && $orbit > 0 ? $luminosity / ($orbit * $orbit * sqrt(1 - $eccentricity * $eccentricity)) : null;
+        $albedo = 0.30;
+        $pressure = (float)($environment['atmosphere_model']['pressure_atm_estimate'] ?? 0);
+        $greenhouse = min(45.0, 33.0 * sqrt(max(0.0, $pressure)));
+        $meanTemperature = $flux === null
+            ? -12 + (hexdec(substr($hash, 0, 4)) / 65535) * 42
+            : 278.5 * pow($flux, 0.25) * pow((1 - $albedo) / 0.7, 0.25) * pow(0.25, 0.25) - 273.15 + $greenhouse;
+        $energy = [
+            'model' => 'annual_mean_energy_balance_v1',
+            'available' => $flux !== null,
+            'luminosity_solar' => $luminosity ?: null,
+            'semi_major_axis_au' => $orbit ?: null,
+            'eccentricity' => $eccentricity,
+            'mean_flux_earth' => $flux,
+            'albedo_assumed' => $albedo,
+            'greenhouse_warming_c_estimate' => $greenhouse,
+            'temperature_c_estimate' => round($meanTemperature, 2),
+            'outside_temperate_range' => $meanTemperature < 0 || $meanTemperature > 40,
+        ];
         $cloudCoverage = $atmosphereCode < 2 ? 0.0 : min(0.96, max(0.0,
             $hydrographics * 0.68
             + (hexdec(substr($cloudHash, 0, 4)) / 65535) * 0.24
@@ -44,7 +65,8 @@ final class PlanetaryClimateGenerator
             'world' => ['id' => $worldId, 'seed' => $seed],
             'generator' => ['name' => 'CORE Planetary Climate Baseline', 'version' => 1],
             'parameters' => [
-                'mean_surface_temperature_c' => round(-12 + (hexdec(substr($hash, 0, 4)) / 65535) * 42, 2),
+                'mean_surface_temperature_c' => round($meanTemperature, 2),
+                'stellar_energy' => $energy,
                 'equator_to_pole_temperature_drop_c' => 28.0,
                 'elevation_lapse_rate_c_per_km' => 6.5,
                 'axial_tilt_degrees' => (float)($world['physical']['axial_tilt_degrees'] ?? 0),
