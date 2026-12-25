@@ -178,6 +178,7 @@ export class EnvironmentRuntime {
           ) },
           uWindSpeed: { value: Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) },
           uSunElevation: { value: 0.2 },
+          uStellarEnergy: { value: 1 },
           uStarColor: { value: new THREE.Color(1, 0.92, 0.78) },
           uPlanetRadius: { value: cloudRadius }
         },
@@ -191,7 +192,7 @@ export class EnvironmentRuntime {
           }`,
         fragmentShader: `varying vec2 vUv;
           uniform float uTime; uniform float uCoverage; uniform float uOpticalDepth;
-          uniform vec2 uWind; uniform float uWindSpeed; uniform float uSunElevation; uniform vec3 uStarColor;
+          uniform vec2 uWind; uniform float uWindSpeed; uniform float uSunElevation; uniform float uStellarEnergy; uniform vec3 uStarColor;
           float hash21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
           float noise2(vec2 p){
             vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -208,10 +209,14 @@ export class EnvironmentRuntime {
             float cloud=smoothstep(threshold,threshold+0.16,field);
             cloud*=smoothstep(0.015,0.11,uCoverage);
             if(cloud<0.012) discard;
-            float daylight=smoothstep(-0.18,0.24,uSunElevation);
-            vec3 lit=mix(vec3(0.025,0.032,0.048),vec3(0.78,0.82,0.86)*uStarColor,daylight);
-            vec3 color=lit*(0.78+0.22*daylight);
-            float alpha=cloud*(0.16+0.68*clamp(uOpticalDepth,0.0,1.0));
+            float daylight=smoothstep(-0.12,0.08,uSunElevation);
+            float illumination=daylight*clamp(uStellarEnergy,0.0,1.0);
+            // Clouds are only rendered when illuminated by the host star.
+            // No artificial night-side base color: without direct/twilight
+            // stellar illumination the deck fades completely into darkness.
+            if(illumination<0.008) discard;
+            vec3 color=vec3(0.78,0.82,0.86)*uStarColor*illumination;
+            float alpha=cloud*(0.16+0.68*clamp(uOpticalDepth,0.0,1.0))*smoothstep(0.008,0.12,illumination);
             gl_FragColor=vec4(color,alpha);
           }`
       })
@@ -372,6 +377,7 @@ export class EnvironmentRuntime {
     if (uniforms.uSkyEnergy) uniforms.uSkyEnergy.value = energy;
     if (uniforms.uSunElevation) uniforms.uSunElevation.value = sunElevation;
     if (this.clouds?.material?.uniforms?.uSunElevation) this.clouds.material.uniforms.uSunElevation.value = sunElevation;
+    if (this.clouds?.material?.uniforms?.uStellarEnergy) this.clouds.material.uniforms.uStellarEnergy.value = Math.sqrt(Math.max(0, irradianceRatio));
     if (this.clouds?.material?.uniforms?.uStarColor) this.clouds.material.uniforms.uStarColor.value.copy(this.starColor);
     if (uniforms.uStarTint) uniforms.uStarTint.value.copy(this.starColor);
     const compositionTint = atmosphereProfile.composition?.visual_tint_rgb;
