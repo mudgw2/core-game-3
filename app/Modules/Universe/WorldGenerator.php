@@ -115,7 +115,9 @@ final class WorldGenerator
                 . self::HEX[$techLevel];
 
             $hash = hash('sha256', "CORE-WORLD-PROFILE-V3\n" . $worldSeed);
-            $worldId = 'wld_' . substr($hash, 0, 20);
+            // Preserve the established world ID so celestial-body references remain stable.
+            $identityHash = hash('sha256', "CORE-WORLD-PROFILE-V2\n" . $worldSeed);
+            $worldId = 'wld_' . substr($identityHash, 0, 20);
             $physical = $this->physicalProfile($worldSeed, $type, $size, $atmosphere, $hydrographics);
             $moons = $this->generateMoons($worldSeed, $type, $size);
 
