@@ -7,8 +7,8 @@ $config = require dirname(__DIR__, 2) . '/config/app.php';
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Universe &amp; Celestial Workbench</title>
-<link rel="stylesheet" href="/core-game-3/public/assets/css/celestial-dev.css?v=20261225-01">
-<script type="module" src="/core-game-3/public/assets/build/celestial/celestial.js?v=20261225-01"></script>
+<link rel="stylesheet" href="/core-game-3/public/assets/css/celestial-dev.css?v=20261225-02">
+<script type="module" src="/core-game-3/public/assets/build/celestial/celestial.js?v=20261225-02"></script>
 </head>
 <body>
 <main class="celestial-shell">
