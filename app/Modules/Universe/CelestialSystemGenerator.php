@@ -106,10 +106,14 @@ final class CelestialSystemGenerator
 
         for ($i = 0; $i < $count; $i++) {
             $bodySeed = $systemSeed . ':body:' . $i;
+            // Scale the initial disk and minimum spacing with stellar luminosity.
+            // At equal incident flux, orbital distance scales as sqrt(L/Lsun).
+            // A fixed AU range puts even the first red-dwarf world in deep cold.
+            $diskScale = sqrt(max(0.0001, $star['luminosity_solar']));
             $orbit = $i === 0
-                ? 0.35 + $this->value($bodySeed, 'inner-orbit', 0, 45) / 100
+                ? (0.35 + $this->value($bodySeed, 'inner-orbit', 0, 45) / 100) * $diskScale
                 : $previousOrbit * (1.55 + $this->value($bodySeed, 'orbital-spacing', 0, 55) / 100);
-            $orbit = max($orbit, $previousOrbit + 0.12);
+            $orbit = max($orbit, $previousOrbit + 0.12 * $diskScale);
             $previousOrbit = $orbit;
 
             $world = $worlds[$i];
