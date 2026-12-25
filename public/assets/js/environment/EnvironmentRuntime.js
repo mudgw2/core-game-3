@@ -250,7 +250,13 @@ export class EnvironmentRuntime {
     const observerRecord = this.systemBodyRecords.find(record => record.id === this.worldData?.world?.id);
     const observerPosition = orbitalPosition(observerRecord, this.worldData?.world?.id || 'observer');
     const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (this.dayTime / 24) * Math.PI * 2);
-    const starDirection = observerPosition.clone().negate().normalize().applyQuaternion(rotation).normalize();
+    const axialTilt = THREE.MathUtils.degToRad(Number(this.worldData?.world?.physical?.axial_tilt_deg || 23.4));
+    const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), axialTilt);
+    const starDirection = observerPosition.clone().negate().normalize().applyQuaternion(tilt).applyQuaternion(rotation).normalize();
+    const observerOrbitAuForStar = Math.max(0.05, observerPosition.length());
+    const starRadiusKm = Number(this.systemStarRecord?.radius_solar || 1) * 695700;
+    const apparentStarRadius = skyRadius * starRadiusKm / (observerOrbitAuForStar * 149597870.7);
+    this.sunDisc.scale.setScalar(Math.max(1, apparentStarRadius));
     const elevation = starDirection.y;
     const daylight = THREE.MathUtils.smoothstep(elevation, -0.16, 0.22);
     const atmosphereCode = this.getAtmosphereCode();
@@ -287,8 +293,12 @@ export class EnvironmentRuntime {
       const record = mesh.userData.systemBodyRecord || {};
       const relative = orbitalPosition(record, index).sub(observerPosition);
       if (relative.lengthSq() < 1e-8) relative.set(1, 0, 0);
-      relative.applyQuaternion(rotation).normalize();
+      relative.applyQuaternion(tilt).applyQuaternion(rotation).normalize();
       mesh.position.copy(relative).multiplyScalar(skyRadius);
+      const distanceAu = Math.max(0.05, orbitalPosition(record, index).distanceTo(observerPosition));
+      const radiusKm = Math.max(1, Number(record.radius_km || 1000));
+      const apparentRadius = skyRadius * radiusKm / (distanceAu * 149597870.7);
+      mesh.scale.setScalar(Math.max(180, apparentRadius));
       mesh.visible = relative.y > -0.015;
     });
   }
