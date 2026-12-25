@@ -124,7 +124,7 @@ function makeOrbit(radius, color = 0x60717d, inclinationDeg = 0, eccentricity = 
     const anomaly = i / 240 * Math.PI * 2;
     const x = radius * (Math.cos(anomaly) - e);
     const z = radius * minorFactor * Math.sin(anomaly);
-    points.push(new THREE.Vector3(x, -z * Math.sin(inclination), z * Math.cos(inclination)));
+    points.push(new THREE.Vector3(x, z * Math.sin(inclination), z * Math.cos(inclination)));
   }
   const geometry = new THREE.BufferGeometry().setFromPoints(points);
   const line = new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.28 }));
