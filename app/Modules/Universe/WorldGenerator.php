@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Core\\Modules\\Universe;
+namespace Core\Modules\Universe;
 
 /**
  * Deterministic Mongoose Traveller 2e (Third Imperium baseline) UWP generation.
