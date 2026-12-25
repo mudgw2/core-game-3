@@ -221,7 +221,7 @@ export class EnvironmentRuntime {
     const elapsedHours = this.orbitalEpochSeconds / 3600;
     const orbitalPosition = (record, fallbackId) => {
       const periodHours = Math.max(1, Number(record?.orbital_period_days || 365.25) * 24);
-      const meanAnomaly = this.seedPhase(String(record?.id || fallbackId)) + elapsedHours / periodHours * Math.PI * 2;
+      const meanAnomaly = THREE.MathUtils.degToRad(Number(record?.mean_anomaly_deg ?? (this.seedPhase(String(record?.id || fallbackId)) * 180 / Math.PI))) + elapsedHours / periodHours * Math.PI * 2;
       const eccentricity = THREE.MathUtils.clamp(Number(record?.eccentricity || 0), 0, 0.85);
       // Solve Kepler's equation for eccentric anomaly; four Newton steps are
       // sufficient for the low-eccentricity systems currently generated.
@@ -778,7 +778,7 @@ export class EnvironmentRuntime {
     this.lastFrameTime = now;
     this.timer.update();
     this.dayTime = (this.dayTime + deltaSeconds * 24 / 1200) % 24;
-    this.orbitalEpochSeconds += deltaSeconds * 60;
+    this.orbitalEpochSeconds += deltaSeconds * 72;
     this.updateMovement(deltaSeconds);
     this.terrain.update(this.timer.getElapsed());
     const terrainShifted = this.terrain.updateStreaming(this.target.x, this.target.z);
