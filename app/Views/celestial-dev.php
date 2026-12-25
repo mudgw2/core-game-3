@@ -14,7 +14,12 @@ $config = require dirname(__DIR__, 2) . '/config/app.php';
 <main class="celestial-shell">
 <section class="celestial-stage">
 <div id="celestial-canvas"></div>
-<header class="celestial-header"><a href="/core-game-3/dev/">CORE <span>3.0 / DEV</span></a><div><span>UNIVERSE &amp; CELESTIAL WORKBENCH</span><span>BUILD <?= htmlspecialchars($config['build'], ENT_QUOTES, 'UTF-8') ?></span></div></header>
+<header class="celestial-header"><a href="/core-game-3/dev/">CORE <span>3.0 / DEV</span></a><div class="header-right"><span>UNIVERSE &amp; CELESTIAL WORKBENCH</span><div class="header-controls">
+<label><input id="celestial-play" type="checkbox" checked> PLAY</label>
+<label>SPEED <output id="celestial-rate-value">40 days/sec</output><input id="celestial-rate" type="range" min="0" max="100" value="20"></label>
+<button id="celestial-time-reset" type="button">RESET</button>
+<span>BUILD <?= htmlspecialchars($config['build'], ENT_QUOTES, 'UTF-8') ?></span>
+</div></div></header>
 <div class="celestial-overlay celestial-status"><span id="celestial-status">INITIALIZING GENERATOR</span><span id="celestial-coordinate">SYSTEM COORDINATES · —</span></div>
 <div class="celestial-overlay celestial-help">DRAG · ORBIT &nbsp; / &nbsp; WHEEL · ZOOM &nbsp; / &nbsp; CLICK BODY · INSPECT</div>
 </section>
@@ -36,9 +41,8 @@ $config = require dirname(__DIR__, 2) . '/config/app.php';
 <div id="celestial-inventory" class="inventory"><p class="muted">Generate a system to inspect its bodies.</p></div>
 </section>
 <section class="panel-section">
-<h2>Simulation</h2>
-<label class="toggle-label"><span>Animate orbits</span><input id="celestial-play" type="checkbox" checked></label>
-<label>Time rate <output id="celestial-rate-value">40 days / sec</output><input id="celestial-rate" type="range" min="0" max="100" value="20"></label>
+<h2>Visualization</h2>
+<label class="toggle-label"><span>Show body labels</span><input id="celestial-labels" type="checkbox" checked></label>
 <button id="celestial-reset-view" class="secondary-button" type="button">Reset camera</button>
 </section>
 <section class="panel-section selected-panel">
