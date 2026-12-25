@@ -317,11 +317,10 @@ function mapView(level) {
   const c = universeData?.constellations.find(item => item.id === constellationSelect.value);
   const entries = level === 'universe' ? (universeData?.constellations || []) : (c?.systems || []);
   entries.forEach((item, i) => {
-    const random = seededRandom(item.id);
-    const angle = i * Math.PI * 2 / Math.max(1, entries.length) + .2;
-    const radius = level === 'universe' ? 105 + random() * 25 : 65 + random() * 60;
     const group = new THREE.Group();
-    group.position.set(Math.cos(angle) * radius, (random() - .5) * 15, Math.sin(angle) * radius);
+    // Universe coordinates are generated from the universe seed.
+    const mapScale = level === 'universe' ? 0.013 : 0.012;
+    group.position.set(item.x * mapScale, 0, item.y * mapScale);
     root.add(group);
     const canvas = document.createElement('canvas');
     canvas.width = 512; canvas.height = 384;
@@ -331,13 +330,16 @@ function mapView(level) {
     if (level === 'universe') {
       // One marker per actual member system. Layout is stable for this constellation.
       const systems = item.systems || [];
-      const points = systems.map((system, j) => {
-        const rng = seededRandom(item.id + ':' + system.id);
-        const angle = j * 2.3999632297 + rng() * .35;
-        const radius = Math.sqrt((j + .5) / Math.max(1, systems.length));
-        return {x: 256 + Math.cos(angle) * radius * 190,
-                y: 192 + Math.sin(angle) * radius * 130};
-      });
+      // Project the actual generated system coordinates into the preview.
+      const xs = systems.map(system => system.x);
+      const ys = systems.map(system => system.y);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const scale = Math.min(380 / Math.max(1, maxX - minX), 260 / Math.max(1, maxY - minY));
+      const points = systems.map(system => ({
+        x: 256 + (system.x - (minX + maxX) / 2) * scale,
+        y: 192 + (system.y - (minY + maxY) / 2) * scale
+      }));
       // Connect nearest unconnected members to the growing constellation tree.
       const linked = new Set(points.length ? [0] : []);
       ctx.strokeStyle = '#50545c'; ctx.lineWidth = 5;
