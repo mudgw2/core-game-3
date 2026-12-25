@@ -157,13 +157,16 @@ export class EnvironmentRuntime {
     // not a claim of fully simulated meteorology.
     const cloudModel = this.worldData?.climate?.parameters?.cloud_model || {};
     this.cloudModel = cloudModel;
+    const cloudAltitude = Math.max(250, Number(cloudModel.base_altitude_km || 2.5) * 1000);
+    this.cloudAltitudeMetres = cloudAltitude;
+    const cloudRadius = Math.max(100000, Number(this.terrain?.planetRadiusMetres || 4000000));
     this.clouds = new THREE.Mesh(
-      new THREE.SphereGeometry(244500, 64, 32),
+      new THREE.PlaneGeometry(80000, 80000, 128, 128),
       new THREE.ShaderMaterial({
-        side: THREE.BackSide,
         transparent: true,
         depthWrite: false,
-        depthTest: false,
+        depthTest: true,
+        side: THREE.DoubleSide,
         fog: false,
         uniforms: {
           uTime: { value: 0 },
@@ -175,40 +178,46 @@ export class EnvironmentRuntime {
           ) },
           uWindSpeed: { value: Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) },
           uSunElevation: { value: 0.2 },
-          uStarColor: { value: new THREE.Color(1, 0.92, 0.78) }
+          uStarColor: { value: new THREE.Color(1, 0.92, 0.78) },
+          uPlanetRadius: { value: cloudRadius }
         },
-        vertexShader: `varying vec3 vDirection;
-          void main(){ vDirection=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-        fragmentShader: `varying vec3 vDirection;
+        vertexShader: `varying vec2 vUv;
+          uniform float uPlanetRadius;
+          void main(){
+            vUv=uv;
+            vec3 local=position;
+            local.y -= dot(local.xz,local.xz)/(2.0*uPlanetRadius);
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(local,1.0);
+          }`,
+        fragmentShader: `varying vec2 vUv;
           uniform float uTime; uniform float uCoverage; uniform float uOpticalDepth;
           uniform vec2 uWind; uniform float uWindSpeed; uniform float uSunElevation; uniform vec3 uStarColor;
-          float hash31(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
-          float noise3(vec3 p){
-            vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-            return mix(mix(mix(hash31(i),hash31(i+vec3(1,0,0)),f.x),
-                           mix(hash31(i+vec3(0,1,0)),hash31(i+vec3(1,1,0)),f.x),f.y),
-                       mix(mix(hash31(i+vec3(0,0,1)),hash31(i+vec3(1,0,1)),f.x),
-                           mix(hash31(i+vec3(0,1,1)),hash31(i+vec3(1,1,1)),f.x),f.y),f.z);
+          float hash21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+          float noise2(vec2 p){
+            vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+            float a=hash21(i), b=hash21(i+vec2(1.0,0.0));
+            float c=hash21(i+vec2(0.0,1.0)), d=hash21(i+vec2(1.0,1.0));
+            return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
           }
           void main(){
             if(uCoverage<0.015 || uOpticalDepth<0.01) discard;
-            vec3 direction=normalize(vDirection);
-            vec3 p=direction*vec3(5.2,2.7,5.2);
-            p.xz += uWind * (uTime * uWindSpeed * 0.000018);
-            float field=0.58*noise3(p)+0.27*noise3(p*2.05+7.1)+0.15*noise3(p*4.1-3.7);
+            vec2 p=vUv*vec2(18.0,18.0);
+            p += uWind*(uTime*uWindSpeed*0.000035);
+            float field=0.58*noise2(p)+0.27*noise2(p*2.05+7.1)+0.15*noise2(p*4.1-3.7);
             float threshold=mix(0.91,0.36,uCoverage);
             float cloud=smoothstep(threshold,threshold+0.16,field);
             cloud*=smoothstep(0.015,0.11,uCoverage);
+            if(cloud<0.012) discard;
             float daylight=smoothstep(-0.18,0.24,uSunElevation);
-            vec3 lit=mix(vec3(0.035,0.045,0.065),vec3(0.78,0.82,0.86)*uStarColor,daylight);
-            float underside=0.72+0.28*smoothstep(-0.12,0.45,direction.y);
-            vec3 color=lit*underside;
-            float alpha=cloud*(0.18+0.72*clamp(uOpticalDepth,0.0,1.0));
+            vec3 lit=mix(vec3(0.025,0.032,0.048),vec3(0.78,0.82,0.86)*uStarColor,daylight);
+            vec3 color=lit*(0.78+0.22*daylight);
+            float alpha=cloud*(0.16+0.68*clamp(uOpticalDepth,0.0,1.0));
             gl_FragColor=vec4(color,alpha);
           }`
       })
     );
-    this.clouds.name = 'CORE_Procedural_Cloud_Layer';
+    this.clouds.rotation.x = -Math.PI / 2;
+    this.clouds.name = 'CORE_Local_Cloud_Deck';
     this.clouds.renderOrder = 3;
     this.scene.add(this.clouds);
 
@@ -1050,7 +1059,13 @@ export class EnvironmentRuntime {
     this.keepCameraAboveGround();
     this.updateUnderwater();
     this.sky.position.copy(this.camera.position);
-    if (this.clouds) { this.clouds.position.copy(this.camera.position); this.clouds.material.uniforms.uTime.value += deltaSeconds; }
+    if (this.clouds) {
+      const cloudCenterX = Number(this.target?.x ?? this.camera.position.x);
+      const cloudCenterZ = Number(this.target?.z ?? this.camera.position.z);
+      const ground = this.terrain.groundHeightAt(cloudCenterX, cloudCenterZ);
+      this.clouds.position.set(cloudCenterX, ground + this.cloudAltitudeMetres, cloudCenterZ);
+      this.clouds.material.uniforms.uTime.value += deltaSeconds;
+    }
     this.stars.position.copy(this.camera.position);
     this.moonGroup.position.copy(this.camera.position);
     this.systemBodyGroup.position.copy(this.camera.position);
