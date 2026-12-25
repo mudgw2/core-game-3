@@ -17,6 +17,7 @@ require_once __DIR__ . '/app/Modules/Universe/UniverseGenerator.php';
 require_once __DIR__ . '/app/Modules/Universe/CelestialSystemGenerator.php';
 require_once __DIR__ . '/app/Modules/Universe/WorldGenerator.php';
 require_once __DIR__ . '/app/Modules/Universe/WorldEnvironmentProfile.php';
+require_once __DIR__ . '/app/Modules/Universe/PlanetaryEnvironmentBuilder.php';
 require_once __DIR__ . '/app/Modules/Universe/PlanetaryGeographyGenerator.php';
 require_once __DIR__ . '/app/Modules/Universe/PlanetaryTerrainGenerator.php';
 require_once __DIR__ . '/app/Modules/Universe/PlanetaryClimateGenerator.php';
