@@ -73,6 +73,30 @@ function makeStars() {
 }
 makeStars();
 
+// Deterministic, low-contrast galactic backdrop.
+function makeGalaxyBackdrop() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#050810'; ctx.fillRect(0, 0, 1024, 512);
+  const random = seededRandom('CORE-GALACTIC-BAND-V1');
+  for (let i = 0; i < 180; i++) {
+    const x = random() * 1024;
+    const y = 250 + 95 * Math.sin(x / 1024 * Math.PI * 2) + (random() - .5) * 125;
+    const radius = 30 + random() * 110;
+    const rgb = ['52,65,115','78,44,100','31,83,99'][Math.floor(random() * 3)];
+    const gradient = ctx.createRadialGradient(x,y,0,x,y,radius);
+    gradient.addColorStop(0, `rgba(${rgb},.16)`);
+    gradient.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = gradient; ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = texture;
+}
+makeGalaxyBackdrop();
+
 function clearSystem() {
   while (root.children.length) {
     const object = root.children[root.children.length - 1];
@@ -325,19 +349,26 @@ function mapView(level) {
     canvas.width = 512; canvas.height = 384;
     const ctx = canvas.getContext('2d');
     const color = level === 'universe' ? '#a5dfff' : '#ffd39a';
-    ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.strokeStyle = '#50545c'; ctx.fillStyle = '#ffffff';
     if (level === 'universe') {
       const points = Array.from({length: 7}, (_, j) => ({
         x: 65 + j * 62, y: 75 + random() * 190
       }));
-      ctx.lineWidth = 4; ctx.globalAlpha = .75;
+      ctx.lineWidth = 5; ctx.globalAlpha = 1;
       ctx.beginPath();
       points.forEach((p,j) => j ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));
       ctx.stroke();
       ctx.beginPath(); ctx.moveTo(points[1].x,points[1].y); ctx.lineTo(points[4].x,points[4].y); ctx.stroke();
       ctx.globalAlpha = 1;
       points.forEach(p => {
-        ctx.beginPath(); ctx.arc(p.x,p.y,8,0,Math.PI*2); ctx.fill();
+        ctx.beginPath();
+        for (let j = 0; j < 8; j++) {
+          const angle = j * Math.PI / 4 - Math.PI / 2;
+          const radius = j % 2 ? 5 : 16;
+          const x = p.x + Math.cos(angle) * radius, y = p.y + Math.sin(angle) * radius;
+          if (j === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        }
+        ctx.closePath(); ctx.fill();
       });
     } else {
       ctx.translate(256,185);
