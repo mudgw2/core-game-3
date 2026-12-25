@@ -1257,6 +1257,58 @@ export class SphericalTerrainGenerator {
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
     this.cacheVariant=['v'+Number(definition.generator?.version??0),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v2-atmosphere-coast-ice','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
+    // A deterministic, animated cloud-shadow field is evaluated in the terrain
+    // shader, so streamed and cached chunks receive identical moving shadows.
+    this.terrainMaterial.userData.cloudShadowUniforms = {
+      uCloudShadowCoverage: { value: 0 },
+      uCloudShadowStrength: { value: 0 },
+      uCloudShadowTime: { value: 0 },
+      uCloudShadowWind: { value: new THREE.Vector2(1, 0) },
+      uCloudShadowDrift: { value: 0.0 },
+      uCloudShadowOffset: { value: new THREE.Vector2(0, 0) }
+    };
+    this.terrainMaterial.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, this.terrainMaterial.userData.cloudShadowUniforms);
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <common>',
+        '#include <common>\\nvarying vec3 vCoreCloudWorldPosition;'
+      ).replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\\nvCoreCloudWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vCoreCloudWorldPosition;
+        uniform float uCloudShadowCoverage;
+        uniform float uCloudShadowStrength;
+        uniform float uCloudShadowTime;
+        uniform vec2 uCloudShadowWind;
+        uniform float uCloudShadowDrift;
+        uniform vec2 uCloudShadowOffset;
+        float coreCloudHash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+        float coreCloudNoise(vec2 p) {
+          vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+          return mix(mix(coreCloudHash(i),coreCloudHash(i+vec2(1.0,0.0)),f.x),
+                     mix(coreCloudHash(i+vec2(0.0,1.0)),coreCloudHash(i+vec2(1.0,1.0)),f.x),f.y);
+        }`
+      ).replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        if (uCloudShadowStrength > 0.001 && uCloudShadowCoverage > 0.015) {
+          vec2 shadowUv = (vCoreCloudWorldPosition.xz + uCloudShadowOffset
+            - uCloudShadowWind * uCloudShadowTime * uCloudShadowDrift) * 0.00022;
+          float cloudField = 0.58*coreCloudNoise(shadowUv)
+            + 0.27*coreCloudNoise(shadowUv*2.05+7.1)
+            + 0.15*coreCloudNoise(shadowUv*4.1-3.7);
+          float cloudThreshold = mix(0.91,0.36,clamp(uCloudShadowCoverage,0.0,0.96));
+          float cloudMask = smoothstep(cloudThreshold,cloudThreshold+0.16,cloudField);
+          float shadow = 1.0 - cloudMask * uCloudShadowStrength;
+          diffuseColor.rgb *= shadow;
+        }`
+      );
+    };
+    this.terrainMaterial.customProgramCacheKey = () => 'core-cloud-shadow-v1';
     // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
     const waterSettings = {
       shallowColor: '#17191b', deepColor: '#030405', shallowTint: '#111315',
