@@ -1390,10 +1390,10 @@ export class SphericalTerrainGenerator {
     this.terrainMaterial.customProgramCacheKey = () => 'core-cloud-shadow-v1';
     // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
     const waterSettings = {
-      shallowColor: '#17191b', deepColor: '#030405', shallowTint: '#111315',
-      shallowTintStrength: 0, shallowTintDepthEnd: 3, depthColorStart: 0, depthColorEnd: 35,
-      opacityShallow: 0.62, opacityDeep: 0.86, opacityDepthStart: 0.25, opacityDepthEnd: 18,
-      reflectionStrength: 0.65, reflectionDepthStart: 3, reflectionDepthEnd: 14,
+      shallowColor: '#2389a8', deepColor: '#073b63', shallowTint: '#55b9bd',
+      shallowTintStrength: 0.14, shallowTintDepthEnd: 5, depthColorStart: 1, depthColorEnd: 90,
+      opacityShallow: 0.9, opacityDeep: 0.97, opacityDepthStart: 0.25, opacityDepthEnd: 18,
+      reflectionStrength: 0.32, reflectionDepthStart: 3, reflectionDepthEnd: 18,
       waveDistanceStart: 1400, waveDistanceEnd: 4200,
       waveFrequency1: 0.055, waveFrequency2: 0.039, waveFrequency3: 0.022,
       waveSpeed1: 0.82, waveSpeed2: -0.61, waveSpeed3: 0.43,
