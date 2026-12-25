@@ -39,13 +39,13 @@ foreach ($first['bodies'] as $body) {
     }
     $lastOrbit = $body['orbit_au'];
 }
-if (!isset($first['star']['spectral_class'], $first['star']['temperature_k'], $first['star']['mass_solar'])) {
+if (!isset($first['star']['spectral_class'], $first['star']['spectral_subclass'], $first['star']['luminosity_class'], $first['star']['stellar_classification'], $first['star']['temperature_k'], $first['star']['mass_solar'], $first['star']['radius_solar'], $first['star']['luminosity_solar'], $first['star']['estimated_main_sequence_lifetime_gyr'])) {
     throw new RuntimeException('Primary star is missing core stellar properties.');
 }
 if (isset($first['world']['population']) || isset($first['civilization'])) {
     throw new RuntimeException('Natural system prototype must not create a civilization layer.');
 }
-if (!str_contains($first['rules_profile'], 'not yet applied')) {
+if (!isset($first['architecture']['frost_line_au']) || $first['architecture']['frost_line_au'] <= 0) {\n    throw new RuntimeException('Natural-system architecture is missing its frost-line estimate.');\n}\nforeach ($first['bodies'] as $body) {\n    if ($body['orbital_period_days'] <= 0 || $body['hill_sphere_radius_au'] < 0 || $body['eccentricity'] > 0.12) {\n        throw new RuntimeException('Generated planetary orbital parameters are outside expected prototype bounds.');\n    }\n}\nif (!str_contains($first['rules_profile'], 'not yet applied')) {
     throw new RuntimeException('Prototype must not claim Traveller rules have been implemented.');
 }
 
