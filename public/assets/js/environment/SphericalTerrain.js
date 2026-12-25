@@ -694,8 +694,8 @@ export class SphericalTerrainGenerator {
 
   updateStreaming(worldX, worldZ) {
     if (!this.environmentGroup || !this.terrainMaterial) return false;
-    const centerX = Math.floor(worldX / this.chunkWidth);
-    const centerZ = Math.floor(worldZ / this.chunkWidth);
+    const centerX = Math.floor(worldX / this.chunkWidth + 0.5);
+    const centerZ = Math.floor(worldZ / this.chunkWidth + 0.5);
     if (centerX !== this.centerChunkX || centerZ !== this.centerChunkZ) {
       this.scheduleStreaming(centerX, centerZ);
     }
@@ -709,31 +709,11 @@ export class SphericalTerrainGenerator {
     let changed = false;
     const generation = this.cacheGeneration;
 
-    // Restore at most one cached chunk per frame. IndexedDB reads happen in
-    // parallel, while geometry creation remains frame-budgeted.
-    if (this.cacheReadyChunks.size) {
-      const [key, payload] = [...this.cacheReadyChunks.entries()].sort(([a], [b]) => {
-        const [ax, az] = a.split(',').map(Number);
-        const [bx, bz] = b.split(',').map(Number);
-        return (ax - this.centerChunkX) ** 2 + (az - this.centerChunkZ) ** 2
-          - ((bx - this.centerChunkX) ** 2 + (bz - this.centerChunkZ) ** 2);
-      })[0];
-      this.cacheReadyChunks.delete(key);
-      if (this.requiredChunkKeys.has(key) && !this.chunks.has(key)) {
-        const [x, z] = key.split(',').map(Number);
-        if (payload && this.restoreChunk(x, z, payload)) {
-          changed = true;
-        } else {
-          this.createChunk(x, z);
-          this.saveChunkToCache(x, z);
-          createdChunks++;
-          changed = true;
-        }
-      }
-    }
-
-    // Keep several IndexedDB reads in flight instead of serializing all 49.
-    if (this.chunkCache?.enabled && this.cachePlanetId && this.cacheVariant) {
+    // Spend a bounded amount of each frame on nearby terrain. Cache reads
+    // remain asynchronous; never wait for the whole window before progressing.
+    const streamDeadline = streamStarted + 8;
+    const cacheActive = this.chunkCache?.enabled && this.cachePlanetId && this.cacheVariant;
+    if (cacheActive) {
       while (this.cacheLoadsInFlight.size + this.cacheReadyChunks.size < this.maxConcurrentCacheReads && this.pendingChunkKeys.length) {
         const key = this.pendingChunkKeys.shift();
         if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)
@@ -741,16 +721,28 @@ export class SphericalTerrainGenerator {
         const [x, z] = key.split(',').map(Number);
         this.requestCachedChunk(x, z, generation);
       }
-    } else if (!changed && this.pendingChunkKeys.length) {
-      while (this.pendingChunkKeys.length) {
-        const key = this.pendingChunkKeys.shift();
-        if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)) continue;
-        const [x, z] = key.split(',').map(Number);
+    }
+    let workItems = 0;
+    while (workItems < 4 && (workItems === 0 || performance.now() < streamDeadline)) {
+      let key, payload = null;
+      if (cacheActive && this.cacheReadyChunks.size) {
+        [key, payload] = [...this.cacheReadyChunks.entries()].sort(([a], [b]) => {
+          const [ax, az] = a.split(',').map(Number), [bx, bz] = b.split(',').map(Number);
+          return (ax - centerX) ** 2 + (az - centerZ) ** 2 - (bx - centerX) ** 2 - (bz - centerZ) ** 2;
+        })[0];
+        this.cacheReadyChunks.delete(key);
+      } else if (!cacheActive && this.pendingChunkKeys.length) {
+        key = this.pendingChunkKeys.shift();
+      } else break;
+      if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)) continue;
+      const [x, z] = key.split(',').map(Number);
+      if (!(payload && this.restoreChunk(x, z, payload))) {
         this.createChunk(x, z);
+        this.saveChunkToCache(x, z);
         createdChunks++;
-        changed = true;
-        break;
       }
+      changed = true;
+      workItems++;
     }
 
     if (!changed) {
@@ -766,7 +758,7 @@ export class SphericalTerrainGenerator {
 
     // Rebuild the distant horizon only after nearby chunk work has settled.
     // Each LOD ring is also generated on its own frame to avoid a large rebuild spike.
-    if (!changed && !this.cacheLoadsInFlight.size && !this.cacheReadyChunks.size && !this.pendingChunkKeys.length && !this.pendingRemovalKeys.length) {
+    if ((!changed || performance.now() < streamDeadline) && !this.pendingRemovalKeys.length) {
       if (this.pendingDistantCenter && !this.pendingDistantRings.length) {
         // Build replacement horizon rings alongside the old set. The old
         // horizon remains visible until every replacement ring is ready.
