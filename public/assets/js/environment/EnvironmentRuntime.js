@@ -1150,6 +1150,11 @@ export class EnvironmentRuntime {
     // Keep the star, sky, and solar-driven effects synchronized with the
     // advancing simulation clock, not only with manual slider changes.
     this.updateSolarLighting();
+    this.fogRefreshElapsed = (this.fogRefreshElapsed || 0) + deltaSeconds;
+    if (this.fogRefreshElapsed >= 1) {
+      this.fogRefreshElapsed = 0;
+      this.applyFog();
+    }
     this.orbitalEpochSeconds += deltaSeconds * 72;
     this.updateMovement(deltaSeconds);
     this.terrain.update(this.timer.getElapsed());
