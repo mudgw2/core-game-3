@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build:environment": "vite build --config vite.environment.config.js",
-    "build": "npm run build:environment"
+    "build:celestial": "vite build --config vite.celestial.config.js",
+    "build": "npm run build:environment && npm run build:celestial"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
