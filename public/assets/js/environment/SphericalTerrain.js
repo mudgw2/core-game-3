@@ -1343,7 +1343,9 @@ export class SphericalTerrainGenerator {
           float cloudField = 0.58*coreCloudNoise(shadowUv)
             + 0.27*coreCloudNoise(shadowUv*2.05+7.1)
             + 0.15*coreCloudNoise(shadowUv*4.1-3.7);
-          float cloudThreshold = mix(0.91,0.36,clamp(uCloudShadowCoverage,0.0,0.96));
+          // Keep terrain shadows aligned with the empirically calibrated cloud deck.
+          float shadowCoverage = clamp(uCloudShadowCoverage,0.0,0.96);
+          float cloudThreshold = mix(0.91,0.36,shadowCoverage)-0.1853*shadowCoverage;
           float cloudMask = smoothstep(cloudThreshold,cloudThreshold+0.16,cloudField);
           float shadow = 1.0 - cloudMask * uCloudShadowStrength;
           diffuseColor.rgb *= shadow;
