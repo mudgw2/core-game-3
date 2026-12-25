@@ -98,7 +98,7 @@ export class SphericalTerrainGenerator {
         grass: new THREE.Color(0x718b50),
         lowland: new THREE.Color(0x687b45),
         upland: new THREE.Color(0x8b8760),
-        rock: new THREE.Color(0xb0aa98)
+        rock: new THREE.Color(0xc0bcae)
       };
     }
     return this.terrainPalette;
@@ -107,7 +107,7 @@ export class SphericalTerrainGenerator {
   getBiomePalette() {
     if (!this.biomePalette) {
       this.biomePalette = {
-        barren: new THREE.Color(0x817f78),
+        barren: new THREE.Color(0x96958e),
         desert: new THREE.Color(0xc5a36d),
         scrubland: new THREE.Color(0x9a9862),
         grassland: new THREE.Color(0x718b50),
