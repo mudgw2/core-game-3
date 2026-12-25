@@ -30,6 +30,8 @@ final class Bootstrap
             $path = '/dev/avatars';
         } elseif (str_ends_with($scriptName, '/dev/environment/index.php')) {
             $path = '/dev/environment';
+        } elseif (str_ends_with($scriptName, '/dev/celestial/index.php')) {
+            $path = '/dev/celestial';
         } else {
             $base = rtrim(str_replace('\\\\', '/', dirname($scriptName)), '/');
             if ($base !== '' && $base !== '/' && str_starts_with($path, $base)) $path = substr($path, strlen($base));
@@ -62,10 +64,15 @@ final class Bootstrap
             } elseif ($method === 'GET' && $path === '/dev/environment') {
                 header('Content-Type: text/html; charset=utf-8');
                 require $root . '/app/Views/environment-dev.php';
+            } elseif ($method === 'GET' && $path === '/dev/celestial') {
+                header('Content-Type: text/html; charset=utf-8');
+                require $root . '/app/Views/celestial-dev.php';
             } elseif (in_array($method, ['GET', 'POST'], true) && $path === '/water-config.php') {
                 (new WaterConfigController($root))->handle($method);
             } elseif ($method === 'GET' && $path === '/environment-world.php') {
                 (new EnvironmentWorldDataController())->show();
+            } elseif ($method === 'GET' && $path === '/celestial-system.php') {
+                (new CelestialSystemController())->show();
             } elseif ($method === 'GET' && $path === '/roadmap') {
                 (new RoadmapController($root))->show();
             } elseif ($method === 'GET' && $path === '/assets.php') {
