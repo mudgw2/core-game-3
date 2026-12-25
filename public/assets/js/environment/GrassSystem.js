@@ -15,7 +15,8 @@ export class GrassSystem {
     this.loadProgress = 0;
     // Full-resolution grass belongs to the active terrain chunk only.
     // 300k instances matches the supplied Three.js reference demo.
-    this.bladesPerChunk = 300000;
+    this.bladesPerChunk = 150000;
+    this.grassWantedKeys = new Set();
     this.activeChunkKey = null;
 
     this.geometry = this.createBladeGeometry();
@@ -28,9 +29,13 @@ export class GrassSystem {
 
     this.material.onBeforeCompile = shader => {
       shader.uniforms.uGrassTime = { value: this.time };
+      shader.uniforms.uGrassRange = {
+        value: this.terrain.chunkWidth * 0.45
+      };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           uniform float uGrassTime;
+          uniform float uGrassRange;
           attribute vec3 aGrassOffset;
           attribute float aGrassHeight;
           attribute float aGrassWidth;
@@ -49,16 +54,21 @@ export class GrassSystem {
           float gustA = sin(uGrassTime * 1.35 + dot(worldXZ, vec2(0.0041, 0.0033)) + aGrassPhase);
           float gustB = sin(uGrassTime * 0.72 + dot(worldXZ, vec2(-0.0027, 0.0052)) + aGrassPhase * 1.7);
           vec2 wind = vec2(gustA, gustB) * 0.20 + aGrassLean * 0.12;
+          vec3 grassWorld = (modelMatrix * vec4(aGrassOffset, 1.0)).xyz;
+          float grassDistance = distance(grassWorld, cameraPosition);
+          float grassFade = 1.0 - smoothstep(
+            uGrassRange * 0.666667, uGrassRange, grassDistance
+          );
           float bend = aTip * aTip;
-          transformed.x = aGrassOffset.x + bladeXZ.x + wind.x * aGrassHeight * bend;
-          transformed.z = aGrassOffset.z + bladeXZ.y + wind.y * aGrassHeight * bend;
-          transformed.y = aGrassOffset.y + position.y * aGrassHeight;
+          transformed.x = aGrassOffset.x + (bladeXZ.x + wind.x * aGrassHeight * bend) * grassFade;
+          transformed.z = aGrassOffset.z + (bladeXZ.y + wind.y * aGrassHeight * bend) * grassFade;
+          transformed.y = aGrassOffset.y + position.y * aGrassHeight * grassFade;
           vGrassColor = aGrassColor;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           diffuseColor.rgb *= vGrassColor;`);
       this.shader = shader;
     };
-    this.material.customProgramCacheKey = () => 'core-grass-segmented-instanced-wind-v2';
+    this.material.customProgramCacheKey = () => 'core-grass-neighbor-stream-distance-fade-v3';
   }
 
   createBladeGeometry() {
@@ -99,7 +109,8 @@ export class GrassSystem {
 
   createChunk(chunkX, chunkZ) {
     const key = chunkX + ',' + chunkZ;
-    if (!this.enabled || this.chunks.has(key) || this.pendingChunks?.has(key)) return null;
+    if (!this.enabled || !this.grassWantedKeys.has(key) ||
+        this.chunks.has(key) || this.pendingChunks?.has(key)) return null;
 
     const terrainChunk = this.terrain.chunks.get(key);
     if (!terrainChunk) return null;
@@ -153,13 +164,14 @@ export class GrassSystem {
     };
     const palette = [0x496b32, 0x5f813b, 0x739348, 0x879b55, 0x3f602d].map(value => new THREE.Color(value));
     const job = { cancelled: false, cursor: 0, bladeCount: 0, attributes };
-    this.loadProgress = 0;
+    if (this.activeChunkKey === key) this.loadProgress = 0;
     this.pendingChunks ??= new Map();
     this.pendingChunks.set(key, job);
 
     const processBatch = () => {
-      if (job.cancelled || this.pendingChunks.get(key) !== job || this.activeChunkKey !== key) return;
-      const stop = Math.min(count, job.cursor + 12000);
+      if (job.cancelled || this.pendingChunks.get(key) !== job ||
+          !this.grassWantedKeys.has(key)) return;
+      const stop = Math.min(count, job.cursor + 1500);
       for (; job.cursor < stop; job.cursor++) {
         const cell = job.cursor;
         const row = Math.floor(cell / columns);
@@ -167,10 +179,20 @@ export class GrassSystem {
         const x = (col + 0.12 + this.hash(cell, chunkX, 0x1234) * 0.76) * step;
         const z = (row + 0.12 + this.hash(cell, chunkZ, 0x5678) * 0.76) * step;
         const sample = sampleTerrain(x - half, z - half);
-        if (!sample.green) continue;
+        // Terrain positions include planetary curvature. Undo it to
+        // recover elevation relative to sea level for biome eligibility.
+        const sampleWorldX = chunkX * width + x - half;
+        const sampleWorldZ = chunkZ * width + z - half;
+        const rawElevation = sample.y
+          + (sampleWorldX * sampleWorldX + sampleWorldZ * sampleWorldZ)
+            / (2 * this.terrain.planetRadiusMetres);
 
-        const worldX = chunkX * width + x;
-        const worldZ = chunkZ * width + z;
+        // The terrain generator reserves elevations below 3m for
+        // water, beach and the shoreline transition.
+        if (rawElevation < 3 || !sample.green) continue;
+
+        const worldX = chunkX * width + x - half;
+        const worldZ = chunkZ * width + z - half;
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.terrain.planetRadiusMetres);
         const index = job.bladeCount++;
         const roll = this.hash(cell, chunkX + chunkZ, 0xabc1);
@@ -195,7 +217,9 @@ export class GrassSystem {
         attributes.lean[lean + 1] = Math.sin(leanAngle) * leanAmount;
       }
 
-      this.loadProgress = Math.min(0.99, job.cursor / Math.max(1, count));
+      if (this.activeChunkKey === key) {
+        this.loadProgress = Math.min(0.99, job.cursor / Math.max(1, count));
+      }
 
       if (job.cursor < count) {
         requestAnimationFrame(processBatch);
@@ -203,9 +227,10 @@ export class GrassSystem {
       }
 
       this.pendingChunks.delete(key);
-      if (job.cancelled || this.activeChunkKey !== key) return;
+      if (job.cancelled || !this.grassWantedKeys.has(key)) return;
       if (!job.bladeCount) {
-        this.loadProgress = 1;
+        this.chunks.set(key, null);
+        if (this.activeChunkKey === key) this.loadProgress = 1;
         return;
       }
       const bladeCount = job.bladeCount;
@@ -224,29 +249,59 @@ export class GrassSystem {
 
       const mesh = new THREE.Mesh(geometry, this.material);
       mesh.name = 'CORE_Grass_' + key;
-      mesh.position.set(chunkX * width, 0, chunkZ * width);
+      mesh.position.set(chunkX * width - half, 0, chunkZ * width - half);
       mesh.frustumCulled = false;
       this.terrain.environmentGroup.add(mesh);
       this.chunks.set(key, mesh);
-      this.loadProgress = 1;
+      if (this.activeChunkKey === key) this.loadProgress = 1;
     };
 
     requestAnimationFrame(processBatch);
     return null;
   }
   setActiveChunk(chunkX, chunkZ) {
+    if (!this.enabled) return;
+
     const key = chunkX + ',' + chunkZ;
-    if (this.activeChunkKey === key) {
-      if (!this.chunks.has(key) && this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);
-      return;
+    if (this.activeChunkKey !== key) {
+      this.activeChunkKey = key;
+      this.loadProgress = this.chunks.has(key) ? 1 : 0;
+
+      const wanted = new Set();
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          wanted.add((chunkX + dx) + ',' + (chunkZ + dz));
+        }
+      }
+
+      this.grassWantedKeys = wanted;
+      const existing = new Set([
+        ...this.chunks.keys(),
+        ...(this.pendingChunks?.keys() ?? [])
+      ]);
+
+      for (const oldKey of existing) {
+        if (!wanted.has(oldKey)) {
+          const [x, z] = oldKey.split(',').map(Number);
+          this.removeChunk(x, z);
+        }
+      }
     }
-    if (this.activeChunkKey) {
-      const [oldX, oldZ] = this.activeChunkKey.split(',').map(Number);
-      this.removeChunk(oldX, oldZ);
+
+    // Prioritize the player's chunk, then cardinal and diagonal neighbors.
+    const offsets = [
+      [0, 0], [1, 0], [-1, 0], [0, 1], [0, -1],
+      [1, 1], [1, -1], [-1, 1], [-1, -1]
+    ];
+    for (const [dx, dz] of offsets) {
+      const x = chunkX + dx, z = chunkZ + dz;
+      const candidate = x + ',' + z;
+      if (!this.chunks.has(candidate) &&
+          !this.pendingChunks?.has(candidate) &&
+          this.terrain.chunks.has(candidate)) {
+        this.createChunk(x, z);
+      }
     }
-    this.loadProgress = 0;
-    this.activeChunkKey = key;
-    if (this.terrain.chunks.has(key)) this.createChunk(chunkX, chunkZ);
   }
 
   removeChunk(chunkX, chunkZ) {
@@ -257,7 +312,10 @@ export class GrassSystem {
       this.pendingChunks.delete(key);
     }
     const mesh = this.chunks.get(key);
-    if (!mesh) return;
+    if (!mesh) {
+      this.chunks.delete(key);
+      return;
+    }
     this.terrain.environmentGroup?.remove(mesh);
     mesh.geometry.dispose();
     this.chunks.delete(key);
@@ -273,6 +331,7 @@ export class GrassSystem {
     this.pendingChunks?.clear();
     this.activeChunkKey = null;
     for (const mesh of this.chunks.values()) {
+      if (!mesh) continue;
       this.terrain.environmentGroup?.remove(mesh);
       mesh.geometry.dispose();
     }
