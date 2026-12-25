@@ -144,4 +144,12 @@ async function initialize() {
   }
 }
 
+const incoming = new URLSearchParams(window.location.search);
+if (incoming.has('seed') && incoming.has('system') && incoming.has('world')) {
+  document.getElementById('world-seed').value = incoming.get('seed').slice(0, 120);
+  document.getElementById('system-number').value = incoming.get('system');
+  document.getElementById('world-slot').value = incoming.get('world');
+  document.getElementById('test-uwp').value = '';
+  document.getElementById('test-climate-profile').value = '';
+}
 initialize();
