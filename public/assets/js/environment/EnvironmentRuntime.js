@@ -186,7 +186,7 @@ export class EnvironmentRuntime {
           void main(){
             vUv=uv;
             vec3 local=position;
-            local.y -= dot(local.xz,local.xz)/(2.0*uPlanetRadius);
+            local.z -= dot(local.xy,local.xy)/(2.0*uPlanetRadius);
             gl_Position=projectionMatrix*modelViewMatrix*vec4(local,1.0);
           }`,
         fragmentShader: `varying vec2 vUv;
