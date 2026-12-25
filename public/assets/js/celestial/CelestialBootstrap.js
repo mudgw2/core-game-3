@@ -32,6 +32,14 @@ let pitch = 0.34;
 let distance = 210;
 let elapsedDays = 0;
 const AU_SCALE = 23;
+function seededRandom(seed) {
+  let state = 2166136261;
+  for (let i = 0; i < seed.length; i++) state = Math.imul(state ^ seed.charCodeAt(i), 16777619);
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
 
 function resize() {
   const w = canvasRoot.clientWidth || 1, h = canvasRoot.clientHeight || 1;
@@ -45,10 +53,11 @@ resize();
 function makeStars() {
   const count = 2600;
   const positions = new Float32Array(count * 3);
+  const random = seededRandom('CORE-CELESTIAL-BACKGROUND-V1');
   for (let i = 0; i < count; i++) {
-    const radius = 900 + Math.random() * 700;
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
+    const radius = 900 + random() * 700;
+    const theta = random() * Math.PI * 2;
+    const phi = Math.acos(2 * random() - 1);
     positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
     positions[i * 3 + 1] = radius * Math.cos(phi);
     positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
@@ -126,10 +135,11 @@ function addBelt(feature) {
   const outer = feature.outer_au * AU_SCALE;
   const geometry = new THREE.BufferGeometry();
   const positions = [];
+  const random = seededRandom(feature.id);
   for (let i = 0; i < 2400; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const radius = inner + Math.random() * (outer - inner);
-    positions.push(Math.cos(angle) * radius, (Math.random() - .5) * .65, Math.sin(angle) * radius);
+    const angle = random() * Math.PI * 2;
+    const radius = inner + random() * (outer - inner);
+    positions.push(Math.cos(angle) * radius, (random() - .5) * .65, Math.sin(angle) * radius);
   }
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xb4a58e, size: 1.1, transparent: true, opacity: .7 }));
