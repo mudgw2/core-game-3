@@ -727,7 +727,8 @@ export class EnvironmentRuntime {
     this.updateAtmosphericSky(elevation, irradiance);
     this.skyColor.copy(this.starColor).lerp(new THREE.Color(0x7b858d), 0.65);
     const atmosphereCode = this.getAtmosphereCode();
-    this.sunDisc.visible = !this.underwater && (atmosphereCode === 0 || elevation > -0.12);
+    const starDiscAngularRadius = Math.atan2(85 * Math.max(0.01, Number(this.sunDisc.scale.x) || 1), 245000);
+    this.sunDisc.visible = !this.underwater && elevation + Math.sin(starDiscAngularRadius) > 0;
     this.sunDisc.material.color.copy(this.starColor);
     this.stars.material.uniforms.uOpacity.value = atmosphereCode >= 9
       ? 0
