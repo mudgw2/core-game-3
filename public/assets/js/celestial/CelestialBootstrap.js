@@ -296,27 +296,83 @@ function selectBody(data, kind) {
   [...inventory.querySelectorAll('.inventory-item')].forEach(button => button.classList.toggle('active', button.firstChild?.textContent === data.name));
 }
 
-async function generate() {
+const constellationSelect = document.getElementById('celestial-constellation');
+const systemSelect = document.getElementById('celestial-system');
+const generationStatus = document.getElementById('celestial-generation-status');
+let universeData = null;
+let requestVersion = 0;
+let loadedSeed = '';
+function resetSystem() {
+  clearSystem();
+  systemData = null;
+  inventory.replaceChildren();
+  selected.replaceChildren();
+  ['hierarchy-system','hierarchy-star'].forEach(id => document.getElementById(id).textContent = '—');
+  document.getElementById('celestial-coordinate').textContent = 'SELECT A SYSTEM';
+}
+function resetSelect(select, label) {
+  select.replaceChildren(new Option(label, ''));
+}
+async function loadUniverse() {
   const seed = document.getElementById('celestial-seed').value.trim();
-  const system = document.getElementById('celestial-system-number').value;
-  if (!seed) { status.textContent = 'ENTER A UNIVERSE SEED'; return; }
-  status.textContent = 'GENERATING DETERMINISTIC SYSTEM…';
-  document.getElementById('celestial-generation-status').textContent = 'Resolving universe, constellation, star and natural bodies…';
+  const version = ++requestVersion;
+  universeData = null;
+  loadedSeed = '';
+  resetSystem();
+  resetSelect(constellationSelect, 'Select constellation');
+  resetSelect(systemSelect, 'Select system');
+  document.getElementById('hierarchy-universe').textContent = '—';
+  document.getElementById('hierarchy-constellation').textContent = '—';
+  if (!seed) { generationStatus.textContent = 'Enter a universe seed.'; return; }
+  generationStatus.textContent = 'Loading universe…';
   try {
-    const params = new URLSearchParams({ seed, system });
-    const response = await fetch('/core-game-3/celestial-system.php?' + params, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error || 'System generation failed.');
-    buildSystem(body);
-    document.getElementById('celestial-generation-status').textContent = 'Generated ' + body.bodies.length + ' worlds and ' + body.bodies.reduce((n, b) => n + b.moons.length, 0) + ' moons. Same seed and generator version reproduce this system.';
+    const response = await fetch('/core-game-3/celestial-system.php?' + new URLSearchParams({seed, mode:'universe'}), {cache:'no-store'});
+    const data = await response.json();
+    if (version !== requestVersion) return;
+    if (!response.ok) throw new Error(data.error || 'Universe load failed.');
+    universeData = data;
+    loadedSeed = seed;
+    data.constellations.forEach(c => constellationSelect.add(new Option(c.name + ' · ' + c.system_count + ' systems', c.id)));
+    document.getElementById('hierarchy-universe').textContent = data.id;
+    status.textContent = 'UNIVERSE · ' + data.constellation_count + ' CONSTELLATIONS';
+    generationStatus.textContent = 'Select a constellation to browse its systems.';
   } catch (error) {
-    status.textContent = 'GENERATION FAILED';
-    document.getElementById('celestial-generation-status').textContent = error.message;
+    if (version === requestVersion) { status.textContent = 'UNIVERSE LOAD FAILED'; generationStatus.textContent = error.message; }
   }
 }
-
-document.getElementById('celestial-generate').addEventListener('click', generate);
-document.getElementById('celestial-seed').addEventListener('keydown', event => { if (event.key === 'Enter') generate(); });
+constellationSelect.addEventListener('change', () => {
+  ++requestVersion;
+  resetSystem();
+  resetSelect(systemSelect, 'Select system');
+  const c = universeData?.constellations.find(item => item.id === constellationSelect.value);
+  document.getElementById('hierarchy-constellation').textContent = c?.name || '—';
+  if (!c) return;
+  c.systems.forEach(s => {
+    const ordinal = Number(s.name.replace(/^System /, ''));
+    systemSelect.add(new Option(s.name + ' · ' + s.star.spectral_class + ' · ' + s.classification, String(ordinal)));
+  });
+  generationStatus.textContent = 'Select a system to open its detailed view.';
+});
+systemSelect.addEventListener('change', async () => {
+  const version = ++requestVersion;
+  resetSystem();
+  const c = universeData?.constellations.find(item => item.id === constellationSelect.value);
+  const ordinal = systemSelect.value;
+  if (!c || !ordinal || !c.systems.some(s => Number(s.name.replace(/^System /, '')) === Number(ordinal))) return;
+  generationStatus.textContent = 'Loading system…';
+  try {
+    const response = await fetch('/core-game-3/celestial-system.php?' + new URLSearchParams({seed:loadedSeed, system:ordinal}), {cache:'no-store'});
+    const data = await response.json();
+    if (version !== requestVersion) return;
+    if (!response.ok) throw new Error(data.error || 'System generation failed.');
+    buildSystem(data);
+    generationStatus.textContent = 'Loaded ' + data.system.name + ' · ' + data.bodies.length + ' natural worlds.';
+  } catch (error) {
+    if (version === requestVersion) { status.textContent = 'SYSTEM LOAD FAILED'; generationStatus.textContent = error.message; }
+  }
+});
+document.getElementById('celestial-generate').addEventListener('click', loadUniverse);
+document.getElementById('celestial-seed').addEventListener('keydown', event => { if (event.key === 'Enter') loadUniverse(); });
 document.getElementById('celestial-reset-view').addEventListener('click', () => { yaw = .45; pitch = .34; distance = 420; });
 document.getElementById('celestial-labels').addEventListener('change', event => {
   labelsVisible = event.target.checked;
@@ -392,7 +448,7 @@ function animate() {
 }
 animate();
 
-generate();
+loadUniverse();
 window.addEventListener('pagehide', () => {
   renderer.dispose();
   scene.traverse(object => { object.geometry?.dispose?.(); object.material?.dispose?.(); });
