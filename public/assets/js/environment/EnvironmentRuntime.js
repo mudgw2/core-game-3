@@ -382,11 +382,12 @@ export class EnvironmentRuntime {
     // Atmospheric brightness is tied to incoming stellar energy. The square
     // root keeps the response perceptually useful while still dimming faint
     // stars and distant habitable zones substantially.
-    const energy = Math.sqrt(Math.max(0, irradianceRatio)) * daylight;
+    const eclipseTransmission = 1 - THREE.MathUtils.clamp(Number(this.solarEclipseObscuration) || 0, 0, 1);
+    const energy = Math.sqrt(Math.max(0, irradianceRatio)) * daylight * eclipseTransmission;
     if (uniforms.uSkyEnergy) uniforms.uSkyEnergy.value = energy;
     if (uniforms.uSunElevation) uniforms.uSunElevation.value = sunElevation;
     if (this.clouds?.material?.uniforms?.uSunElevation) this.clouds.material.uniforms.uSunElevation.value = sunElevation;
-    if (this.clouds?.material?.uniforms?.uStellarEnergy) this.clouds.material.uniforms.uStellarEnergy.value = Math.sqrt(Math.max(0, irradianceRatio));
+    if (this.clouds?.material?.uniforms?.uStellarEnergy) this.clouds.material.uniforms.uStellarEnergy.value = Math.sqrt(Math.max(0, irradianceRatio)) * eclipseTransmission;
     if (this.clouds?.material?.uniforms?.uStarColor) this.clouds.material.uniforms.uStarColor.value.copy(this.starColor);
     const shadowUniforms = this.terrain?.terrainMaterial?.userData?.cloudShadowUniforms;
     if (shadowUniforms) {
@@ -530,6 +531,50 @@ export class EnvironmentRuntime {
     });
   }
 
+  /**
+   * Fraction of the stellar disc hidden by foreground moons. This is an
+   * apparent-disc calculation: it uses the same sky directions and physical
+   * angular radii as the rendered bodies, rather than an arbitrary eclipse
+   * timer. Multiple overlapping moons are combined conservatively.
+   */
+  getSolarEclipseObscuration(starDirection) {
+    if (!this.moons?.length) return 0;
+    const observerOrbitAu = Math.max(1e-7, Number(this.observerOrbitAu || this.worldData?.world?.orbit_au || 1));
+    const starRadiusKm = Math.max(1, Number(this.systemStarRecord?.radius_solar || 1) * 695700);
+    const starAngularRadius = Math.atan2(starRadiusKm, observerOrbitAu * 149597870.7);
+    if (!(starAngularRadius > 0)) return 0;
+
+    let visibleFraction = 1;
+    for (const moon of this.moons) {
+      const record = moon.userData.moonRecord || {};
+      const moonDirection = moon.position.clone().normalize();
+      const separation = Math.acos(THREE.MathUtils.clamp(starDirection.dot(moonDirection), -1, 1));
+      const moonRadius = Math.max(1, Number(moon.userData.radiusKm || Number(record.diameter_km || 1000) / 2));
+      const moonOrbitRadius = Math.max(1, Number(moon.userData.orbitRadiusKm || 1));
+      const moonAngularRadius = Math.atan2(moonRadius, moonOrbitRadius);
+      if (separation >= starAngularRadius + moonAngularRadius) continue;
+
+      const r = starAngularRadius;
+      const R = moonAngularRadius;
+      let overlapArea = 0;
+      if (separation <= Math.abs(R - r)) {
+        overlapArea = Math.PI * Math.min(R, r) ** 2;
+      } else if (separation < R + r) {
+        const d = separation;
+        const a = Math.acos(THREE.MathUtils.clamp((d * d + r * r - R * R) / (2 * d * r), -1, 1));
+        const b = Math.acos(THREE.MathUtils.clamp((d * d + R * R - r * r) / (2 * d * R), -1, 1));
+        const triangle = 0.5 * Math.sqrt(Math.max(0,
+          (-d + r + R) * (d + r - R) * (d - r + R) * (d + r + R)
+        ));
+        overlapArea = r * r * a + R * R * b - triangle;
+      }
+      const covered = THREE.MathUtils.clamp(overlapArea / (Math.PI * r * r), 0, 1);
+      visibleFraction *= 1 - covered;
+      if (visibleFraction < 0.0001) return 1;
+    }
+    return THREE.MathUtils.clamp(1 - visibleFraction, 0, 1);
+  }
+
   updateMoonPositions() {
     if (!this.moons?.length) return;
     const skyRadius = 245000;
@@ -621,15 +666,18 @@ export class EnvironmentRuntime {
     const daylight = THREE.MathUtils.smoothstep(elevation, -0.16, 0.22);
     const night = 1 - daylight;
     const direction = new THREE.Vector3(Math.cos(angle), Math.max(-0.2, elevation), Math.sin(angle)).normalize();
+    this.updateMoonPositions();
+    this.solarEclipseObscuration = this.getSolarEclipseObscuration(direction);
+    this.solarVisibilityFactor = 1 - this.solarEclipseObscuration;
     this.sun.position.copy(direction).multiplyScalar(5000);
     if (this.terrain?.waterMaterial?.uniforms?.uSunDirection) {
       this.terrain.waterMaterial.uniforms.uSunDirection.value.copy(direction);
     }
     this.sunDisc.position.copy(direction).multiplyScalar(245000);
-    this.sun.intensity = 2.9 * (this.stellarIrradianceRatio || 1) * daylight;
+    this.sun.intensity = 2.9 * (this.stellarIrradianceRatio || 1) * daylight * this.solarVisibilityFactor;
     this.sun.color.copy(this.starColor);
     const irradiance = this.stellarIrradianceRatio || 1;
-    this.hemisphere.intensity = 0.035 + daylight * 1.65 * Math.sqrt(irradiance);
+    this.hemisphere.intensity = 0.035 + daylight * 1.65 * Math.sqrt(irradiance) * (1 - this.solarEclipseObscuration * 0.82);
     this.hemisphere.color.copy(this.starColor);
     this.hemisphere.groundColor.set(0x252b35);
     this.updateAtmosphericSky(elevation, irradiance);
