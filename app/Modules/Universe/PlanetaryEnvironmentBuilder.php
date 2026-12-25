@@ -48,7 +48,6 @@ final class PlanetaryEnvironmentBuilder
         $terrain = (new PlanetaryTerrainGenerator())->generate($world, $geography);
 
         $sections = [
-            'environment' => $environment,
             'geography' => $geography,
             'terrain' => $terrain,
             'climate' => $climate,
