@@ -110,7 +110,7 @@ function addPickable(mesh, data, kind) {
   pickables.push(mesh);
 }
 
-function makeOrbit(radius, color = 0x60717d) {
+function makeOrbit(radius, color = 0x60717d, inclinationDeg = 0) {
   const points = [];
   for (let i = 0; i <= 180; i++) {
     const a = i / 180 * Math.PI * 2;
@@ -118,6 +118,7 @@ function makeOrbit(radius, color = 0x60717d) {
   }
   const geometry = new THREE.BufferGeometry().setFromPoints(points);
   const line = new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.34 }));
+  line.rotation.x = THREE.MathUtils.degToRad(inclinationDeg);
   root.add(line);
 }
 
@@ -193,7 +194,7 @@ function buildSystem(data) {
   });
   data.bodies.forEach((body, index) => {
     const orbitRadius = body.orbit_au * AU_SCALE;
-    makeOrbit(orbitRadius);
+    makeOrbit(orbitRadius, 0x60717d, body.inclination_deg || 0);
     const group = new THREE.Group();
     root.add(group);
     const geometry = new THREE.SphereGeometry(Math.max(.75, body.visual_radius * 7), 32, 24);
@@ -362,7 +363,10 @@ function animate() {
     const z = orbitRadius * Math.sqrt(1 - e * e) * Math.sin(eccentric);
     const inclination = THREE.MathUtils.degToRad(body.inclination_deg || 0);
     group.position.set(x - orbitRadius, z * Math.sin(inclination), z * Math.cos(inclination));
-    moonPivots.forEach((pivot, moonIndex) => { pivot.rotation.y += delta * (0.2 + moonIndex * .08); });
+    moonPivots.forEach((pivot, moonIndex) => {
+      const moonPeriod = Math.max(0.05, 2.2 + moonIndex * 1.7);
+      pivot.rotation.y = elapsedDays / moonPeriod * Math.PI * 2;
+    });
   });
   const horizontal = Math.cos(pitch) * distance;
   camera.position.set(Math.sin(yaw) * horizontal, Math.sin(pitch) * distance, Math.cos(yaw) * horizontal);
