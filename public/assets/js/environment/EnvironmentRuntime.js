@@ -379,6 +379,28 @@ export class EnvironmentRuntime {
     if (this.clouds?.material?.uniforms?.uSunElevation) this.clouds.material.uniforms.uSunElevation.value = sunElevation;
     if (this.clouds?.material?.uniforms?.uStellarEnergy) this.clouds.material.uniforms.uStellarEnergy.value = Math.sqrt(Math.max(0, irradianceRatio));
     if (this.clouds?.material?.uniforms?.uStarColor) this.clouds.material.uniforms.uStarColor.value.copy(this.starColor);
+    const shadowUniforms = this.terrain?.terrainMaterial?.userData?.cloudShadowUniforms;
+    if (shadowUniforms) {
+      const cloudModel = this.cloudModel || {};
+      const coverage = THREE.MathUtils.clamp(Number(cloudModel.coverage_fraction) || 0, 0, 0.96);
+      const daylightEnergy = Math.sqrt(Math.max(0, irradianceRatio)) * daylight;
+      shadowUniforms.uCloudShadowCoverage.value = coverage;
+      shadowUniforms.uCloudShadowStrength.value = Math.min(0.62, 0.48 * Math.sqrt(coverage))
+        * THREE.MathUtils.smoothstep(daylightEnergy, 0.015, 0.16);
+      shadowUniforms.uCloudShadowTime.value = this.orbitalEpochSeconds || 0;
+      shadowUniforms.uCloudShadowDrift.value = Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) * 0.00028;
+      shadowUniforms.uCloudShadowWind.value.set(
+        Math.cos(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0)),
+        Math.sin(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0))
+      );
+      const sunDirection = this.sun?.position;
+      const sunY = Math.max(0.08, Number(sunDirection?.y || 0.08));
+      const altitude = Math.max(250, Number(this.cloudAltitudeMetres || 2500));
+      shadowUniforms.uCloudShadowOffset.value.set(
+        -Number(sunDirection?.x || 0) / sunY * altitude,
+        -Number(sunDirection?.z || 0) / sunY * altitude
+      );
+    }
     if (uniforms.uStarTint) uniforms.uStarTint.value.copy(this.starColor);
     const compositionTint = atmosphereProfile.composition?.visual_tint_rgb;
     if (uniforms.uCompositionTint && Array.isArray(compositionTint) && compositionTint.length === 3) {
@@ -1070,6 +1092,8 @@ export class EnvironmentRuntime {
       const ground = this.terrain.groundHeightAt(cloudCenterX, cloudCenterZ);
       this.clouds.position.set(cloudCenterX, ground + this.cloudAltitudeMetres, cloudCenterZ);
       this.clouds.material.uniforms.uTime.value += deltaSeconds;
+      const shadowUniforms = this.terrain?.terrainMaterial?.userData?.cloudShadowUniforms;
+      if (shadowUniforms) shadowUniforms.uCloudShadowTime.value += deltaSeconds;
     }
     this.stars.position.copy(this.camera.position);
     this.moonGroup.position.copy(this.camera.position);
