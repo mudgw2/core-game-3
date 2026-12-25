@@ -8,7 +8,7 @@ $config = require dirname(__DIR__, 2) . '/config/app.php';
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Universe &amp; Celestial Workbench</title>
 <link rel="stylesheet" href="/core-game-3/public/assets/css/celestial-dev.css?v=20261225-02">
-<script type="module" src="/core-game-3/public/assets/build/celestial/celestial.js?v=20261225-05"></script>
+<script type="module" src="/core-game-3/public/assets/build/celestial/celestial.js?v=20261225-06"></script>
 </head>
 <body>
 <main class="celestial-shell">
@@ -29,8 +29,12 @@ $config = require dirname(__DIR__, 2) . '/config/app.php';
 <h2>Generation</h2>
 <label>Universe seed<input id="celestial-seed" value="1337" maxlength="120"></label>
 <button id="celestial-generate" class="primary-button" type="button">Load universe</button>
+<button id="celestial-universe-view" class="secondary-button" type="button">Universe map</button>
+<button id="celestial-constellation-view" class="secondary-button" type="button">Constellation map</button>
 <label>Constellation<select id="celestial-constellation"><option value="">Select constellation</option></select></label>
 <label>Star system<select id="celestial-system"><option value="">Select system</option></select></label>
+<label>World<select id="celestial-world"><option value="">Select world</option></select></label>
+<a id="celestial-open-world" class="secondary-button" hidden>Open selected world in Environment Lab →</a>
 <p id="celestial-generation-status" class="muted">Awaiting system generation.</p>
 </section>
 <section class="panel-section">
@@ -50,7 +54,7 @@ $config = require dirname(__DIR__, 2) . '/config/app.php';
 <h2>Selected body</h2>
 <div id="celestial-selected"><p class="muted">Select a star, planet, moon, or belt.</p></div>
 </section>
-<footer class="panel-footer"><span id="celestial-rules-profile">RULE PROFILE · CORE PROTOTYPE</span><a href="/core-game-3/dev/environment/">OPEN PLANETARY ENVIRONMENT →</a></footer>
+<footer class="panel-footer"><span id="celestial-rules-profile">RULE PROFILE · CORE PROTOTYPE</span><a href="/core-game-3/dev/environment/">ENVIRONMENT LAB →</a></footer>
 </aside>
 </main>
 <script type="module">
