@@ -163,6 +163,81 @@ export class EnvironmentRuntime {
       return mesh;
     });
     this.scene.add(this.moonGroup);
+
+    // Consume the same canonical system model used by the celestial workbench.
+    const celestial = this.worldData?.celestial || {};
+    this.systemStarRecord = celestial.star || this.worldData?.system?.star || {};
+    this.systemBodyRecords = Array.isArray(celestial.bodies) ? celestial.bodies : [];
+    this.systemBodyGroup = new THREE.Group();
+    this.systemBodyGroup.name = 'CORE_System_Bodies';
+    this.systemBodies = this.systemBodyRecords
+      .filter(record => record && record.id !== this.worldData?.world?.id)
+      .map((record, index) => {
+        const visual = Number(record.visual_radius || 0.12);
+        const radius = THREE.MathUtils.clamp(245000 * Math.tan(THREE.MathUtils.degToRad(0.035 + visual * 0.08)), 55, 900);
+        const mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(radius, 20, 12),
+          new THREE.MeshStandardMaterial({
+            color: new THREE.Color(record.color_hex || '#9aa5ad'),
+            roughness: 0.94, metalness: 0, emissive: 0x000000
+          })
+        );
+        mesh.name = 'CORE_System_Body_' + String(record.name || index + 1).replace(/[^a-z0-9_-]/gi, '_');
+        mesh.userData.systemBodyRecord = record;
+        this.systemBodyGroup.add(mesh);
+        return mesh;
+      });
+    this.scene.add(this.systemBodyGroup);
+    const spectralColors = { O: 0x9bbcff, B: 0xb8ceff, A: 0xe1e9ff, F: 0xfff2dc, G: 0xfff0bd, K: 0xffd0a1, M: 0xff9a78 };
+    const spectral = String(this.systemStarRecord.spectral_class || 'G').charAt(0).toUpperCase();
+    this.starColor = new THREE.Color(spectralColors[spectral] || 0xfff0bd);
+    this.sunDisc.material.color.copy(this.starColor);
+    this.sun.color.copy(this.starColor);
+    this.orbitalEpochSeconds = 0;
+    this.worldOrbitalPhase = this.seedPhase(String(this.worldData?.world?.seed || this.worldData?.world?.id || 'CORE'));
+  }
+
+  seedPhase(seed) {
+    let hash = 2166136261;
+    for (let i = 0; i < seed.length; i++) hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619);
+    return ((hash >>> 0) / 4294967296) * Math.PI * 2;
+  }
+
+  updateSystemBodyPositions() {
+    if (!this.systemBodies) return;
+    const skyRadius = 245000;
+    const elapsedHours = this.orbitalEpochSeconds / 3600;
+    const worldAngle = this.worldOrbitalPhase + elapsedHours / 24 * Math.PI * 2;
+    const worldOrbit = new THREE.Vector3(Math.cos(worldAngle), 0, Math.sin(worldAngle));
+    const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (this.dayTime / 24) * Math.PI * 2);
+    const starDirection = worldOrbit.clone().negate().applyQuaternion(rotation).normalize();
+    this.sunDisc.position.copy(starDirection).multiplyScalar(skyRadius);
+    this.sun.position.copy(starDirection).multiplyScalar(5000);
+    this.sun.target.position.set(0, 0, 0);
+    this.sun.target.updateMatrixWorld();
+    if (this.terrain?.waterMaterial?.uniforms?.uSunDirection) {
+      this.terrain.waterMaterial.uniforms.uSunDirection.value.copy(starDirection);
+    }
+
+    const observerRecord = this.systemBodyRecords.find(record => record.id === this.worldData?.world?.id);
+    const observerOrbitAu = Math.max(0.05, Number(observerRecord?.orbit_au || 1));
+    this.systemBodies.forEach((mesh, index) => {
+      const record = mesh.userData.systemBodyRecord || {};
+      const periodHours = Math.max(1, Number(record.orbital_period_days || 365.25) * 24);
+      const angle = this.seedPhase(String(record.id || index)) + elapsedHours / periodHours * Math.PI * 2;
+      const inclination = THREE.MathUtils.degToRad(Number(record.inclination_deg || 0));
+      const orbitAu = Math.max(0.05, Number(record.orbit_au || 1));
+      const bodyPosition = new THREE.Vector3(
+        Math.cos(angle) * Math.cos(inclination) * orbitAu,
+        Math.sin(inclination) * Math.sin(angle) * orbitAu,
+        Math.sin(angle) * Math.cos(inclination) * orbitAu
+      );
+      const observerPosition = worldOrbit.clone().multiplyScalar(observerOrbitAu);
+      const relative = bodyPosition.sub(observerPosition);
+      if (relative.lengthSq() < 1e-8) relative.set(1, 0, 0);
+      relative.applyQuaternion(rotation).normalize();
+      mesh.position.copy(relative).multiplyScalar(skyRadius);
+    });
   }
 
   updateMoonPositions() {
@@ -173,13 +248,15 @@ export class EnvironmentRuntime {
       const period = Math.max(1, Number(record.orbital_period_hours || 48));
       const phase = THREE.MathUtils.degToRad(Number(record.phase_degrees || 0));
       const inclination = THREE.MathUtils.degToRad(Number(record.inclination_degrees || 0));
-      const angle = phase + (this.dayTime / period) * Math.PI * 2;
+      const angle = phase + (this.orbitalEpochSeconds / 3600 / period) * Math.PI * 2;
       const horizontal = Math.cos(inclination);
       const direction = new THREE.Vector3(
         Math.cos(angle) * horizontal,
         Math.sin(angle) * horizontal,
         Math.sin(inclination) * Math.sin(angle)
       ).normalize();
+      const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (this.dayTime / 24) * Math.PI * 2);
+      direction.applyQuaternion(rotation).normalize();
       moon.position.copy(direction).multiplyScalar(skyRadius);
     });
   }
@@ -638,6 +715,7 @@ export class EnvironmentRuntime {
     const deltaSeconds = Math.min(frameElapsedMs / 1000, 0.05);
     this.lastFrameTime = now;
     this.timer.update();
+    this.orbitalEpochSeconds += deltaSeconds * 60;
     this.updateMovement(deltaSeconds);
     this.terrain.update(this.timer.getElapsed());
     const terrainShifted = this.terrain.updateStreaming(this.target.x, this.target.z);
@@ -653,6 +731,9 @@ export class EnvironmentRuntime {
     this.sky.position.copy(this.camera.position);
     this.stars.position.copy(this.camera.position);
     this.moonGroup.position.copy(this.camera.position);
+    this.systemBodyGroup.position.copy(this.camera.position);
+    this.updateMoonPositions();
+    this.updateSystemBodyPositions();
     this.updateWaterReflection(deltaSeconds);
     this.renderer.render(this.scene, this.camera);
     this.recordPerformance(now, frameElapsedMs);
@@ -766,6 +847,8 @@ export class EnvironmentRuntime {
     this.stars?.geometry.dispose(); this.stars?.material.dispose();
     this.moons?.forEach(moon => { moon.geometry.dispose(); moon.material.dispose(); });
     this.moonGroup?.clear();
+    this.systemBodyGroup?.traverse(obj => { if (obj.isMesh) { obj.geometry?.dispose(); obj.material?.dispose(); } });
+    this.systemBodyGroup?.clear();
     this.reflectionTarget?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
