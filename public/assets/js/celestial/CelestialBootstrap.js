@@ -93,22 +93,36 @@ function clearSystem() {
   bodyLabels.length = 0;
 }
 
-function addBodyLabel(parent, text) {
+function addBodyLabel(parent, text, moons = null) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512; canvas.height = 64;
+  canvas.width = 768;
+  const lines = moons === null ? [] : moons.map(moon => moon.name);
+  canvas.height = moons === null ? 80 : 104 + Math.max(1, lines.length) * 44;
   const ctx = canvas.getContext('2d');
-  ctx.font = '600 34px Inter, Arial, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#e6e8e8';
-  ctx.shadowColor = 'rgba(0,0,0,.85)';
-  ctx.shadowBlur = 5;
-  ctx.fillText(text, 256, 32, 496);
+  if (moons !== null) {
+    ctx.fillStyle = 'rgba(13, 19, 28, .94)';
+    ctx.fillRect(12, 4, 744, canvas.height - 8);
+    ctx.strokeStyle = 'rgba(180, 192, 205, .65)';
+    ctx.lineWidth = 3; ctx.strokeRect(12, 4, 744, canvas.height - 8);
+  }
+  ctx.fillStyle = '#f4f4f1';
+  ctx.font = '600 40px Inter, Arial, sans-serif';
+  ctx.fillText(text, 384, moons === null ? 40 : 48, 700);
+  if (moons !== null) {
+    ctx.fillStyle = '#c7d2df';
+    ctx.font = '500 30px Inter, Arial, sans-serif';
+    const rows = lines.length ? lines : ['No moons'];
+    rows.forEach((line, i) => ctx.fillText(line, 384, 112 + i * 44, 690));
+  }
   const texture = new THREE.CanvasTexture(canvas);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, sizeAttenuation: true }));
-  sprite.scale.set(5.5, 0.69, 1);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false }));
+  sprite.scale.set(moons === null ? 8 : 12, (moons === null ? 8 : 12) * canvas.height / canvas.width, 1);
+  sprite.renderOrder = 10;
   root.add(sprite);
   sprite.visible = labelsVisible;
-  bodyLabels.push({ sprite, target: parent });
+  bodyLabels.push({ sprite, target: parent, worldSign: moons !== null });
   return sprite;
 }
 
@@ -217,7 +231,7 @@ function buildSystem(data) {
     group.add(planet);
     planet.position.set(orbitRadius, 0, 0);
     planet.name = body.name;
-    addBodyLabel(planet, body.name + ' · ' + body.type.replace('_', ' '));
+    addBodyLabel(planet, body.name, body.moons);
     addPickable(planet, body, body.type.toUpperCase().replace('_', ' '));
     const moonPivots = [];
     body.moons.forEach(moon => {
@@ -231,7 +245,6 @@ function buildSystem(data) {
       const moonOrbit = (1.1 + moon.orbit_visual) * Math.max(1.5, body.visual_radius * 7);
       moonMesh.position.set(moonOrbit, 0, 0);
       pivot.add(moonMesh);
-      addBodyLabel(moonMesh, moon.name);
       addPickable(moonMesh, { ...moon, parent: body.name }, 'MOON');
       moonPivots.push(pivot);
     });
@@ -597,9 +610,16 @@ function animate(timestamp) {
       pivot.rotation.y = elapsedDays / moonPeriod * Math.PI * 2;
     });
   });
-  bodyLabels.forEach(({ sprite, target }) => {
+  bodyLabels.forEach(({ sprite, target, worldSign }) => {
     target.getWorldPosition(sprite.position);
-    sprite.position.y += target.isGroup ? -6 : (target === root ? 0 : 1.4);
+    if (worldSign) {
+      // Offset in camera space so the sign stays below the world on screen.
+      const radius = target.geometry?.parameters?.radius || 1;
+      const down = new THREE.Vector3(0, -1, 0).applyQuaternion(camera.quaternion);
+      sprite.position.addScaledVector(down, radius + 2 + sprite.scale.y / 2);
+    } else {
+      sprite.position.y += target.isGroup ? -6 : (target === root ? 0 : 1.4);
+    }
   });
   const horizontal = Math.cos(pitch) * distance;
   camera.position.set(Math.sin(yaw) * horizontal, Math.sin(pitch) * distance, Math.cos(yaw) * horizontal);
