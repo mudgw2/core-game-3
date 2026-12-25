@@ -54,6 +54,7 @@ export class SphericalTerrainGenerator {
     this.pendingChunkKeys = [];
     this.pendingRemovalKeys = [];
     this.requiredChunkKeys = new Set();
+    this.coverageChunks = new Map();
     this.pendingDistantCenter = null;
     this.pendingDistantRings = [];
     this.pendingDistantPreviousGroups = [];
@@ -656,6 +657,16 @@ export class SphericalTerrainGenerator {
     // usable before the outer edge of the streaming window.
     missing.sort((a, b) => a.distance - b.distance);
     this.pendingChunkKeys = missing.map(item => item.key);
+    // A cheap surface must exist even while cache reads or detailed builds wait.
+    for (const { key } of missing) {
+      if (!this.coverageChunks.has(key)) {
+        const [x, z] = key.split(',').map(Number);
+        this.createCoverageChunk(x, z);
+      }
+    }
+    for (const [key] of this.coverageChunks) {
+      if (!this.requiredChunkKeys.has(key)) this.removeCoverageChunk(key);
+    }
     this.pendingRemovalKeys = [...this.chunks.keys()]
       .filter(key => !this.requiredChunkKeys.has(key))
       .sort((a, b) => {
@@ -676,6 +687,41 @@ export class SphericalTerrainGenerator {
       this.pendingDistantRings = [];
     }
     this.shorelineDiagnosticPending = true;
+  }
+
+  createCoverageChunk(x, z) {
+    const key = x + ',' + z;
+    if (!this.environmentGroup || !this.terrainMaterial || this.coverageChunks.has(key)) return;
+    const n = 12, width = this.chunkWidth;
+    const geometry = new THREE.PlaneGeometry(width, width, n, n);
+    geometry.rotateX(-Math.PI / 2);
+    const pos = geometry.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const color = new THREE.Color(), palette = this.getTerrainPalette();
+    for (let i = 0; i < pos.count; i++) {
+      const wx = x * width + pos.getX(i), wz = z * width + pos.getZ(i);
+      const h = this.sampleHeight(wx, wz);
+      const curvature = (wx * wx + wz * wz) / (2 * this.planetRadiusMetres);
+      pos.setY(i, Math.max(0, h) - curvature - 2);
+      if (h < 0) color.set(0x327c9b);
+      else this.setTerrainColor(h, color, palette, wx, wz);
+      colors.set([color.r, color.g, color.b], i * 3);
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, this.terrainMaterial);
+    mesh.name = 'CORE_Coverage_' + key;
+    mesh.position.set(x * width, 0, z * width);
+    this.environmentGroup.add(mesh);
+    this.coverageChunks.set(key, mesh);
+  }
+
+  removeCoverageChunk(key) {
+    const mesh = this.coverageChunks.get(key);
+    if (!mesh) return;
+    this.environmentGroup?.remove(mesh);
+    mesh.geometry.dispose();
+    this.coverageChunks.delete(key);
   }
 
   removeChunk(key) {
@@ -741,6 +787,7 @@ export class SphericalTerrainGenerator {
         this.saveChunkToCache(x, z);
         createdChunks++;
       }
+      this.removeCoverageChunk(key);
       changed = true;
       workItems++;
     }
