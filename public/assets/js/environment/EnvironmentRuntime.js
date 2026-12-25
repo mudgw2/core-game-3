@@ -152,6 +152,66 @@ export class EnvironmentRuntime {
     this.stars.renderOrder = 1;
     this.scene.add(this.stars);
 
+    // Seeded cloud shell: a procedural sky-space layer whose coverage, scale,
+    // and drift come from the world's climate record. It is a visual baseline,
+    // not a claim of fully simulated meteorology.
+    const cloudModel = this.worldData?.climate?.parameters?.cloud_model || {};
+    this.cloudModel = cloudModel;
+    this.clouds = new THREE.Mesh(
+      new THREE.SphereGeometry(244500, 64, 32),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+        uniforms: {
+          uTime: { value: 0 },
+          uCoverage: { value: THREE.MathUtils.clamp(Number(cloudModel.coverage_fraction) || 0, 0, 0.96) },
+          uOpticalDepth: { value: THREE.MathUtils.clamp(Number(cloudModel.optical_depth) || 0, 0, 1.5) },
+          uWind: { value: new THREE.Vector2(
+            Math.cos(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0)),
+            Math.sin(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0))
+          ) },
+          uWindSpeed: { value: Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) },
+          uSunElevation: { value: 0.2 },
+          uStarColor: { value: new THREE.Color(1, 0.92, 0.78) }
+        },
+        vertexShader: `varying vec3 vDirection;
+          void main(){ vDirection=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        fragmentShader: `varying vec3 vDirection;
+          uniform float uTime; uniform float uCoverage; uniform float uOpticalDepth;
+          uniform vec2 uWind; uniform float uWindSpeed; uniform float uSunElevation; uniform vec3 uStarColor;
+          float hash31(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+          float noise3(vec3 p){
+            vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+            return mix(mix(mix(hash31(i),hash31(i+vec3(1,0,0)),f.x),
+                           mix(hash31(i+vec3(0,1,0)),hash31(i+vec3(1,1,0)),f.x),f.y),
+                       mix(mix(hash31(i+vec3(0,0,1)),hash31(i+vec3(1,0,1)),f.x),
+                           mix(hash31(i+vec3(0,1,1)),hash31(i+vec3(1,1,1)),f.x),f.y),f.z);
+          }
+          void main(){
+            if(uCoverage<0.015 || uOpticalDepth<0.01) discard;
+            vec3 direction=normalize(vDirection);
+            vec3 p=direction*vec3(5.2,2.7,5.2);
+            p.xz += uWind * (uTime * uWindSpeed * 0.000018);
+            float field=0.58*noise3(p)+0.27*noise3(p*2.05+7.1)+0.15*noise3(p*4.1-3.7);
+            float threshold=mix(0.91,0.36,uCoverage);
+            float cloud=smoothstep(threshold,threshold+0.16,field);
+            cloud*=smoothstep(0.015,0.11,uCoverage);
+            float daylight=smoothstep(-0.18,0.24,uSunElevation);
+            vec3 lit=mix(vec3(0.035,0.045,0.065),vec3(0.78,0.82,0.86)*uStarColor,daylight);
+            float underside=0.72+0.28*smoothstep(-0.12,0.45,direction.y);
+            vec3 color=lit*underside;
+            float alpha=cloud*(0.18+0.72*clamp(uOpticalDepth,0.0,1.0));
+            gl_FragColor=vec4(color,alpha);
+          }`
+      })
+    );
+    this.clouds.name = 'CORE_Procedural_Cloud_Layer';
+    this.clouds.renderOrder = 3;
+    this.scene.add(this.clouds);
+
     // Render only deterministic moon records supplied by CORE's WorldGenerator.
     this.moonGroup = new THREE.Group();
     this.moonGroup.name = 'CORE_World_Moons';
@@ -303,6 +363,7 @@ export class EnvironmentRuntime {
     const energy = Math.sqrt(Math.max(0, irradianceRatio)) * daylight;
     if (uniforms.uSkyEnergy) uniforms.uSkyEnergy.value = energy;
     if (uniforms.uSunElevation) uniforms.uSunElevation.value = sunElevation;
+    if (this.clouds?.material?.uniforms?.uSunElevation) this.clouds.material.uniforms.uSunElevation.value = sunElevation;
     if (uniforms.uStarTint) uniforms.uStarTint.value.copy(this.starColor);
     const compositionTint = atmosphereProfile.composition?.visual_tint_rgb;
     if (uniforms.uCompositionTint && Array.isArray(compositionTint) && compositionTint.length === 3) {
@@ -449,6 +510,7 @@ export class EnvironmentRuntime {
 
   setTimeOfDay(hour) {
     this.dayTime = THREE.MathUtils.clamp(hour,0,24);
+    if (this.clouds?.material?.uniforms?.uSunElevation) this.clouds.material.uniforms.uSunElevation.value = Math.sin((this.dayTime / 24) * Math.PI * 2 - Math.PI / 2);
     const angle = (this.dayTime / 24) * Math.PI * 2 - Math.PI / 2;
     const elevation = Math.sin(angle);
     const daylight = THREE.MathUtils.smoothstep(elevation,-0.16,0.22);
@@ -716,6 +778,7 @@ export class EnvironmentRuntime {
     // An airless world has no atmospheric sky dome at all: show a black
     // vacuum backdrop while leaving celestial objects visible.
     if (this.sky) this.sky.visible = atmosphereCode > 0 && !this.underwater;
+    if (this.clouds) this.clouds.visible = atmosphereCode > 0 && !this.underwater && Number(this.cloudModel?.coverage_fraction || 0) > 0.015;
     this.scene.background = this.underwater
       ? new THREE.Color(0x0b3549)
       : (atmosphereCode === 0 ? new THREE.Color(0x000000) : null);
@@ -985,6 +1048,7 @@ export class EnvironmentRuntime {
     this.keepCameraAboveGround();
     this.updateUnderwater();
     this.sky.position.copy(this.camera.position);
+    if (this.clouds) { this.clouds.position.copy(this.camera.position); this.clouds.material.uniforms.uTime.value += deltaSeconds; }
     this.stars.position.copy(this.camera.position);
     this.moonGroup.position.copy(this.camera.position);
     this.systemBodyGroup.position.copy(this.camera.position);
@@ -1099,6 +1163,7 @@ export class EnvironmentRuntime {
     }
     this.terrain.dispose();
     this.sky?.geometry.dispose(); this.sky?.material.dispose();
+    this.clouds?.geometry.dispose(); this.clouds?.material.dispose();
     this.sunDisc?.geometry.dispose(); this.sunDisc?.material.dispose();
     this.stars?.geometry.dispose(); this.stars?.material.dispose();
     this.moons?.forEach(moon => { moon.geometry.dispose(); moon.material.dispose(); });
