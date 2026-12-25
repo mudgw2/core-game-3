@@ -154,7 +154,7 @@ export class EnvironmentRuntime {
         new THREE.SphereGeometry(visualRadius, 24, 16),
         new THREE.MeshStandardMaterial({
           color: 0xbfc2c5, roughness: 1, metalness: 0,
-          emissive: 0x17191d, emissiveIntensity: 0.18
+          emissive: 0x000000, emissiveIntensity: 0
         })
       );
       mesh.name = 'CORE_' + String(record.name || ('Moon ' + (index + 1))).replace(/[^a-z0-9_-]/gi, '_');
@@ -207,12 +207,12 @@ export class EnvironmentRuntime {
     if (!this.systemBodies) return;
     const skyRadius = 245000;
     const elapsedHours = this.orbitalEpochSeconds / 3600;
-    const worldAngle = this.worldOrbitalPhase + elapsedHours / 24 * Math.PI * 2;
+    const worldAngle = this.worldOrbitalPhase;
     const worldOrbit = new THREE.Vector3(Math.cos(worldAngle), 0, Math.sin(worldAngle));
-    const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (this.dayTime / 24) * Math.PI * 2);
+    const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (this.dayTime / 24) * Math.PI * 2);
     const starDirection = worldOrbit.clone().negate().applyQuaternion(rotation).normalize();
-    this.sunDisc.position.copy(starDirection).multiplyScalar(skyRadius);
-    this.sun.position.copy(starDirection).multiplyScalar(5000);
+    this.sunDisc.position.copy(this.camera.position).addScaledVector(starDirection, skyRadius);
+    this.sun.position.copy(this.camera.position).addScaledVector(starDirection, 5000);
     this.sun.target.position.set(0, 0, 0);
     this.sun.target.updateMatrixWorld();
     if (this.terrain?.waterMaterial?.uniforms?.uSunDirection) {
@@ -255,7 +255,7 @@ export class EnvironmentRuntime {
         Math.sin(angle) * horizontal,
         Math.sin(inclination) * Math.sin(angle)
       ).normalize();
-      const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (this.dayTime / 24) * Math.PI * 2);
+      const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (this.dayTime / 24) * Math.PI * 2);
       direction.applyQuaternion(rotation).normalize();
       moon.position.copy(direction).multiplyScalar(skyRadius);
     });
