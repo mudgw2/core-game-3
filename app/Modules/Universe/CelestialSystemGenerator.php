@@ -130,7 +130,11 @@ final class CelestialSystemGenerator
             $inclination = $this->value($bodySeed, 'inclination', 0, 35) / 10;
             $periodYears = sqrt(pow($orbit, 3) / max(0.0001, $star['mass_solar']));
             $equilibrium = 278.5 * pow(max(0.0001, $star['luminosity_solar']), 0.25) / sqrt($orbit);
-            $planetMassEarth = ($radius / 6371) ** 2.7 * ($kind === 'gas_giant' ? 90 : ($kind === 'ice_giant' ? 14 : 1));
+            $planetMassEarth = match ($kind) {
+                'gas_giant' => 40 + $this->value($bodySeed, 'mass-earth', 0, 260),
+                'ice_giant' => 10 + $this->value($bodySeed, 'mass-earth', 0, 15),
+                default => min(20, pow($radius / 6371, 2.7)),
+            };
             $hillAu = $orbit * (1 - $eccentricity) * pow(($planetMassEarth * 3.003e-6) / (3 * max(0.0001, $star['mass_solar'])), 1 / 3);
             $moonCount = $kind === 'terrestrial'
                 ? $this->value($bodySeed, 'moon-count', 0, 2)
@@ -144,6 +148,7 @@ final class CelestialSystemGenerator
                     'name' => 'Moon ' . ($i + 1) . '.' . ($m + 1),
                     'radius_km' => $this->value($moonSeed, 'radius', 250, 2400),
                     'orbit_hill_fraction' => round(0.08 + $m * 0.055, 3),
+                    'orbit_visual' => 0.68 + $m * 0.24,
                     'visual_radius' => 0.025 + $this->value($moonSeed, 'visual-radius', 0, 30) / 1000,
                     'color_hex' => '#b9c0c1',
                 ];
