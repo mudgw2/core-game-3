@@ -364,6 +364,7 @@ export class SphericalTerrainGenerator {
       });
     }
     this.chunks.clear();
+    this.coverageChunks.clear();
     this.pendingChunkKeys = [];
     this.pendingRemovalKeys = [];
     this.requiredChunkKeys.clear();
