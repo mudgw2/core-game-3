@@ -480,6 +480,14 @@ export class EnvironmentRuntime {
       Math.cos(declination) * Math.sin(hourAngle),
       Math.sin(declination)
     ).normalize();
+    // Retain the world-frame transforms used to place companion stars and
+    // other system bodies in the camera-relative sky.
+    const rotation = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 0, 1), (this.dayTime / 24) * Math.PI * 2
+    );
+    const tilt = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(1, 0, 0), axialTilt
+    );
     const observerOrbitAuForStar = Math.max(1e-7, observerPosition.length());
     this.observerOrbitAu = observerOrbitAuForStar;
     const starRadiusKm = Number(this.systemStarRecord?.radius_solar || 1) * 695700;
