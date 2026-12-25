@@ -323,13 +323,18 @@ export class EnvironmentRuntime {
 
   updateCelestialHorizon(mesh) {
     if (!mesh) return;
-    // Do not toggle celestial visibility here. The previous horizon culling
-    // state could hide every sky object and fail to restore them when the
-    // camera/world orientation changed. Keep celestial discs rendered; their
-    // sky-space depth settings prevent terrain depth from abruptly slicing
-    // large nearby moons.
-    mesh.visible = true;
-    mesh.userData.horizonHiddenAt = null;
+    // Celestial meshes are rendered in camera-relative sky space, far beyond
+    // the terrain depth buffer. Terrain depth testing therefore cannot hide
+    // them at the local horizon. Cull only after the entire apparent disc has
+    // passed below the horizon; large nearby moons remain visible while any
+    // part of their disc is still above it.
+    const distance = mesh.position.length();
+    const geometryRadius = Number(mesh.geometry?.parameters?.radius || 1);
+    const scale = Math.max(mesh.scale?.x || 1, mesh.scale?.y || 1, mesh.scale?.z || 1);
+    const angularRadius = Math.atan2(Math.max(0, geometryRadius * scale), Math.max(1, distance));
+    const elevation = distance > 0 ? mesh.position.y / distance : -1;
+    mesh.visible = elevation + Math.sin(angularRadius) > 0;
+    mesh.userData.horizonHiddenAt = mesh.visible ? null : (mesh.userData.horizonHiddenAt ?? this.orbitalEpochSeconds);
   }
 
   seedPhase(seed) {
@@ -662,38 +667,73 @@ export class EnvironmentRuntime {
   }
 
   updateSolarLighting() {
-    const angle = (this.dayTime / 24) * Math.PI * 2 - Math.PI / 2;
-    const elevation = Math.sin(angle);
+    // Derive the primary star's apparent direction from the selected world's
+    // canonical orbit in the generated system. A generic 24-hour sun path
+    // ignored orbital longitude and could put the star in the wrong part of
+    // the sky (or below the horizon) for a perfectly valid world.
+    const observerRecord = this.systemBodyRecords?.find(record => record.id === this.worldData?.world?.id);
+    let direction;
+    if (observerRecord) {
+      const periodHours = Math.max(1, Number(observerRecord.orbital_period_days || 365.25) * 24);
+      const meanAnomaly = THREE.MathUtils.degToRad(Number(observerRecord.mean_anomaly_deg || 0))
+        + (this.orbitalEpochSeconds / 3600 / periodHours) * Math.PI * 2;
+      const eccentricity = THREE.MathUtils.clamp(Number(observerRecord.eccentricity || 0), 0, 0.85);
+      let eccentricAnomaly = meanAnomaly;
+      for (let i = 0; i < 5; i++) {
+        eccentricAnomaly -= (eccentricAnomaly - eccentricity * Math.sin(eccentricAnomaly) - meanAnomaly)
+          / (1 - eccentricity * Math.cos(eccentricAnomaly));
+      }
+      const orbit = Math.max(0.05, Number(observerRecord.orbit_au || 1));
+      const xOrbit = orbit * (Math.cos(eccentricAnomaly) - eccentricity);
+      const zOrbit = orbit * Math.sqrt(1 - eccentricity * eccentricity) * Math.sin(eccentricAnomaly);
+      const periapsis = THREE.MathUtils.degToRad(Number(observerRecord.argument_periapsis_deg || 0));
+      const node = THREE.MathUtils.degToRad(Number(observerRecord.longitude_ascending_node_deg || 0));
+      const inclination = THREE.MathUtils.degToRad(Number(observerRecord.inclination_deg || 0));
+      const xPeri = xOrbit * Math.cos(periapsis) - zOrbit * Math.sin(periapsis);
+      const zPeri = xOrbit * Math.sin(periapsis) + zOrbit * Math.cos(periapsis);
+      const xNode = xPeri * Math.cos(node) - zPeri * Math.sin(node);
+      const zNode = xPeri * Math.sin(node) + zPeri * Math.cos(node);
+      const observerPosition = new THREE.Vector3(xNode, zNode * Math.sin(inclination), zNode * Math.cos(inclination));
+      const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (this.dayTime / 24) * Math.PI * 2);
+      const axialTilt = THREE.MathUtils.degToRad(Number(this.worldData?.world?.physical?.axial_tilt_degrees
+        ?? this.worldData?.world?.physical?.axial_tilt_deg ?? 23.4));
+      const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), axialTilt);
+      direction = observerPosition.negate().normalize().applyQuaternion(tilt).applyQuaternion(rotation).normalize();
+      this.observerOrbitAu = Math.max(1e-7, observerPosition.length());
+      this.stellarIrradianceRatio = this.getStellarIrradianceRatio(this.observerOrbitAu);
+    } else {
+      const angle = (this.dayTime / 24) * Math.PI * 2 - Math.PI / 2;
+      direction = new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0).normalize();
+    }
+    const elevation = direction.y;
     const daylight = THREE.MathUtils.smoothstep(elevation, -0.16, 0.22);
     const night = 1 - daylight;
-    const direction = new THREE.Vector3(Math.cos(angle), Math.max(-0.2, elevation), Math.sin(angle)).normalize();
+    const irradiance = this.stellarIrradianceRatio || 1;
     this.updateMoonPositions();
     this.solarEclipseObscuration = this.getSolarEclipseObscuration(direction);
     this.solarVisibilityFactor = 1 - this.solarEclipseObscuration;
-    this.sun.position.copy(direction).multiplyScalar(5000);
+    this.sun.position.copy(this.camera.position).addScaledVector(direction, 5000);
+    this.sun.target.position.copy(this.camera.position);
+    this.sun.target.updateMatrixWorld();
     if (this.terrain?.waterMaterial?.uniforms?.uSunDirection) {
       this.terrain.waterMaterial.uniforms.uSunDirection.value.copy(direction);
     }
-    this.sunDisc.position.copy(direction).multiplyScalar(245000);
-    this.sun.intensity = 2.9 * (this.stellarIrradianceRatio || 1) * daylight * this.solarVisibilityFactor;
+    this.sunDisc.position.copy(this.camera.position).addScaledVector(direction, 245000);
+    this.sun.intensity = 2.9 * irradiance * daylight * this.solarVisibilityFactor;
     this.sun.color.copy(this.starColor);
-    const irradiance = this.stellarIrradianceRatio || 1;
     this.hemisphere.intensity = 0.035 + daylight * 1.65 * Math.sqrt(irradiance) * (1 - this.solarEclipseObscuration * 0.82);
     this.hemisphere.color.copy(this.starColor);
     this.hemisphere.groundColor.set(0x252b35);
     this.updateAtmosphericSky(elevation, irradiance);
     this.skyColor.copy(this.starColor).lerp(new THREE.Color(0x7b858d), 0.65);
     const atmosphereCode = this.getAtmosphereCode();
-    // In vacuum, stars remain visible even in daylight; there is no air to
-    // scatter sunlight and wash out the background. Keep the system star
-    // visible as a distinct luminous disc as well.
-    this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
+    this.sunDisc.visible = !this.underwater && (atmosphereCode === 0 || elevation > -0.12);
     this.sunDisc.material.color.copy(this.starColor);
     this.stars.material.uniforms.uOpacity.value = atmosphereCode >= 9
       ? 0
       : (atmosphereCode === 0 ? 0.92 : night * 0.92);
     this.stars.visible = atmosphereCode < 9 && !this.underwater;
-    if (this.moonGroup) this.moonGroup.visible = atmosphereCode < 9;
+    if (this.moonGroup) this.moonGroup.visible = atmosphereCode < 9 && !this.underwater;
     this.updateMoonPositions();
     this.updateMoonlight();
   }
