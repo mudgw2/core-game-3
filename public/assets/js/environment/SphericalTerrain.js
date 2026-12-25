@@ -126,14 +126,21 @@ export class SphericalTerrainGenerator {
       - Math.max(0, elevation) / 1000 * lapseRate;
   }
 
-  sampleMoisture(x, z) {
+  sampleMoistureComponents(x, z) {
     const moistureNoise = this.noise(x / 26000, z / 26000, 0x6d2b);
-    // Illustrative drying tendency, not a physical hydrology simulation.
     const meanTemperature = Number(this.climateParameters?.mean_surface_temperature_c ?? 12);
     const heatDrying = THREE.MathUtils.clamp((meanTemperature - 20) / 100, 0, 0.45);
-    return THREE.MathUtils.clamp(
+    const before = THREE.MathUtils.clamp(
+      (0.5 + moistureNoise * 0.34) * (0.35 + this.parameters.hydro * 0.9), 0, 1
+    );
+    const after = THREE.MathUtils.clamp(
       (0.5 + moistureNoise * 0.34) * (0.35 + this.parameters.hydro * 0.9) * (1 - heatDrying), 0, 1
     );
+    return { before, after, heatDrying };
+  }
+
+  sampleMoisture(x, z) {
+    return this.sampleMoistureComponents(x, z).after;
   }
 
   sampleBiome(x, z, elevation) {
