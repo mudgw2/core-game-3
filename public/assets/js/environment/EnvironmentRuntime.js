@@ -210,7 +210,7 @@ export class EnvironmentRuntime {
           void main(){
             if(uCoverage<0.015 || uOpticalDepth<0.01) discard;
             vec2 p=vUv*vec2(18.0,18.0);
-            p += uWind*(uTime*uWindSpeed*0.000035);
+            p += uWind*(uTime*uWindSpeed*0.00035);
             float field=0.58*noise2(p)+0.27*noise2(p*2.05+7.1)+0.15*noise2(p*4.1-3.7);
             // Empirical inverse-CDF correction measured against this procedural field.
             // At the current 0.649 climate coverage, this maps to threshold 0.4328.
@@ -405,7 +405,7 @@ export class EnvironmentRuntime {
       shadowUniforms.uCloudShadowStrength.value = Math.min(0.62, 0.48 * Math.sqrt(coverage))
         * THREE.MathUtils.smoothstep(daylightEnergy, 0.015, 0.16);
       shadowUniforms.uCloudShadowTime.value = this.orbitalEpochSeconds || 0;
-      shadowUniforms.uCloudShadowDrift.value = Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) * (this.windStrengthMultiplier ?? 1) * 0.00028;
+      shadowUniforms.uCloudShadowDrift.value = (Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) / 3.6) * (this.windStrengthMultiplier ?? 0.5);
       shadowUniforms.uCloudShadowWind.value.set(
         Math.cos(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0)),
         Math.sin(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0))
@@ -789,14 +789,14 @@ export class EnvironmentRuntime {
       // world-generated baseline, and 200 doubles it.
       this.windStrengthMultiplier = THREE.MathUtils.clamp(Number(value) / 100, 0, 2);
       const out = this.element('wind-value');
-      if (out) out.textContent = String(value);
+      if (out) out.textContent = String(value) + '%';
       const baseSpeed = Math.max(0, Number(this.cloudModel?.wind_speed_kmh) || 0);
       if (this.clouds?.material?.uniforms?.uWindSpeed) {
         this.clouds.material.uniforms.uWindSpeed.value = baseSpeed * this.windStrengthMultiplier;
       }
     };
     bind('wind-strength', 'input', event => applyWindStrength(event.target.value));
-    applyWindStrength(this.value('wind-strength') || 100);
+    applyWindStrength(this.value('wind-strength') ?? 50);
     bind('weather-type', 'change', event => { this.weather = event.target.value; });
     this.setTimeOfDay(Number(this.value('time-of-day') || 14));
 
