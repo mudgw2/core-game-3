@@ -729,10 +729,42 @@ export class EnvironmentRuntime {
       this.scene.fog = null;
       return;
     }
-    const near = Math.max(300, Number(this.value('fog-distance') || 220) * 8);
-    const atmosphere = Number(this.worldData?.terrain?.generator?.parameters?.atmosphere_code ?? 5);
-    const density = THREE.MathUtils.clamp(1.15 - atmosphere / 18, 0.25, 1.2);
-    this.scene.fog = new THREE.Fog(this.skyColor, near, near + 4200 / density);
+
+    const atmosphereCode = THREE.MathUtils.clamp(this.getAtmosphereCode(), 0, 15);
+    const profile = this.getAtmosphericProfile();
+    const scattering = THREE.MathUtils.clamp(Number(profile.scattering_strength) || 0, 0, 1);
+    if (atmosphereCode === 0 || scattering <= 0) {
+      this.scene.fog = null;
+      return;
+    }
+
+    // Fog range follows the estimated atmospheric column rather than treating
+    // every non-vacuum UWP as the same generic atmosphere. Keep the workbench
+    // distance control as a user-adjustable baseline.
+    const pressure = Math.max(0, Number(profile.pressure_atm_estimate) || 0);
+    const pressureFactor = THREE.MathUtils.clamp(Math.sqrt(Math.max(0.025, pressure)), 0.18, 2.4);
+    const opticalDepth = THREE.MathUtils.clamp(scattering * pressureFactor, 0.025, 1.8);
+    const baseline = Math.max(300, Number(this.value('fog-distance') || 220) * 8);
+    const near = Math.max(80, baseline / (0.55 + opticalDepth * 1.8));
+    const far = near + Math.max(650, 5200 / (0.35 + opticalDepth * 1.65));
+
+    // Gas-mixture tint and the current stellar illumination determine fog
+    // color. At night the same atmosphere remains present but contributes
+    // much less visible scattered light.
+    const tint = profile.composition?.visual_tint_rgb;
+    const fogColor = new THREE.Color(0.58, 0.64, 0.72);
+    if (Array.isArray(tint) && tint.length === 3) {
+      fogColor.setRGB(
+        THREE.MathUtils.clamp(Number(tint[0]) || 0, 0, 1),
+        THREE.MathUtils.clamp(Number(tint[1]) || 0, 0, 1),
+        THREE.MathUtils.clamp(Number(tint[2]) || 0, 0, 1)
+      );
+    }
+    fogColor.multiply(this.starColor || new THREE.Color(1, 1, 1));
+    const stellarLight = Math.sqrt(Math.max(0, Number(this.sun?.intensity) || 0) / 2.9);
+    const fogBrightness = THREE.MathUtils.clamp(0.025 + stellarLight * 0.72, 0.025, 0.9);
+    fogColor.multiplyScalar(fogBrightness);
+    this.scene.fog = new THREE.Fog(fogColor, near, far);
   }
 
   keepCameraAboveGround() {
