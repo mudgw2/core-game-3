@@ -32,9 +32,9 @@ let selectedObject = null;
 let drag = null;
 let yaw = 0.45;
 let pitch = 0.34;
-let distance = 210;
+let distance = 420;
 let elapsedDays = 0;
-const AU_SCALE = 23;
+const AU_SCALE = 40;
 function seededRandom(seed) {
   let state = 2166136261;
   for (let i = 0; i < seed.length; i++) state = Math.imul(state ^ seed.charCodeAt(i), 16777619);
@@ -86,22 +86,27 @@ function clearSystem() {
   orbiters.length = 0;
   companionOrbiters.length = 0;
   selectedObject = null;
+  bodyLabels.forEach(({ sprite }) => { sprite.material?.map?.dispose?.(); });
   bodyLabels.length = 0;
 }
 
 function addBodyLabel(parent, text) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512; canvas.height = 96;
+  canvas.width = 512; canvas.height = 64;
   const ctx = canvas.getContext('2d');
-  ctx.font = '600 30px Inter, Arial, sans-serif';
+  ctx.font = '500 18px Inter, Arial, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(4,10,15,.78)'; ctx.fillRect(12,10,488,76);
-  ctx.strokeStyle = 'rgba(210,190,145,.65)'; ctx.lineWidth = 2; ctx.strokeRect(12,10,488,76);
-  ctx.fillStyle = '#f0e4c7'; ctx.fillText(text,256,49,460);
+  ctx.fillStyle = 'rgba(0,0,0,.92)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#e6e8e8';
+  ctx.fillText(text, 256, 32, 496);
   const texture = new THREE.CanvasTexture(canvas);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
-  sprite.scale.set(12,2.25,1); sprite.position.set(0,3,0); parent.add(sprite);
-  sprite.visible = labelsVisible; bodyLabels.push(sprite); return sprite;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: false, depthWrite: false, sizeAttenuation: true }));
+  sprite.scale.set(5.5, 0.69, 1);
+  root.add(sprite);
+  sprite.visible = labelsVisible;
+  bodyLabels.push({ sprite, target: parent });
+  return sprite;
 }
 
 function addPickable(mesh, data, kind) {
@@ -110,15 +115,19 @@ function addPickable(mesh, data, kind) {
   pickables.push(mesh);
 }
 
-function makeOrbit(radius, color = 0x60717d, inclinationDeg = 0) {
+function makeOrbit(radius, color = 0x60717d, inclinationDeg = 0, eccentricity = 0) {
   const points = [];
-  for (let i = 0; i <= 180; i++) {
-    const a = i / 180 * Math.PI * 2;
-    points.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+  const e = THREE.MathUtils.clamp(eccentricity, 0, 0.2);
+  const minorFactor = Math.sqrt(1 - e * e);
+  const inclination = THREE.MathUtils.degToRad(inclinationDeg);
+  for (let i = 0; i <= 240; i++) {
+    const anomaly = i / 240 * Math.PI * 2;
+    const x = radius * (Math.cos(anomaly) - e);
+    const z = radius * minorFactor * Math.sin(anomaly);
+    points.push(new THREE.Vector3(x, -z * Math.sin(inclination), z * Math.cos(inclination)));
   }
   const geometry = new THREE.BufferGeometry().setFromPoints(points);
-  const line = new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.34 }));
-  line.rotation.x = THREE.MathUtils.degToRad(inclinationDeg);
+  const line = new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.28 }));
   root.add(line);
 }
 
@@ -194,7 +203,7 @@ function buildSystem(data) {
   });
   data.bodies.forEach((body, index) => {
     const orbitRadius = body.orbit_au * AU_SCALE;
-    makeOrbit(orbitRadius, 0x60717d, body.inclination_deg || 0);
+    makeOrbit(orbitRadius, 0x60717d, body.inclination_deg || 0, body.eccentricity || 0);
     const group = new THREE.Group();
     root.add(group);
     const geometry = new THREE.SphereGeometry(Math.max(.75, body.visual_radius * 7), 32, 24);
@@ -304,10 +313,10 @@ async function generate() {
 
 document.getElementById('celestial-generate').addEventListener('click', generate);
 document.getElementById('celestial-seed').addEventListener('keydown', event => { if (event.key === 'Enter') generate(); });
-document.getElementById('celestial-reset-view').addEventListener('click', () => { yaw = .45; pitch = .34; distance = 210; });
+document.getElementById('celestial-reset-view').addEventListener('click', () => { yaw = .45; pitch = .34; distance = 420; });
 document.getElementById('celestial-labels').addEventListener('change', event => {
   labelsVisible = event.target.checked;
-  bodyLabels.forEach(label => { label.visible = labelsVisible; });
+  bodyLabels.forEach(({ sprite }) => { sprite.visible = labelsVisible; });
 });
 document.getElementById('celestial-time-reset').addEventListener('click', () => { elapsedDays = 0; });
 document.getElementById('celestial-rate').addEventListener('input', event => {
@@ -340,7 +349,7 @@ canvasRoot.addEventListener('pointerup', event => {
 });
 canvasRoot.addEventListener('pointercancel', () => { drag = null; });
 canvasRoot.addEventListener('wheel', event => {
-  distance = THREE.MathUtils.clamp(distance + event.deltaY * .12, 25, 900);
+  distance = THREE.MathUtils.clamp(distance + event.deltaY * .18, 35, 1800);
 }, { passive: true });
 
 function animate() {
@@ -367,6 +376,10 @@ function animate() {
       const moonPeriod = Math.max(0.05, 2.2 + moonIndex * 1.7);
       pivot.rotation.y = elapsedDays / moonPeriod * Math.PI * 2;
     });
+  });
+  bodyLabels.forEach(({ sprite, target }) => {
+    target.getWorldPosition(sprite.position);
+    sprite.position.y += target === root ? 0 : 1.4;
   });
   const horizontal = Math.cos(pitch) * distance;
   camera.position.set(Math.sin(yaw) * horizontal, Math.sin(pitch) * distance, Math.cos(yaw) * horizontal);
