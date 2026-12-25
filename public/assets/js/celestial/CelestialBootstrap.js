@@ -185,6 +185,8 @@ function addBelt(feature) {
 function buildSystem(data) {
   clearSystem();
   systemData = data;
+  resetWorlds();
+  data.bodies.forEach((body, index) => worldSelect.add(new Option(body.name + ' · ' + body.type, String(index + 1))));
   addStar(data.star);
   (data.companions || []).forEach(companion => {
     const radius = companion.orbit_visual_radius || 5.8;
@@ -301,10 +303,37 @@ const constellationSelect = document.getElementById('celestial-constellation');
 const systemSelect = document.getElementById('celestial-system');
 const generationStatus = document.getElementById('celestial-generation-status');
 let universeData = null;
+const worldSelect = document.getElementById('celestial-world');
+const openWorld = document.getElementById('celestial-open-world');
+function resetWorlds() {
+  resetSelect(worldSelect, 'Select world');
+  openWorld.hidden = true;
+  openWorld.removeAttribute('href');
+}
+function mapView(level) {
+  resetSystem();
+  const c = universeData?.constellations.find(item => item.id === constellationSelect.value);
+  const entries = level === 'universe' ? (universeData?.constellations || []) : (c?.systems || []);
+  const random = seededRandom(loadedSeed + ':' + (level === 'universe' ? 'universe' : c?.id));
+  entries.forEach((item, i) => {
+    const angle = i * Math.PI * 2 / Math.max(1, entries.length) + random() * .35;
+    const radius = level === 'universe' ? 95 + random() * 45 : 45 + Math.sqrt(i + 1) * 29;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(level === 'universe' ? 5 : 3.5, 24, 16),
+      new THREE.MeshBasicMaterial({color: level === 'universe' ? 0x99c9e8 : 0xffd49b}));
+    mesh.position.set(Math.cos(angle) * radius, (random() - .5) * 18, Math.sin(angle) * radius);
+    root.add(mesh);
+    addBodyLabel(mesh, item.name);
+    mesh.userData.mapId = item.id;
+    pickables.push(mesh);
+  });
+  distance = 420;
+  status.textContent = level === 'universe' ? 'UNIVERSE MAP · SELECT CONSTELLATION' : 'CONSTELLATION MAP · SELECT SYSTEM';
+}
 let requestVersion = 0;
 let loadedSeed = '';
 function resetSystem() {
   clearSystem();
+  resetWorlds();
   systemData = null;
   inventory.replaceChildren();
   selected.replaceChildren();
@@ -336,7 +365,9 @@ async function loadUniverse() {
     data.constellations.forEach(c => constellationSelect.add(new Option(c.name + ' · ' + c.system_count + ' systems', c.id)));
     document.getElementById('hierarchy-universe').textContent = data.id;
     status.textContent = 'UNIVERSE · ' + data.constellation_count + ' CONSTELLATIONS';
-    generationStatus.textContent = 'Select a constellation to browse its systems.';
+    constellationSelect.value = '';
+    mapView('universe');
+    generationStatus.textContent = 'Select a constellation on the map or in the list.';
   } catch (error) {
     if (version === requestVersion) { status.textContent = 'UNIVERSE LOAD FAILED'; generationStatus.textContent = error.message; }
   }
@@ -347,7 +378,8 @@ constellationSelect.addEventListener('change', () => {
   resetSelect(systemSelect, 'Select system');
   const c = universeData?.constellations.find(item => item.id === constellationSelect.value);
   document.getElementById('hierarchy-constellation').textContent = c?.name || '—';
-  if (!c) return;
+  if (!c) { mapView('universe'); return; }
+  mapView('constellation');
   c.systems.forEach(s => {
     const ordinal = Number(s.name.replace(/^System /, ''));
     systemSelect.add(new Option(s.name + ' · ' + s.star.spectral_class + ' · ' + s.classification, String(ordinal)));
@@ -371,6 +403,23 @@ systemSelect.addEventListener('change', async () => {
   } catch (error) {
     if (version === requestVersion) { status.textContent = 'SYSTEM LOAD FAILED'; generationStatus.textContent = error.message; }
   }
+});
+document.getElementById('celestial-universe-view').addEventListener('click', () => {
+  if (!universeData) return;
+  ++requestVersion;
+  constellationSelect.value = '';
+  constellationSelect.dispatchEvent(new Event('change'));
+});
+document.getElementById('celestial-constellation-view').addEventListener('click', () => {
+  if (constellationSelect.value) constellationSelect.dispatchEvent(new Event('change'));
+});
+worldSelect.addEventListener('change', () => {
+  const body = systemData?.bodies[Number(worldSelect.value) - 1];
+  if (!worldSelect.value || !body) { openWorld.hidden = true; return; }
+  selectBody(body, body.type.toUpperCase().replace('_', ' '));
+  const params = new URLSearchParams({seed: loadedSeed, system: systemSelect.value, world: worldSelect.value});
+  openWorld.href = '/core-game-3/dev/environment/?' + params;
+  openWorld.hidden = false;
 });
 document.getElementById('celestial-generate').addEventListener('click', loadUniverse);
 document.getElementById('celestial-seed').addEventListener('keydown', event => { if (event.key === 'Enter') loadUniverse(); });
@@ -404,7 +453,24 @@ canvasRoot.addEventListener('pointerup', event => {
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObjects(pickables, false)[0];
-    if (hit) selectBody(hit.object.userData.body, hit.object.userData.kind);
+    if (hit?.object.userData.mapId) {
+      const id = hit.object.userData.mapId;
+      if (!constellationSelect.value) {
+        constellationSelect.value = id;
+        constellationSelect.dispatchEvent(new Event('change'));
+      } else {
+        const c = universeData.constellations.find(item => item.id === constellationSelect.value);
+        const system = c?.systems.find(item => item.id === id);
+        if (system) {
+          systemSelect.value = String(Number(system.name.replace(/^System /, '')));
+          systemSelect.dispatchEvent(new Event('change'));
+        }
+      }
+    } else if (hit?.object.userData.body) {
+      selectBody(hit.object.userData.body, hit.object.userData.kind);
+      const index = systemData?.bodies.findIndex(b => b.id === hit.object.userData.body.id) ?? -1;
+      if (index >= 0) { worldSelect.value = String(index + 1); worldSelect.dispatchEvent(new Event('change')); }
+    }
   }
   drag = null;
 });
