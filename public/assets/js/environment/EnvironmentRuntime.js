@@ -52,6 +52,8 @@ export class EnvironmentRuntime {
     this.reflectionCamera = new THREE.CubeCamera(0.1, 300000, this.reflectionTarget);
     this.reflectionElapsed = 0;
     this.dayTime = 14;
+    this.timePlaying = true;
+    this.timeSpeed = 1;
     this.underwater = false;
     this.target = new THREE.Vector3(0, 5, 0);
     this.distance = 230;
@@ -908,6 +910,15 @@ export class EnvironmentRuntime {
     this.applyFog();
   }
 
+  setTimePlayback(playing) {
+    this.timePlaying = Boolean(playing);
+    const button = this.element('time-play-toggle');
+    if (button) {
+      button.textContent = this.timePlaying ? 'Pause cycle' : 'Play cycle';
+      button.setAttribute('aria-pressed', String(!this.timePlaying));
+    }
+  }
+
   element(id) { return document.getElementById(id); }
   value(id) { return this.element(id)?.value; }
 
@@ -969,6 +980,12 @@ export class EnvironmentRuntime {
     bind('fog-enabled', 'change', () => this.applyFog());
     bind('fog-distance', 'input', () => this.applyFog());
     bind('time-of-day', 'input', event => this.setTimeOfDay(Number(event.target.value)));
+    bind('time-play-toggle', 'click', () => this.setTimePlayback(!this.timePlaying));
+    bind('time-play-speed', 'change', event => {
+      this.timeSpeed = THREE.MathUtils.clamp(Number(event.target.value) || 1, 0.25, 60);
+    });
+    this.setTimePlayback(this.timePlaying);
+    this.timeSpeed = Number(this.value('time-play-speed') || 1);
     const applyWindStrength = value => {
       // This is an absolute atmospheric wind speed, not a multiplier.
       // The 1,800 km/h ceiling reaches powerful gas-giant jet-stream speeds.
@@ -1448,7 +1465,10 @@ export class EnvironmentRuntime {
     const deltaSeconds = Math.min(frameElapsedMs / 1000, 0.05);
     this.lastFrameTime = now;
     this.timer.update();
-    this.dayTime = (this.dayTime + deltaSeconds * 24 / 1200) % 24;
+    if (this.timePlaying) {
+      this.dayTime = (this.dayTime + deltaSeconds * 24 / 1200 * this.timeSpeed) % 24;
+      this.orbitalEpochSeconds += deltaSeconds * 72 * this.timeSpeed;
+    }
     // Keep the star, sky, and solar-driven effects synchronized with the
     // advancing simulation clock, not only with manual slider changes.
     this.updateSolarLighting();
@@ -1457,7 +1477,6 @@ export class EnvironmentRuntime {
       this.fogRefreshElapsed = 0;
       this.applyFog();
     }
-    this.orbitalEpochSeconds += deltaSeconds * 72;
     this.updateMovement(deltaSeconds);
     this.updateWeather(deltaSeconds);
     this.terrain.update(this.timer.getElapsed());
