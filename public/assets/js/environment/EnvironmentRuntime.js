@@ -352,7 +352,10 @@ export class EnvironmentRuntime {
       uniforms: {
         uSnow: { value: 0 }, uOpacity: { value: 0 },
         uWindDirection: { value: new THREE.Vector2(1, 0) },
-        uWindSpeed: { value: 0 }, uFallSpeed: { value: 34 }
+        uWindSpeed: { value: 0 }, uFallSpeed: { value: 34 },
+        uRainTint: { value: new THREE.Color(0xffffff) },
+        uSnowTint: { value: new THREE.Color(0xffffff) },
+        uRainTintStrength: { value: 0 }, uSnowTintStrength: { value: 0 }
       },
       vertexShader: `uniform float uSnow; uniform vec2 uWindDirection;
         uniform float uWindSpeed; uniform float uFallSpeed;
@@ -368,7 +371,9 @@ export class EnvironmentRuntime {
           float windStretch = clamp(uWindSpeed / 180.0, 0.0, 1.0);
           gl_PointSize = mix(3.0, 8.0, windStretch) * (300.0 / max(80.0, -viewPosition.z));
         }`,
-      fragmentShader: `uniform float uOpacity; varying float vSnow; varying vec2 vRainDirection;
+      fragmentShader: `uniform float uOpacity; uniform vec3 uRainTint; uniform vec3 uSnowTint;
+        uniform float uRainTintStrength; uniform float uSnowTintStrength;
+        varying float vSnow; varying vec2 vRainDirection;
         void main() {
           vec2 p = gl_PointCoord - 0.5;
           float alpha;
@@ -382,7 +387,11 @@ export class EnvironmentRuntime {
             alpha = step(abs(across), 0.13) * (1.0 - smoothstep(0.12, 0.5, abs(along)));
           }
           if (alpha < 0.04) discard;
-          vec3 color = mix(vec3(0.68,0.79,0.91), vec3(0.94,0.97,1.0), vSnow);
+          vec3 rainBase = vec3(0.68,0.79,0.91);
+          vec3 snowBase = vec3(0.94,0.97,1.0);
+          vec3 rainColor = mix(rainBase, uRainTint, uRainTintStrength);
+          vec3 snowColor = mix(snowBase, uSnowTint, uSnowTintStrength);
+          vec3 color = mix(rainColor, snowColor, vSnow);
           gl_FragColor = vec4(color, alpha * uOpacity);
         }`
     });
@@ -397,7 +406,44 @@ export class EnvironmentRuntime {
     this.weatherWind = new THREE.Vector2(0, 0);
   }
 
+  updatePrecipitationAppearance() {
+    const profile = this.getAtmosphericProfile();
+    const composition = profile?.composition || {};
+    // Prefer a precipitation-specific chemistry tint when supplied. Older
+    // atmosphere records expose visual_tint_rgb, which is the best available
+    // composition-derived proxy until aerosol/dissolved-solute fields exist.
+    const rawTint = composition.precipitation_tint_rgb || composition.visual_tint_rgb;
+    const validTint = Array.isArray(rawTint) && rawTint.length === 3
+      && rawTint.every(value => Number.isFinite(Number(value)));
+    const tint = validTint
+      ? rawTint.map(value => THREE.MathUtils.clamp(Number(value), 0, 1))
+      : [1, 1, 1];
+    const tintMagnitude = validTint
+      ? Math.max(Math.abs(1 - tint[0]), Math.abs(1 - tint[1]), Math.abs(1 - tint[2]))
+      : 0;
+    const explicitTint = Array.isArray(composition.precipitation_tint_rgb);
+    const rainStrength = validTint
+      ? THREE.MathUtils.clamp(tintMagnitude * (explicitTint ? 1.8 : 1.35), 0, explicitTint ? 0.72 : 0.42)
+      : 0;
+    // Snow crystals scatter most visible light, so atmospheric contamination
+    // tints snow less strongly than liquid droplets.
+    const snowStrength = rainStrength * (explicitTint ? 0.42 : 0.34);
+    const uniforms = this.weatherMaterial?.uniforms;
+    if (!uniforms) return;
+    uniforms.uRainTint.value.setRGB(tint[0], tint[1], tint[2]);
+    uniforms.uSnowTint.value.setRGB(tint[0], tint[1], tint[2]);
+    uniforms.uRainTintStrength.value = rainStrength;
+    uniforms.uSnowTintStrength.value = snowStrength;
+    this.precipitationAppearance = {
+      tintRgb: tint,
+      rainTintStrength: rainStrength,
+      snowTintStrength: snowStrength,
+      source: validTint ? (explicitTint ? 'precipitation_tint_rgb' : 'visual_tint_rgb') : 'neutral'
+    };
+  }
+
   setWeather(type) {
+    this.updatePrecipitationAppearance();
     const requested = ['clear', 'rain', 'snow'].includes(type) ? type : 'clear';
     const atmosphere = this.getAtmosphereCode();
     this.weatherType = atmosphere > 0 ? requested : 'clear';
@@ -884,6 +930,7 @@ export class EnvironmentRuntime {
       waterConfig: this.waterConfig
     });
     this.applyAtmosphere();
+    this.updatePrecipitationAppearance();
     if (this.grounded) this.spawnGroundActor();
     const world = data.world;
     this.element('world-status').textContent = 'STAGE 1 · ENVIRONMENT RENDERED';
