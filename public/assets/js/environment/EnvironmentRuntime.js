@@ -408,10 +408,16 @@ export class EnvironmentRuntime {
     const uniforms = this.sky?.material?.uniforms;
     if (uniforms?.uAtmosphere) uniforms.uAtmosphere.value = density;
     if (uniforms?.uDenseAtmosphere) uniforms.uDenseAtmosphere.value = dense;
+    // An airless world has no atmospheric sky dome at all: show a black
+    // vacuum backdrop while leaving celestial objects visible.
+    if (this.sky) this.sky.visible = atmosphereCode > 0 && !this.underwater;
+    this.scene.background = this.underwater
+      ? new THREE.Color(0x0b3549)
+      : (atmosphereCode === 0 ? new THREE.Color(0x000000) : null);
     if (this.hemisphere) this.hemisphere.intensity = atmosphereCode === 0 ? 0.035 : THREE.MathUtils.lerp(0.45, 1.35, density);
     if (this.sun) this.sun.intensity = atmosphereCode === 0 ? 3.4 : THREE.MathUtils.lerp(3.4, 1.5, density);
     if (this.stars) this.stars.visible = atmosphereCode < 9 && !this.underwater;
-    if (this.moonGroup) this.moonGroup.visible = atmosphereCode < 9;
+    if (this.moonGroup) this.moonGroup.visible = atmosphereCode < 9 && !this.underwater;
   }
 
   applyFog() {
@@ -458,10 +464,14 @@ export class EnvironmentRuntime {
     if (this.terrain.waterMaterial?.uniforms?.uUnderwater) {
       this.terrain.waterMaterial.uniforms.uUnderwater.value = submerged ? 1 : 0;
     }
-    this.sky.visible = !submerged;
+    const atmosphereCode = this.getAtmosphereCode();
+    this.sky.visible = !submerged && atmosphereCode > 0;
     this.sunDisc.visible = !submerged && this.sunDisc.visible;
-    this.stars.visible = !submerged;
-    this.scene.background = submerged ? new THREE.Color(0x0b3549) : null;
+    this.stars.visible = !submerged && atmosphereCode < 9;
+    if (this.moonGroup) this.moonGroup.visible = !submerged && atmosphereCode < 9;
+    this.scene.background = submerged
+      ? new THREE.Color(0x0b3549)
+      : (atmosphereCode === 0 ? new THREE.Color(0x000000) : null);
     this.applyFog();
   }
 
