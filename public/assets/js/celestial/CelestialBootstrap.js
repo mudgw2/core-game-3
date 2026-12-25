@@ -663,7 +663,7 @@ canvasRoot.addEventListener('pointerup', event => {
 });
 canvasRoot.addEventListener('pointercancel', () => { drag = null; });
 canvasRoot.addEventListener('wheel', event => {
-  distance = THREE.MathUtils.clamp(distance + event.deltaY * .18, 35, 1800);
+  distance = THREE.MathUtils.clamp(distance + event.deltaY * .18, 1, 1800);
 }, { passive: true });
 
 function animate(timestamp) {
