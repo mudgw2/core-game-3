@@ -45,7 +45,15 @@ if (!isset($first['star']['spectral_class'], $first['star']['spectral_subclass']
 if (isset($first['world']['population']) || isset($first['civilization'])) {
     throw new RuntimeException('Natural system prototype must not create a civilization layer.');
 }
-if (!isset($first['architecture']['frost_line_au']) || $first['architecture']['frost_line_au'] <= 0) {\n    throw new RuntimeException('Natural-system architecture is missing its frost-line estimate.');\n}\nforeach ($first['bodies'] as $body) {\n    if ($body['orbital_period_days'] <= 0 || $body['hill_sphere_radius_au'] < 0 || $body['eccentricity'] > 0.12) {\n        throw new RuntimeException('Generated planetary orbital parameters are outside expected prototype bounds.');\n    }\n}\nif (!str_contains($first['rules_profile'], 'not yet applied')) {
+if (!isset($first['architecture']['frost_line_au']) || $first['architecture']['frost_line_au'] <= 0) {
+    throw new RuntimeException('Natural-system architecture is missing its frost-line estimate.');
+}
+foreach ($first['bodies'] as $body) {
+    if ($body['orbital_period_days'] <= 0 || $body['hill_sphere_radius_au'] < 0 || $body['eccentricity'] > 0.12) {
+        throw new RuntimeException('Generated planetary orbital parameters are outside expected prototype bounds.');
+    }
+}
+if (!str_contains($first['rules_profile'], 'not yet applied')) {
     throw new RuntimeException('Prototype must not claim Traveller rules have been implemented.');
 }
 
@@ -66,4 +74,5 @@ if (!$foundBinary) {
     throw new RuntimeException('Binary fixture seed did not exercise binary star generation.');
 }
 
-echo "CelestialSystemGenerationTest passed.\n";
+echo "CelestialSystemGenerationTest passed.
+";
