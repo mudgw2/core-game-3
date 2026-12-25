@@ -48,7 +48,7 @@ final class WorldGenerator
                 $type = 'gas_giant';
                 $starport = 'X';
                 $size = 10;
-                $atmosphere = 10 + $this->dice($worldSeed, 'gas-giant-atmosphere', 2) - 2;
+                $atmosphere = $this->clamp(10 + $this->dice($worldSeed, 'gas-giant-atmosphere', 2) - 2, 10, 15);
                 $hydrographics = 0;
                 $population = 0;
                 $government = 0;
