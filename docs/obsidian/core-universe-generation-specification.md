@@ -258,8 +258,12 @@ Each stage needs deterministic fixtures, validation tests, and a visible workben
 
 ---
 
-## 9. Open rule-profile decision
+## 9. Authoritative Traveller rules profile
 
-Before implementing Traveller dice procedures, select the initial rules profile. Candidate profiles include Classic Traveller and Mongoose Traveller 2e. The project should record the exact edition and source tables used, because generation steps and DMs differ between editions. CORE-specific extensions must be labeled separately.
+**Selected baseline: Mongoose Traveller 2e.**
 
-Until that decision is made, this document defines architecture and data boundaries; it does not claim that one edition's exact dice tables have been selected.
+All initial Traveller-based universe, system, and Mainworld generation procedures must follow Mongoose Traveller 2e. The implementation must record the exact rule/table reference and any dice modifiers used for each generated result. Do not silently mix procedures from Classic Traveller, Traveller 5, or other editions into the Mongoose 2e profile.
+
+Other Traveller editions may be supported later as separate, explicitly identified rules profiles. CORE-specific astronomical and physical extensions must remain clearly labeled as CORE rules rather than being presented as Mongoose Traveller 2e rules.
+
+Before implementing a table or procedure, verify its exact Mongoose Traveller 2e wording, dice, modifiers, and dependencies against an authorized rules reference. The architecture and data boundaries in this document are settled; detailed table implementation must be traceable to the selected edition.
