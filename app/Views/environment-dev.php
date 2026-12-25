@@ -10,7 +10,7 @@ $bundleReady = is_file($bundlePath);
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Environment Workbench</title>
-<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261224-22">
+<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261225-23">
 <style>
 /* Critical loading UI: keep visible even if the cached workbench stylesheet is stale. */
 .environment-stage{position:relative}
@@ -26,7 +26,7 @@ $bundleReady = is_file($bundlePath);
 @media(prefers-reduced-motion:reduce){#environment-loading-fill{animation:none;transition:none}}
 </style>
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-21"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261225-22"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -85,6 +85,7 @@ $bundleReady = is_file($bundlePath);
 <summary><span class="group-name">Visuals &amp; Lighting</span><span class="group-meta">03 · SCENE</span></summary>
 <div class="control-section">
 <label>Time of day <output id="time-value">14:00</output><input id="time-of-day" type="range" min="0" max="24" value="14"></label>
+<div class="time-playback-controls"><button id="time-play-toggle" class="secondary-action" type="button" aria-pressed="false">Pause cycle</button><label>Cycle speed<select id="time-play-speed"><option value="0.25">0.25× · 80 min day</option><option value="1" selected>1× · 20 min day</option><option value="5">5× · 4 min day</option><option value="20">20× · 1 min day</option><option value="60">60× · 20 sec day</option></select></label></div>
 <label>Fog distance <output id="fog-value">220</output><input id="fog-distance" type="range" min="40" max="600" value="220"></label>
 <label class="toggle-row"><span>Atmospheric fog</span><input id="fog-enabled" type="checkbox"></label>
 <label class="toggle-row"><span>Wireframe terrain</span><input id="wireframe-enabled" type="checkbox"></label>
