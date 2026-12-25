@@ -461,6 +461,7 @@ export class EnvironmentRuntime {
     const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), axialTilt);
     const starDirection = observerPosition.clone().negate().normalize().applyQuaternion(tilt).applyQuaternion(rotation).normalize();
     const observerOrbitAuForStar = Math.max(1e-7, observerPosition.length());
+    this.observerOrbitAu = observerOrbitAuForStar;
     const starRadiusKm = Number(this.systemStarRecord?.radius_solar || 1) * 695700;
     const apparentStarRadius = skyRadius * starRadiusKm / (observerOrbitAuForStar * 149597870.7);
     // sunDisc geometry already has an 85-unit base radius; convert the
