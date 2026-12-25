@@ -247,18 +247,17 @@ export class EnvironmentRuntime {
     const now = performance.now();
 
     // Keep a celestial disc visible well after it has crossed the geometric
-    // horizon. This prevents large nearby moons from popping out abruptly.
-    // Once the whole disc is 8 degrees below the horizon, begin a 5-second
-    // grace period before hiding it. If it rises again during that period,
+    // horizon. Once its apparent upper edge is 15 degrees below the horizon,
+    // begin a 10-second grace period before hiding it. If it rises again during that period,
     // cancel the pending hide immediately.
-    const fullyBeyondHorizon = discElevation <= horizonElevation - THREE.MathUtils.degToRad(8);
+    const fullyBeyondHorizon = discElevation <= horizonElevation - THREE.MathUtils.degToRad(15);
     if (mesh.visible && !fullyBeyondHorizon) {
       mesh.userData.horizonHiddenAt = null;
     } else if (mesh.visible && fullyBeyondHorizon) {
       if (!Number.isFinite(mesh.userData.horizonHiddenAt)) {
         mesh.userData.horizonHiddenAt = now;
       }
-      if (now - mesh.userData.horizonHiddenAt >= 5000) {
+      if (now - mesh.userData.horizonHiddenAt >= 10000) {
         mesh.visible = false;
       }
     } else if (!mesh.visible && discElevation > horizonElevation) {
@@ -310,7 +309,9 @@ export class EnvironmentRuntime {
     const observerOrbitAuForStar = Math.max(0.05, observerPosition.length());
     const starRadiusKm = Number(this.systemStarRecord?.radius_solar || 1) * 695700;
     const apparentStarRadius = skyRadius * starRadiusKm / (observerOrbitAuForStar * 149597870.7);
-    this.sunDisc.scale.setScalar(Math.max(1, apparentStarRadius));
+    // sunDisc geometry already has an 85-unit base radius; convert the
+    // physical apparent radius into a scale factor instead of applying it twice.
+    this.sunDisc.scale.setScalar(Math.max(0.01, apparentStarRadius / 85));
     const elevation = starDirection.y;
     const daylight = THREE.MathUtils.smoothstep(elevation, -0.16, 0.22);
     const atmosphereCode = this.getAtmosphereCode();
@@ -356,7 +357,10 @@ export class EnvironmentRuntime {
       if (relative.lengthSq() < 1e-8) relative.set(1, 0, 0);
       relative.applyQuaternion(tilt).applyQuaternion(rotation).normalize();
       mesh.position.copy(relative).multiplyScalar(skyRadius);
-      const distanceAu = Math.max(0.05, orbitalPosition(record, index).distanceTo(observerPosition));
+      // Do not impose a 0.05 AU minimum: nearby moons can be much closer.
+      // The floor was shrinking their apparent discs and making them fail
+      // the horizon test while a substantial part was still above the horizon.
+      const distanceAu = Math.max(1e-7, orbitalPosition(record, index).distanceTo(observerPosition));
       const radiusKm = Math.max(1, Number(record.radius_km || 1000));
       const apparentRadius = skyRadius * radiusKm / (distanceAu * 149597870.7);
       mesh.scale.setScalar(Math.max(1, apparentRadius));
