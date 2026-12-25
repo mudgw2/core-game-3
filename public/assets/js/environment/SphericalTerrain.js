@@ -56,6 +56,7 @@ export class SphericalTerrainGenerator {
     this.requiredChunkKeys = new Set();
     this.pendingDistantCenter = null;
     this.pendingDistantRings = [];
+    this.pendingDistantPreviousGroups = [];
   }
 
   hash(text) {
@@ -595,10 +596,18 @@ export class SphericalTerrainGenerator {
         return ((bx - centerX) ** 2 + (bz - centerZ) ** 2)
           - ((ax - centerX) ** 2 + (az - centerZ) ** 2);
       });
-    this.pendingDistantCenter = { x: centerX * this.chunkWidth, z: centerZ * this.chunkWidth };
+    // Keep the current low-detail horizon in place while nearby chunks stream.
+    // Recenter it only after travelling well beyond its current coverage.
+    const horizonX = centerX * this.chunkWidth;
+    const horizonZ = centerZ * this.chunkWidth;
+    const horizonDistance = this.lodCenterX === null
+      ? Infinity
+      : Math.hypot(horizonX - this.lodCenterX, horizonZ - this.lodCenterZ);
+    if (!this.pendingDistantCenter && horizonDistance > 24000) {
+      this.pendingDistantCenter = { x: horizonX, z: horizonZ };
+      this.pendingDistantRings = [];
+    }
     this.shorelineDiagnosticPending = true;
-    this.pendingDistantRings = [];
-    this.lodMetrics = { rings: 0, vertices: 0, triangles: 0, maximumDistanceMetres: 0 };
   }
 
   removeChunk(key) {
@@ -691,7 +700,11 @@ export class SphericalTerrainGenerator {
     // Each LOD ring is also generated on its own frame to avoid a large rebuild spike.
     if (!changed && !this.cacheLoadsInFlight.size && !this.cacheReadyChunks.size && !this.pendingChunkKeys.length && !this.pendingRemovalKeys.length) {
       if (this.pendingDistantCenter && !this.pendingDistantRings.length) {
-        this.disposeDistantRings();
+        // Build replacement horizon rings alongside the old set. The old
+        // horizon remains visible until every replacement ring is ready.
+        this.pendingDistantPreviousGroups = this.lodGroups;
+        this.lodGroups = [];
+        this.lodMetrics = { rings: 0, vertices: 0, triangles: 0, maximumDistanceMetres: 0 };
         this.lodCenterX = this.pendingDistantCenter.x;
         this.lodCenterZ = this.pendingDistantCenter.z;
         this.pendingDistantRings = [
@@ -715,7 +728,14 @@ export class SphericalTerrainGenerator {
         this.lodMetrics.maximumDistanceMetres = ring.outer;
         changed = true;
       }
-      if (!this.pendingDistantRings.length) this.pendingDistantCenter = null;
+      if (!this.pendingDistantRings.length && this.pendingDistantCenter) {
+        for (const group of this.pendingDistantPreviousGroups) {
+          this.environmentGroup?.remove(group);
+          group.traverse(object => object.geometry?.dispose());
+        }
+        this.pendingDistantPreviousGroups = [];
+        this.pendingDistantCenter = null;
+      }
     }
 
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
