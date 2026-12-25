@@ -338,8 +338,9 @@ export class EnvironmentRuntime {
     };
     for (let i = 0; i < count; i++) {
       positions[i * 3] = (random() - 0.5) * 420;
-      // Begin inside the cloud layer, just below its visual deck.
-      positions[i * 3 + 1] = -random() * 35;
+      // Seed the full cloud-to-ground column so precipitation is visible
+      // all the way to the surface immediately, while new drops recycle at cloud base.
+      positions[i * 3 + 1] = -random() * Math.max(250, Number(this.cloudAltitudeMetres || 2500));
       positions[i * 3 + 2] = (random() - 0.5) * 420;
       this.weatherVelocities[i] = 0.65 + random() * 0.7;
       this.weatherPhases[i] = random() * Math.PI * 2;
@@ -348,15 +349,26 @@ export class EnvironmentRuntime {
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     this.weatherMaterial = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
-      uniforms: { uSnow: { value: 0 }, uOpacity: { value: 0 } },
-      vertexShader: `uniform float uSnow; varying float vSnow;
+      uniforms: {
+        uSnow: { value: 0 }, uOpacity: { value: 0 },
+        uWindDirection: { value: new THREE.Vector2(1, 0) },
+        uWindSpeed: { value: 0 }, uFallSpeed: { value: 34 }
+      },
+      vertexShader: `uniform float uSnow; uniform vec2 uWindDirection;
+        uniform float uWindSpeed; uniform float uFallSpeed;
+        varying float vSnow; varying vec2 vRainDirection;
         void main() {
           vSnow = uSnow;
+          vec3 worldVelocity = vec3(uWindDirection.x * uWindSpeed * 0.65,
+            -uFallSpeed, uWindDirection.y * uWindSpeed * 0.65);
+          vec3 viewVelocity = mat3(viewMatrix) * worldVelocity;
+          vRainDirection = normalize(vec2(viewVelocity.x, -viewVelocity.y));
           vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * viewPosition;
-          gl_PointSize = mix(2.0, 4.2, uSnow) * (300.0 / max(80.0, -viewPosition.z));
+          float windStretch = clamp(uWindSpeed / 180.0, 0.0, 1.0);
+          gl_PointSize = mix(3.0, 8.0, windStretch) * (300.0 / max(80.0, -viewPosition.z));
         }`,
-      fragmentShader: `uniform float uOpacity; varying float vSnow;
+      fragmentShader: `uniform float uOpacity; varying float vSnow; varying vec2 vRainDirection;
         void main() {
           vec2 p = gl_PointCoord - 0.5;
           float alpha;
@@ -364,8 +376,10 @@ export class EnvironmentRuntime {
             float r = length(p);
             alpha = 1.0 - smoothstep(0.22, 0.5, r);
           } else {
-            float streak = step(abs(p.x), 0.16) * (1.0 - smoothstep(0.18, 0.5, abs(p.y)));
-            alpha = streak;
+            vec2 direction = length(vRainDirection) > 0.001 ? normalize(vRainDirection) : vec2(0.0, -1.0);
+            float along = dot(p, direction);
+            float across = dot(p, vec2(-direction.y, direction.x));
+            alpha = step(abs(across), 0.13) * (1.0 - smoothstep(0.12, 0.5, abs(along)));
           }
           if (alpha < 0.04) discard;
           vec3 color = mix(vec3(0.68,0.79,0.91), vec3(0.94,0.97,1.0), vSnow);
@@ -417,6 +431,10 @@ export class EnvironmentRuntime {
     const windZ = Math.sin(direction) * windSpeed;
     const snow = this.weatherType === 'snow';
     const fallSpeed = snow ? 3.2 : 34;
+    const weatherUniforms = this.weatherMaterial.uniforms;
+    weatherUniforms.uWindDirection.value.set(Math.cos(direction), Math.sin(direction));
+    weatherUniforms.uWindSpeed.value = windSpeed;
+    weatherUniforms.uFallSpeed.value = fallSpeed;
     const positions = this.weatherPositions;
     const elapsed = Math.max(0, Math.min(deltaSeconds, 0.05));
     for (let i = 0; i < this.weatherVelocities.length; i++) {
