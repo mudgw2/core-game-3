@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { EnvironmentRuntime } from './EnvironmentRuntime.js';
 import { WaterMaterialEditor } from './WaterMaterialEditor.js';
+import { EnvironmentChunkCache } from './EnvironmentChunkCache.js';
 
 const status = document.getElementById('world-status');
 const engineReadout = document.getElementById('engine-readout');
@@ -69,8 +70,26 @@ async function initialize() {
     if (!waterResponse.ok) throw new Error('Water configuration could not be loaded (HTTP ' + waterResponse.status + ').');
     const waterConfig = await waterResponse.json();
     status.textContent = 'CREATING BASIC 3D SCENE';
-    const runtime = new EnvironmentRuntime({ worldData, waterConfig });
+    let cacheEnabled=true;
+    try{const saved=localStorage.getItem('core.environment.dev.chunk-cache.enabled');if(saved!==null)cacheEnabled=saved==='true';}catch{}
+    const chunkCache=new EnvironmentChunkCache({enabled:cacheEnabled});
+    const runtime = new EnvironmentRuntime({ worldData, waterConfig, chunkCache });
     activeRuntime = runtime;
+    const cacheToggle=document.getElementById('environment-cache-enabled');
+    const cacheDelete=document.getElementById('environment-cache-delete');
+    const cacheStatus=document.getElementById('environment-cache-status');
+    if(cacheToggle){cacheToggle.checked=cacheEnabled;cacheToggle.addEventListener('change',()=>{
+      cacheEnabled=cacheToggle.checked;runtime.setChunkCacheEnabled(cacheEnabled);
+      try{localStorage.setItem('core.environment.dev.chunk-cache.enabled',String(cacheEnabled));}catch{}
+      if(cacheStatus)cacheStatus.textContent=cacheEnabled?'Cache enabled. Existing and newly generated chunks will be reused.':'Cache disabled. Existing cached data is preserved.';
+    });}
+    if(cacheDelete)cacheDelete.addEventListener('click',async()=>{
+      cacheDelete.disabled=true;if(cacheStatus)cacheStatus.textContent='Deleting this planet cache…';
+      try{const n=await runtime.clearCurrentPlanetCache();if(cacheStatus)cacheStatus.textContent=n?'Deleted '+n+' cached chunk'+(n===1?'':'s')+'. Displayed planet unchanged.':'No cached chunks for this planet. Displayed planet unchanged.';}
+      catch(e){if(cacheStatus)cacheStatus.textContent='Cache deletion failed: '+(e?.message||e);}
+      finally{cacheDelete.disabled=false;}
+    });
+    if(cacheStatus)cacheStatus.textContent=cacheEnabled?'Cache enabled. Generated chunks are stored in this browser.':'Cache disabled. Existing cached data is preserved.';
     const waterEditor = new WaterMaterialEditor({
       root: document.getElementById('water-editor-controls'), runtime, initialConfig: waterConfig
     });

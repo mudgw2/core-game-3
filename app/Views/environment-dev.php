@@ -10,7 +10,7 @@ $bundleReady = is_file($bundlePath);
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Environment Workbench</title>
-<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261224-16">
+<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261224-17">
 <style>
 /* Critical loading UI: keep visible even if the cached workbench stylesheet is stale. */
 .environment-stage{position:relative}
@@ -26,7 +26,7 @@ $bundleReady = is_file($bundlePath);
 @media(prefers-reduced-motion:reduce){#environment-loading-fill{animation:none;transition:none}}
 </style>
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-16"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-17"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -80,7 +80,13 @@ $bundleReady = is_file($bundlePath);
 </div></details><details class="control-group">
 <summary><span class="group-name">Water &amp; Surface</span><span class="group-meta">05 · MATERIAL</span></summary>
 <div class="control-section water-editor-section"><p class="control-hint">Tune the water shader live. Changes apply live. Save to Server to update the default water configuration.</p><div id="water-editor-controls"></div></div>
-</details><footer class="controls-footer"><div id="world-stats">CORE world metrics will appear after resolution.</div><a href="/core-game-3/roadmap.php">DEVELOPMENT ROADMAP ↗</a></footer>
+</details><details class="control-group">
+<summary><span class="group-name">Development Cache</span><span class="group-meta">06 · LOCAL</span></summary>
+<div class="control-section">
+<label class="toggle-row"><span>Enable planet chunk cache</span><input id="environment-cache-enabled" type="checkbox" checked></label>
+<button id="environment-cache-delete" class="secondary-action" type="button">Delete current planet cache</button>
+<p id="environment-cache-status" class="control-hint" aria-live="polite">Cache initializes with the environment.</p>
+</div></details><footer class="controls-footer"><div id="world-stats">CORE world metrics will appear after resolution.</div><a href="/core-game-3/roadmap.php">DEVELOPMENT ROADMAP ↗</a></footer>
 </aside></main><script>
 (() => {
   const meter = document.getElementById("environment-loading");

@@ -13,8 +13,13 @@ import { GrassSystem } from './GrassSystem.js';
  * shared edges are identical.
  */
 export class SphericalTerrainGenerator {
-  constructor(scene) {
+  constructor(scene, chunkCache = null) {
     this.scene = scene;
+    this.chunkCache = chunkCache;
+    this.cachePlanetId = null;
+    this.cacheVariant = null;
+    this.cacheGeneration = 0;
+    this.cacheLoadInFlight = false;
     this.mesh = null;
     this.environmentGroup = null;
     this.terrainGeometry = null;
@@ -268,6 +273,8 @@ export class SphericalTerrainGenerator {
   }
 
   disposeCurrent() {
+    this.cacheGeneration++;
+    this.cacheLoadInFlight = false;
     this.grass?.dispose();
     this.grass = null;
     if (this.environmentGroup) {
@@ -293,6 +300,31 @@ export class SphericalTerrainGenerator {
     this.lodCenterX = this.lodCenterZ = null;
     this.mesh = this.environmentGroup = this.terrainGeometry = this.terrainMaterial = this.waterMaterial = this.referenceGroup = null;
     this.centerChunkX = this.centerChunkZ = null;
+  }
+
+  serializeChunk(x,z){
+    const c=this.chunks.get(x+','+z);if(!c)return null;
+    const attr=a=>a?new a.array.constructor(a.array):null;
+    const geom=g=>({position:attr(g.getAttribute('position')),color:attr(g.getAttribute('color')),alpha:attr(g.getAttribute('alpha')),depth:attr(g.getAttribute('depth')),normal:attr(g.getAttribute('normal')),index:g.index?new g.index.array.constructor(g.index.array):null});
+    return {terrain:geom(c.geometry),water:geom(c.waterGeometry),m:{minElevation:c.minElevation,maxElevation:c.maxElevation,waterVertices:c.waterVertices,waterTriangles:c.waterTriangles,coastalChunk:c.coastalChunk,terrainSegments:c.terrainSegments,minRawHeight:c.minRawHeight,maxRawHeight:c.maxRawHeight}};
+  }
+  restoreChunk(x,z,p){
+    if(!p?.terrain?.position||!p?.water?.position||!p.m)return false;
+    const make=d=>{const g=new THREE.BufferGeometry();for(const n of ['position','color','alpha','depth','normal'])if(d[n])g.setAttribute(n,new THREE.BufferAttribute(d[n],['position','color','normal'].includes(n)?3:1));if(d.index)g.setIndex(new THREE.BufferAttribute(d.index,1));g.computeBoundingSphere();return g;};
+    const geometry=make(p.terrain),waterGeometry=make(p.water);
+    const mesh=new THREE.Mesh(geometry,this.terrainMaterial);mesh.name=x===0&&z===0?'CORE_Terrain':'CORE_Terrain_'+x+'_'+z;mesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);mesh.receiveShadow=mesh.castShadow=true;
+    const waterMesh=new THREE.Mesh(waterGeometry,this.waterMaterial);waterMesh.name='CORE_Water_'+x+'_'+z;waterMesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);waterMesh.renderOrder=2;waterMesh.frustumCulled=false;
+    this.environmentGroup.add(waterMesh,mesh);this.waterMeshes.add(waterMesh);
+    this.chunks.set(x+','+z,{mesh,geometry,waterMesh,waterGeometry,...p.m});
+    if(x===this.centerChunkX&&z===this.centerChunkZ)this.grass?.setActiveChunk(x,z);if(!this.terrainGeometry)this.terrainGeometry=geometry;return true;
+  }
+  async loadOrCreateChunk(x,z,generation){
+    const key=x+','+z;let payload=null;
+    try{payload=await this.chunkCache.get(this.cachePlanetId,this.cacheVariant,x,z);}catch(e){console.warn('Terrain cache read failed; generating normally.',e);}
+    if(generation!==this.cacheGeneration||!this.requiredChunkKeys.has(key)||!this.environmentGroup)return;
+    if(payload&&this.restoreChunk(x,z,payload))return;
+    this.createChunk(x,z);
+    try{const data=this.serializeChunk(x,z);if(data)await this.chunkCache.put(this.cachePlanetId,this.cacheVariant,x,z,data);}catch(e){console.warn('Terrain cache write failed; continuing normally.',e);}
   }
 
   createChunk(chunkX, chunkZ) {
@@ -580,14 +612,20 @@ export class SphericalTerrainGenerator {
 
     // Keep each animation frame to one expensive streaming task. Geometry
     // generation and disposal are intentionally spread across successive frames.
-    while (this.pendingChunkKeys.length) {
-      const key = this.pendingChunkKeys.shift();
-      if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)) continue;
-      const [x, z] = key.split(',').map(Number);
-      this.createChunk(x, z);
-      createdChunks++;
-      changed = true;
-      break;
+    if (!this.cacheLoadInFlight && this.pendingChunkKeys.length) {
+      while (this.pendingChunkKeys.length) {
+        const key=this.pendingChunkKeys.shift();
+        if(!this.requiredChunkKeys.has(key)||this.chunks.has(key))continue;
+        const [x,z]=key.split(',').map(Number);
+        if(this.chunkCache?.enabled&&this.cachePlanetId&&this.cacheVariant){
+          this.cacheLoadInFlight=true;const generation=this.cacheGeneration;
+          this.loadOrCreateChunk(x,z,generation).catch(error=>{
+            console.warn('Terrain cache task failed.',error);
+            if(generation===this.cacheGeneration&&this.requiredChunkKeys.has(key)&&!this.chunks.has(key))this.createChunk(x,z);
+          }).finally(()=>{if(generation===this.cacheGeneration)this.cacheLoadInFlight=false;});
+        }else{this.createChunk(x,z);createdChunks++;changed=true;}
+        break;
+      }
     }
 
     if (!changed) {
@@ -603,7 +641,7 @@ export class SphericalTerrainGenerator {
 
     // Rebuild the distant horizon only after nearby chunk work has settled.
     // Each LOD ring is also generated on its own frame to avoid a large rebuild spike.
-    if (!changed && !this.pendingChunkKeys.length && !this.pendingRemovalKeys.length) {
+    if (!changed && !this.cacheLoadInFlight && !this.pendingChunkKeys.length && !this.pendingRemovalKeys.length) {
       if (this.pendingDistantCenter && !this.pendingDistantRings.length) {
         this.disposeDistantRings();
         this.lodCenterX = this.pendingDistantCenter.x;
@@ -662,7 +700,8 @@ export class SphericalTerrainGenerator {
     this.pendingStreamTasks = this.pendingChunkKeys.length
       + this.pendingRemovalKeys.length
       + this.pendingDistantRings.length
-      + (this.pendingDistantCenter ? 1 : 0);
+      + (this.pendingDistantCenter ? 1 : 0)
+      + (this.cacheLoadInFlight ? 1 : 0);
     this.reportLoadingProgress();
     if (this.shorelineDiagnosticPending && this.pendingStreamTasks === 0) {
       const chunks = [...this.chunks.entries()].map(([key, chunk]) => ({
@@ -1030,6 +1069,8 @@ export class SphericalTerrainGenerator {
     this.groundHeightAt = (x, z) => this.surfaceHeightAt(Number(x) || 0, Number(z) || 0);
 
     this.disposeCurrent();
+    this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
     const waterSettings = {

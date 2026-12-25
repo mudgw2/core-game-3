@@ -4,7 +4,7 @@ import { SphericalTerrainGenerator } from './SphericalTerrain.js';
 /** A deliberately small, predictable renderer foundation. No physics or weather
  * systems are allowed to affect scene creation or the initial camera framing. */
 export class EnvironmentRuntime {
-  constructor({ worldData = null, waterConfig = {} } = {}) {
+  constructor({ worldData = null, waterConfig = {}, chunkCache = null } = {}) {
     this.worldData = worldData;
     this.waterConfig = waterConfig;
     this.host = document.getElementById('environment-canvas');
@@ -21,7 +21,7 @@ export class EnvironmentRuntime {
     this.renderer.toneMappingExposure = 1.15;
     this.host.replaceChildren(this.renderer.domElement);
 
-    this.terrain = new SphericalTerrainGenerator(this.scene);
+    this.terrain = new SphericalTerrainGenerator(this.scene, chunkCache);
     this.hemisphere = new THREE.HemisphereLight(0xdceaf2, 0x56604e, 1.8);
     this.scene.add(this.hemisphere);
     this.sun = new THREE.DirectionalLight(0xffe4bd, 2.8);
@@ -205,6 +205,13 @@ export class EnvironmentRuntime {
 
   element(id) { return document.getElementById(id); }
   value(id) { return this.element(id)?.value; }
+
+  setChunkCacheEnabled(enabled) { this.terrain.chunkCache?.setEnabled(enabled); }
+
+  async clearCurrentPlanetCache() {
+    if (!this.terrain.cachePlanetId || !this.terrain.chunkCache) return 0;
+    return this.terrain.chunkCache.deletePlanet(this.terrain.cachePlanetId);
+  }
 
   generate() {
     const data = this.worldData;

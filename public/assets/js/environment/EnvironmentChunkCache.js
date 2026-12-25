@@ -1,0 +1,9 @@
+const DB='core-environment-development-cache', STORE='planet-chunks';
+export class EnvironmentChunkCache{
+ constructor({enabled=true}={}){this.enabled=!!enabled;this.promise=null;}
+ setEnabled(v){this.enabled=!!v;}
+ open(){if(!('indexedDB'in globalThis))return Promise.reject(Error('IndexedDB unavailable'));if(!this.promise)this.promise=new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:'id'});s.createIndex('planetId','planetId');}};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);}).catch(e=>{this.promise=null;throw e;});return this.promise;}
+ async get(planet,variant,x,z){if(!this.enabled)return null;const d=await this.open();return new Promise((resolve,reject)=>{const r=d.transaction(STORE).objectStore(STORE).get([planet,variant,x,z].join('|'));r.onsuccess=()=>resolve(r.result?.payload??null);r.onerror=()=>reject(r.error);});}
+ async put(planet,variant,x,z,payload){if(!this.enabled)return;const d=await this.open();return new Promise((resolve,reject)=>{const r=d.transaction(STORE,'readwrite').objectStore(STORE).put({id:[planet,variant,x,z].join('|'),planetId:planet,variant,x,z,payload});r.onsuccess=()=>resolve();r.onerror=()=>reject(r.error);});}
+ async deletePlanet(planet){const d=await this.open();return new Promise((resolve,reject)=>{const tx=d.transaction(STORE,'readwrite'),r=tx.objectStore(STORE).index('planetId').openCursor(IDBKeyRange.only(planet));let n=0;r.onsuccess=()=>{const c=r.result;if(c){c.delete();n++;c.continue();}};tx.oncomplete=()=>resolve(n);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
+}
