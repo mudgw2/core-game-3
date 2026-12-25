@@ -585,7 +585,7 @@ document.getElementById('celestial-labels').addEventListener('change', event => 
 document.getElementById('celestial-time-reset').addEventListener('click', () => { elapsedDays = 0; });
 document.getElementById('celestial-rate').addEventListener('input', event => {
   const value = Number(event.target.value);
-  const rate = Math.round((value / 100) ** 2 * 1000);
+  const rate = Math.round((value / 100) ** 2 * 75);
   document.getElementById('celestial-rate-value').textContent = rate + ' days/sec';
 });
 canvasRoot.addEventListener('pointerdown', event => {
@@ -639,7 +639,7 @@ function animate(timestamp) {
   const delta = Math.min(timer.getDelta(), .05);
   const playing = document.getElementById('celestial-play').checked;
   const rate = Number(document.getElementById('celestial-rate').value);
-  if (playing && systemData) elapsedDays += delta * ((rate / 100) ** 2 * 250);
+  if (playing && systemData) elapsedDays += delta * ((rate / 100) ** 2 * 75);
   companionOrbiters.forEach(({ pivot, companion }) => {
     const period = Math.max(1, companion.orbital_period_days || 60);
     pivot.rotation.y = elapsedDays / period * Math.PI * 2;
