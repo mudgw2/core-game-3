@@ -201,9 +201,9 @@ export class EnvironmentRuntime {
         return mesh;
       });
     this.scene.add(this.systemBodyGroup);
-    const spectralColors = { O: 0x9bbcff, B: 0xb8ceff, A: 0xe1e9ff, F: 0xfff2dc, G: 0xfff0bd, K: 0xffd0a1, M: 0xff9a78 };
-    const spectral = String(this.systemStarRecord.spectral_class || 'G').charAt(0).toUpperCase();
-    this.starColor = new THREE.Color(spectralColors[spectral] || 0xfff0bd);
+    // Derive the primary star's visible color from its effective temperature,
+    // falling back to a representative temperature for its spectral class.
+    this.starColor = this.getStellarColor(this.systemStarRecord);
     this.sunDisc.material.color.copy(this.starColor);
     this.sun.color.copy(this.starColor);
     this.companionRecords = Array.isArray(celestial.companions) ? celestial.companions : [];
@@ -242,6 +242,40 @@ export class EnvironmentRuntime {
     return ((hash >>> 0) / 4294967296) * Math.PI * 2;
   }
 
+  getStellarColor(record = {}) {
+    const spectral = String(record.spectral_class || 'G').trim().charAt(0).toUpperCase();
+    const classTemperatures = { O: 35000, B: 20000, A: 8500, F: 6750, G: 5600, K: 4400, M: 3200 };
+    const temperature = THREE.MathUtils.clamp(
+      Number(record.effective_temperature_k || record.temperature_k || classTemperatures[spectral] || 5600),
+      1000, 40000
+    );
+    // Planck-spectrum blackbody approximation (sRGB), suitable for star-disc
+    // tinting and the directional light's chromaticity.
+    const t = temperature / 100;
+    let r, g, b;
+    if (t <= 66) {
+      r = 255;
+      g = 99.4708025861 * Math.log(t) - 161.1195681661;
+      b = t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+    } else {
+      r = 329.698727446 * Math.pow(t - 60, -0.1332047592);
+      g = 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+      b = 255;
+    }
+    return new THREE.Color(
+      THREE.MathUtils.clamp(r, 0, 255) / 255,
+      THREE.MathUtils.clamp(g, 0, 255) / 255,
+      THREE.MathUtils.clamp(b, 0, 255) / 255
+    );
+  }
+
+  getStellarIrradianceRatio(distanceAu) {
+    const luminosity = Math.max(0, Number(this.systemStarRecord?.luminosity_solar ?? 1));
+    const distance = Math.max(1e-7, Number(distanceAu) || 1);
+    // Relative to Earth's received solar irradiance: luminosity / distance².
+    return luminosity / (distance * distance);
+  }
+
   updateSystemBodyPositions() {
     if (!this.systemBodies) return;
     const skyRadius = 245000;
@@ -276,7 +310,7 @@ export class EnvironmentRuntime {
     const axialTilt = THREE.MathUtils.degToRad(Number(this.worldData?.world?.physical?.axial_tilt_deg || 23.4));
     const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), axialTilt);
     const starDirection = observerPosition.clone().negate().normalize().applyQuaternion(tilt).applyQuaternion(rotation).normalize();
-    const observerOrbitAuForStar = Math.max(0.05, observerPosition.length());
+    const observerOrbitAuForStar = Math.max(1e-7, observerPosition.length());
     const starRadiusKm = Number(this.systemStarRecord?.radius_solar || 1) * 695700;
     const apparentStarRadius = skyRadius * starRadiusKm / (observerOrbitAuForStar * 149597870.7);
     // sunDisc geometry already has an 85-unit base radius; convert the
@@ -285,9 +319,11 @@ export class EnvironmentRuntime {
     const elevation = starDirection.y;
     const daylight = THREE.MathUtils.smoothstep(elevation, -0.16, 0.22);
     const atmosphereCode = this.getAtmosphereCode();
-    const stellarLuminosity = THREE.MathUtils.clamp(Number(this.systemStarRecord?.luminosity_solar || 1), 0.05, 30);
+    const stellarIrradiance = this.getStellarIrradianceRatio(observerOrbitAuForStar);
     this.sun.color.copy(this.starColor);
-    this.sun.intensity = (0.12 + daylight * 2.9) * Math.sqrt(stellarLuminosity);
+    // Keep the renderer's Earth-at-1-AU calibration, but scale direct light
+    // by the physically correct relative stellar flux (L / d²).
+    this.sun.intensity = 2.9 * stellarIrradiance * daylight;
     this.hemisphere.intensity = 0.18 + daylight * 1.65;
     if (this.sky?.material?.uniforms?.uNight) this.sky.material.uniforms.uNight.value = 1 - daylight;
     this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
@@ -380,8 +416,13 @@ export class EnvironmentRuntime {
       this.terrain.waterMaterial.uniforms.uSunDirection.value.copy(direction);
     }
     this.sunDisc.position.copy(direction).multiplyScalar(245000);
-    this.sun.intensity = 0.12 + daylight * 2.9;
-    this.sun.color.setRGB(1,0.72+daylight*0.18,0.48+daylight*0.42);
+    const observerOrbitAu = Math.max(1e-7, Math.hypot(
+      Number(this.worldData?.celestial?.observer_orbit_au?.x || 0),
+      Number(this.worldData?.celestial?.observer_orbit_au?.y || 0),
+      Number(this.worldData?.celestial?.observer_orbit_au?.z || 0)
+    ) || 1);
+    this.sun.intensity = 2.9 * this.getStellarIrradianceRatio(observerOrbitAu) * daylight;
+    this.sun.color.copy(this.starColor);
     this.hemisphere.intensity = 0.18 + daylight * 1.65;
     this.hemisphere.color.set(0x8fb9e8);
     this.hemisphere.groundColor.set(0x252b35);
@@ -396,7 +437,7 @@ export class EnvironmentRuntime {
     // scatter sunlight and wash out the background. Keep the system star
     // visible as a distinct luminous disc as well.
     this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
-    this.sunDisc.material.color.setRGB(1,0.68+daylight*0.25,0.42+daylight*0.48);
+    this.sunDisc.material.color.copy(this.starColor);
     this.stars.material.uniforms.uOpacity.value = atmosphereCode >= 9
       ? 0
       : (atmosphereCode === 0 ? 0.92 : night * 0.92);
