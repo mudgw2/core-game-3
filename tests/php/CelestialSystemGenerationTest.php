@@ -49,4 +49,21 @@ if (!str_contains($first['rules_profile'], 'not yet applied')) {
     throw new RuntimeException('Prototype must not claim Traveller rules have been implemented.');
 }
 
+$universe = (new \Core\Modules\Universe\UniverseGenerator())->generate('celestial-binary-fixture');
+$foundBinary = false;
+foreach ($universe['systems'] as $index => $system) {
+    $generated = $generator->generate('celestial-binary-fixture', $index + 1);
+    if ($system['classification'] === 'binary') {
+        $foundBinary = true;
+        if (count($generated['companions']) !== 1) {
+            throw new RuntimeException('Binary system must generate one secondary star.');
+        }
+    } elseif ($generated['companions'] !== []) {
+        throw new RuntimeException('Non-binary system unexpectedly generated a companion star.');
+    }
+}
+if (!$foundBinary) {
+    throw new RuntimeException('Binary fixture seed did not exercise binary star generation.');
+}
+
 echo "CelestialSystemGenerationTest passed.\n";
