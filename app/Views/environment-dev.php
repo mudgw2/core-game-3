@@ -65,7 +65,7 @@ $bundleReady = is_file($bundlePath);
     <button type="button" class="secondary-action uwp-preset" data-uwp="A5683100" data-climate="frozen">Frozen</button>
     <button type="button" class="secondary-action uwp-preset" data-uwp="A5263100" data-climate="">Thin Atmosphere</button>
     <button type="button" class="secondary-action uwp-preset" data-uwp="A5963100" data-climate="">Dense Atmosphere</button>
-    <button type="button" class="secondary-action uwp-preset" data-uwp="A5603100" data-climate="">Airless</button>
+    <button type="button" class="secondary-action uwp-preset" data-uwp="A5003100" data-climate="">Airless</button>
   </div>
   <p id="uwp-preset-status" class="control-hint" aria-live="polite">Choose a preset to regenerate the preview with that world's UWP and climate profile.</p>
 </div>
