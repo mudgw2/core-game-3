@@ -5,7 +5,7 @@ $files=[
  '/index.php','/dev/celestial/index.php','/app/Views/celestial-dev.php','/assets.php','/avatar-processing-save.php','/app/Core/Logger.php','/app/Core/Bootstrap.php',
  '/app/Http/DiagnosticsController.php','/app/Http/AssetCatalogController.php','/app/Http/EnvironmentWorldDataController.php',
  '/app/Modules/Universe/UniverseGenerator.php','/app/Modules/Universe/CelestialSystemGenerator.php','/app/Modules/Universe/WorldGenerator.php',
- '/app/Modules/Universe/WorldEnvironmentProfile.php','/app/Modules/Universe/PlanetaryGeographyGenerator.php',
+ '/app/Modules/Universe/WorldEnvironmentProfile.php','/app/Modules/Universe/PlanetaryEnvironmentBuilder.php','/app/Modules/Universe/PlanetaryGeographyGenerator.php',
  '/app/Modules/Universe/PlanetaryTerrainGenerator.php','/app/Modules/Universe/PlanetaryClimateGenerator.php',
  '/app/Http/GameController.php','/app/Http/AvatarProcessingController.php','/app/Http/CelestialSystemController.php',
  '/app/Http/CandidateAnimationSaveController.php','/config/app.php','/app/Views/game.php'
@@ -21,7 +21,7 @@ foreach (['AssetCatalogControllerTest.php', 'CandidateAnimationSaveControllerTes
  else $phpOutput[$test]=$phpTestOutput;
 }
 $nodeOutput=[];$nodeStatus=0;
-$nodeCommand='node --test '.escapeshellarg($root.'/tests/js/PlayerAnimationController.test.mjs').' '.escapeshellarg($root.'/tests/js/PlayerController.test.mjs').' '.escapeshellarg($root.'/tests/js/AvatarOrientation.test.mjs').' '.escapeshellarg($root.'/tests/js/SphericalTerrain.test.mjs').' 2>&1';
+$nodeCommand='node --test '.escapeshellarg($root.'/tests/js/PlayerAnimationController.test.mjs').' '.escapeshellarg($root.'/tests/js/PlayerController.test.mjs').' '.escapeshellarg($root.'/tests/js/AvatarOrientation.test.mjs').' '.escapeshellarg($root.'/tests/js/SphericalTerrain.test.mjs').' '.escapeshellarg($root.'/tests/js/EnvironmentWorldContract.test.mjs').' 2>&1';
 exec($nodeCommand,$nodeOutput,$nodeStatus);
 if($nodeStatus!==0)$failed[]="JavaScript tests failed: ".implode("\n",$nodeOutput);
 $jsFiles=[
@@ -31,6 +31,7 @@ $jsFiles=[
  '/public/assets/js/assets/ObjectPreviewLoader.js','/public/assets/js/player/PlayerController.js',
  '/public/assets/js/player/PlayerAnimationController.js','/public/assets/js/camera/FollowCamera.js',
  '/public/assets/js/environment/SphericalTerrain.js','/public/assets/js/environment/EnvironmentRuntime.js',
+ '/public/assets/js/environment/EnvironmentBootstrap.js','/public/assets/js/environment/EnvironmentWorldContract.js',
  '/public/assets/js/celestial/CelestialBootstrap.js'
 ];
 foreach($jsFiles as $file){$out=[];$status=0;exec('node --check '.escapeshellarg($root.$file).' 2>&1',$out,$status);
