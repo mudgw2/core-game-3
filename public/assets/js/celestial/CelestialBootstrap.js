@@ -300,7 +300,7 @@ function buildSystem(data) {
     addBodyLabel(planet, body.name, []);
     addPickable(planet, body, body.type.toUpperCase().replace('_', ' '));
     const moonPivots = [];
-    body.moons.forEach(moon => {
+    (Array.isArray(body.moons) ? body.moons : []).forEach((moon, moonIndex) => {
       const pivot = new THREE.Group();
       pivot.position.copy(planet.position);
       group.add(pivot);
