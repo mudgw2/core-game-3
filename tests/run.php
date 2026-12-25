@@ -2,7 +2,7 @@
 declare(strict_types=1);
 $root=dirname(__DIR__);
 $files=[
- '/index.php','/assets.php','/avatar-processing-save.php','/app/Core/Logger.php','/app/Core/Bootstrap.php',
+ '/index.php','/dev/celestial/index.php','/app/Views/celestial-dev.php','/assets.php','/avatar-processing-save.php','/app/Core/Logger.php','/app/Core/Bootstrap.php',
  '/app/Http/DiagnosticsController.php','/app/Http/AssetCatalogController.php','/app/Http/EnvironmentWorldDataController.php',
  '/app/Modules/Universe/UniverseGenerator.php','/app/Modules/Universe/CelestialSystemGenerator.php','/app/Modules/Universe/WorldGenerator.php',
  '/app/Modules/Universe/WorldEnvironmentProfile.php','/app/Modules/Universe/PlanetaryGeographyGenerator.php',
