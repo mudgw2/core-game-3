@@ -99,7 +99,8 @@ final class CelestialSystemGenerator
         }
 
         $frostLineAu = round(2.7 * sqrt(max(0.001, $star['luminosity_solar'])), 4);
-        $count = $this->value($systemSeed, 'planet-count', 4, 8);
+        $worlds = (new WorldGenerator())->generateForSystem($seed, $system);
+        $count = count($worlds);
         $bodies = [];
         $previousOrbit = 0.0;
 
@@ -111,21 +112,10 @@ final class CelestialSystemGenerator
             $orbit = max($orbit, $previousOrbit + 0.12);
             $previousOrbit = $orbit;
 
+            $world = $worlds[$i];
             $beyondFrost = $orbit >= $frostLineAu;
-            $formationRoll = $this->value($bodySeed, 'formation-type', 0, 99);
-            if ($beyondFrost && $formationRoll < 43) {
-                $kind = 'gas_giant';
-            } elseif ($beyondFrost && $formationRoll < 75) {
-                $kind = 'ice_giant';
-            } else {
-                $kind = 'terrestrial';
-            }
-
-            $radius = match ($kind) {
-                'gas_giant' => $this->value($bodySeed, 'radius', 35000, 75000),
-                'ice_giant' => $this->value($bodySeed, 'radius', 18000, 30000),
-                default => $this->value($bodySeed, 'radius', 2500, 8500),
-            };
+            $kind = $world['type'];
+            $radius = (int)$world['physical']['radius_km'];
             $eccentricity = $this->value($bodySeed, 'eccentricity', 0, 12) / 100;
             $inclination = $this->value($bodySeed, 'inclination', 0, 35) / 10;
             $periodYears = sqrt(pow($orbit, 3) / max(0.0001, $star['mass_solar']));
@@ -136,27 +126,21 @@ final class CelestialSystemGenerator
                 default => min(20, pow($radius / 6371, 2.7)),
             };
             $hillAu = $orbit * (1 - $eccentricity) * pow(($planetMassEarth * 3.003e-6) / (3 * max(0.0001, $star['mass_solar'])), 1 / 3);
-            $moonCount = $kind === 'terrestrial'
-                ? $this->value($bodySeed, 'moon-count', 0, 2)
-                : $this->value($bodySeed, 'moon-count', 2, 6);
             $moons = [];
-
-            for ($m = 0; $m < $moonCount; $m++) {
-                $moonSeed = $bodySeed . ':moon:' . $m;
-                $moons[] = [
-                    'id' => 'moon_' . substr(hash('sha256', $moonSeed), 0, 14),
-                    'name' => 'Moon ' . ($i + 1) . '.' . ($m + 1),
-                    'radius_km' => $this->value($moonSeed, 'radius', 250, 2400),
-                    'orbit_hill_fraction' => round(0.08 + $m * 0.055, 3),
-                    'orbit_visual' => 0.68 + $m * 0.24,
-                    'visual_radius' => 0.025 + $this->value($moonSeed, 'visual-radius', 0, 30) / 1000,
+            foreach ($world['moons'] as $moonIndex => $moon) {
+                $moons[] = array_merge($moon, [
+                    'radius_km' => ($moon['diameter_km'] ?? 1000) / 2,
+                    'orbit_visual' => 0.68 + $moonIndex * 0.24,
+                    'visual_radius' => 0.035,
                     'color_hex' => '#b9c0c1',
-                ];
+                ]);
             }
 
             $bodies[] = [
-                'id' => 'body_' . substr(hash('sha256', $bodySeed), 0, 16),
-                'name' => 'World ' . ($i + 1),
+                'id' => $world['id'],
+                'seed' => $world['seed'],
+                'uwp' => $world['uwp'],
+                'name' => $world['name'],
                 'type' => $kind,
                 'formation_region' => $beyondFrost ? 'beyond_frost_line' : 'inside_frost_line',
                 'orbit_au' => round($orbit, 4),
