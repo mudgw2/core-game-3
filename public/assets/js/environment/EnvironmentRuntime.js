@@ -364,6 +364,7 @@ export class EnvironmentRuntime {
     if (uniforms.uSkyEnergy) uniforms.uSkyEnergy.value = energy;
     if (uniforms.uSunElevation) uniforms.uSunElevation.value = sunElevation;
     if (this.clouds?.material?.uniforms?.uSunElevation) this.clouds.material.uniforms.uSunElevation.value = sunElevation;
+    if (this.clouds?.material?.uniforms?.uStarColor) this.clouds.material.uniforms.uStarColor.value.copy(this.starColor);
     if (uniforms.uStarTint) uniforms.uStarTint.value.copy(this.starColor);
     const compositionTint = atmosphereProfile.composition?.visual_tint_rgb;
     if (uniforms.uCompositionTint && Array.isArray(compositionTint) && compositionTint.length === 3) {
@@ -866,6 +867,7 @@ export class EnvironmentRuntime {
     }
     const atmosphereCode = this.getAtmosphereCode();
     this.sky.visible = !submerged && atmosphereCode > 0;
+    if (this.clouds) this.clouds.visible = !submerged && atmosphereCode > 0 && Number(this.cloudModel?.coverage_fraction || 0) > 0.015;
     this.sunDisc.visible = !submerged && this.sunDisc.visible;
     this.stars.visible = !submerged;
     if (this.moonGroup) this.moonGroup.visible = !submerged;
