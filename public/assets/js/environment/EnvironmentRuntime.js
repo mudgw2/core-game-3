@@ -1323,6 +1323,7 @@ export class EnvironmentRuntime {
         'Waterline Y: ' + this.swimWaterline(this.actor.position.x, this.actor.position.z).toFixed(3) + ' m'
       ] : []),
       'Solar telemetry: ' + JSON.stringify(this.solarTelemetry || {}),
+      'Climate energy: ' + JSON.stringify(this.worldData?.climate?.parameters?.stellar_energy || {}),
       'Solar light intensity: ' + this.sun.intensity + ' · eclipse: ' + this.solarEclipseObscuration + ' · disc visible: ' + this.sunDisc.visible + ' · underwater: ' + this.underwater,
       'Viewport: ' + this.renderer.domElement.width + 'x' + this.renderer.domElement.height,
       'Pixel ratio: ' + this.renderer.getPixelRatio(),
