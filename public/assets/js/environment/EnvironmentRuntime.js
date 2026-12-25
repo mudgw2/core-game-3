@@ -286,7 +286,8 @@ export class EnvironmentRuntime {
     const uniforms = this.sky?.material?.uniforms;
     if (!uniforms) return;
     const atmosphereCode = this.getAtmosphereCode();
-    const atmosphereDensity = THREE.MathUtils.clamp(atmosphereCode / 6, 0, 1);
+    const atmosphereProfile = this.getAtmosphericProfile();
+    const atmosphereDensity = THREE.MathUtils.clamp(Number(atmosphereProfile.scattering_strength) || 0, 0, 1);
     const daylight = THREE.MathUtils.smoothstep(sunElevation, -0.16, 0.22);
     // Atmospheric brightness is tied to incoming stellar energy. The square
     // root keeps the response perceptually useful while still dimming faint
@@ -297,7 +298,8 @@ export class EnvironmentRuntime {
     if (uniforms.uStarTint) uniforms.uStarTint.value.copy(this.starColor);
     if (uniforms.uNight) uniforms.uNight.value = 1 - daylight;
     if (uniforms.uAtmosphere) uniforms.uAtmosphere.value = atmosphereDensity;
-    if (uniforms.uDenseAtmosphere) uniforms.uDenseAtmosphere.value = atmosphereCode >= 9 ? 1 : 0;
+    if (uniforms.uDenseAtmosphere) uniforms.uDenseAtmosphere.value =
+      ['dense', 'dense_tainted', 'dense_high', 'corrosive', 'insidious'].includes(atmosphereProfile.render_class) ? 1 : 0;
   }
 
   updateSystemBodyPositions() {
@@ -656,6 +658,19 @@ export class EnvironmentRuntime {
     return Number.isFinite(generatorCode) ? generatorCode : 5;
   }
 
+  getAtmosphericProfile() {
+    const supplied = this.worldData?.environment?.atmosphere_model
+      || this.worldData?.climate?.parameters?.atmosphere_model;
+    if (supplied && Number.isFinite(Number(supplied.scattering_strength))) return supplied;
+    const code = THREE.MathUtils.clamp(this.getAtmosphereCode(), 0, 15);
+    // Compatibility fallback for older environment payloads.
+    return {
+      code,
+      scattering_strength: code === 0 ? 0 : THREE.MathUtils.clamp(code / 6, 0.08, 1),
+      render_class: code >= 13 ? 'dense_high' : (code >= 10 ? 'exotic' : 'standard')
+    };
+  }
+
   getCelestialAtmosphereTransmission() {
     const atmosphereCode = THREE.MathUtils.clamp(this.getAtmosphereCode(), 0, 15);
     // Dense atmospheres attenuate distant starlight; they do not make the
@@ -668,8 +683,9 @@ export class EnvironmentRuntime {
 
   applyAtmosphere() {
     const atmosphereCode = THREE.MathUtils.clamp(this.getAtmosphereCode(), 0, 15);
-    const density = THREE.MathUtils.clamp(atmosphereCode / 6, 0, 1);
-    const dense = atmosphereCode >= 9 ? 1 : 0;
+    const atmosphereProfile = this.getAtmosphericProfile();
+    const density = THREE.MathUtils.clamp(Number(atmosphereProfile.scattering_strength) || 0, 0, 1);
+    const dense = ['dense', 'dense_tainted', 'dense_high', 'corrosive', 'insidious'].includes(atmosphereProfile.render_class) ? 1 : 0;
     const uniforms = this.sky?.material?.uniforms;
     if (uniforms?.uAtmosphere) uniforms.uAtmosphere.value = density;
     if (uniforms?.uDenseAtmosphere) uniforms.uDenseAtmosphere.value = dense;
