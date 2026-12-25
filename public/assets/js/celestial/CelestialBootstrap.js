@@ -95,33 +95,37 @@ function clearSystem() {
 
 function addBodyLabel(parent, text, moons = null) {
   const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  const lines = moons === null ? [] : moons.map(moon => moon.name);
-  canvas.height = moons === null ? 80 : 104 + Math.max(1, lines.length) * 44;
   const ctx = canvas.getContext('2d');
+  const rows = [];
+  if (moons !== null) {
+    let row = '';
+    for (const moon of moons) {
+      const next = row ? row + '  ·  ' + moon.name : moon.name;
+      ctx.font = '500 28px Inter, Arial, sans-serif';
+      if (row && ctx.measureText(next).width > 440) { rows.push(row); row = moon.name; }
+      else row = next;
+    }
+    if (row) rows.push(row);
+  }
+  ctx.font = '600 36px Inter, Arial, sans-serif';
+  let width = ctx.measureText(text).width;
+  ctx.font = '500 28px Inter, Arial, sans-serif';
+  for (const row of rows) width = Math.max(width, ctx.measureText(row).width);
+  canvas.width = Math.ceil(width + 24);
+  canvas.height = 52 + rows.length * 36;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (moons !== null) {
-    ctx.fillStyle = 'rgba(13, 19, 28, .94)';
-    ctx.fillRect(12, 4, 744, canvas.height - 8);
-    ctx.strokeStyle = 'rgba(180, 192, 205, .65)';
-    ctx.lineWidth = 3; ctx.strokeRect(12, 4, 744, canvas.height - 8);
-  }
-  ctx.fillStyle = '#f4f4f1';
-  ctx.font = '600 40px Inter, Arial, sans-serif';
-  ctx.fillText(text, 384, moons === null ? 40 : 48, 700);
-  if (moons !== null) {
-    ctx.fillStyle = '#c7d2df';
-    ctx.font = '500 30px Inter, Arial, sans-serif';
-    const rows = lines.length ? lines : ['No moons'];
-    rows.forEach((line, i) => ctx.fillText(line, 384, 112 + i * 44, 690));
-  }
+  ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 5;
+  ctx.fillStyle = '#f4f4f1'; ctx.font = '600 36px Inter, Arial, sans-serif';
+  ctx.fillText(text, canvas.width / 2, 26);
+  ctx.fillStyle = '#c7d2df'; ctx.font = '500 28px Inter, Arial, sans-serif';
+  rows.forEach((row, i) => ctx.fillText(row, canvas.width / 2, 70 + i * 36));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false }));
-  sprite.scale.set(moons === null ? 8 : 12, (moons === null ? 8 : 12) * canvas.height / canvas.width, 1);
+  const unit = moons === null ? 0.012 : 0.014;
+  sprite.scale.set(canvas.width * unit, canvas.height * unit, 1);
   sprite.renderOrder = 10;
-  root.add(sprite);
-  sprite.visible = labelsVisible;
+  root.add(sprite); sprite.visible = labelsVisible;
   bodyLabels.push({ sprite, target: parent, worldSign: moons !== null });
   return sprite;
 }
@@ -219,7 +223,7 @@ function buildSystem(data) {
     addPickable(mesh, companion, 'SECONDARY STAR');
     companionOrbiters.push({ pivot, companion });
     // A companion orbit is only drawn after its orbiting star exists in the scene.
-    makeOrbit(radius, 0x9a8791);
+    makeOrbit(radius, 0x69717e);
   });
   data.bodies.forEach((body, index) => {
     const orbitRadius = body.orbit_au * AU_SCALE;
@@ -590,7 +594,7 @@ function animate(timestamp) {
   const delta = Math.min(timer.getDelta(), .05);
   const playing = document.getElementById('celestial-play').checked;
   const rate = Number(document.getElementById('celestial-rate').value);
-  if (playing && systemData) elapsedDays += delta * ((rate / 100) ** 2 * 1000);
+  if (playing && systemData) elapsedDays += delta * ((rate / 100) ** 2 * 500);
   companionOrbiters.forEach(({ pivot, companion }) => {
     const period = Math.max(1, companion.orbital_period_days || 60);
     pivot.rotation.y = elapsedDays / period * Math.PI * 2;
