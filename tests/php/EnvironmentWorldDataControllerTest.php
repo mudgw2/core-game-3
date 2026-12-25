@@ -5,6 +5,7 @@ $moduleRoot = dirname(__DIR__, 2) . '/app/Modules/Universe/';
 require_once $moduleRoot . 'UniverseGenerator.php';
 require_once $moduleRoot . 'WorldGenerator.php';
 require_once $moduleRoot . 'WorldEnvironmentProfile.php';
+require_once $moduleRoot . 'PlanetaryEnvironmentBuilder.php';
 require_once $moduleRoot . 'PlanetaryGeographyGenerator.php';
 require_once $moduleRoot . 'PlanetaryTerrainGenerator.php';
 require_once $moduleRoot . 'PlanetaryClimateGenerator.php';
@@ -32,6 +33,18 @@ if (!isset($first['world']['physical']['radius_km'], $first['world']['moons']) |
     throw new RuntimeException('Legacy world physical estimates or moon records were not returned.');
 }
 $environment = $first['environment'];
+if (($first['schema_version'] ?? 0) !== 3 || ($first['environment_contract']['version'] ?? 0) !== 1) {
+    throw new RuntimeException('Environment endpoint did not return the canonical versioned contract.');
+}
+$contract = $first['environment_contract']['identity'] ?? [];
+if (($contract['world_id'] ?? '') !== $first['world']['id']
+    || ($contract['world_seed'] ?? '') !== $first['world']['seed']
+    || ($contract['uwp'] ?? '') !== $first['world']['uwp']
+    || ($contract['geography_fingerprint'] ?? '') !== ($first['geography']['generation_fingerprint'] ?? '')
+    || ($contract['terrain_seed'] ?? '') !== ($first['terrain']['world']['terrain_seed'] ?? '')
+) {
+    throw new RuntimeException('Canonical environment contract identity does not match its generated sections.');
+}
 if (!$environment['surface_water_allowed'] && (float)$environment['surface_hydrographics_fraction'] !== 0.0) throw new RuntimeException('Disallowed surface water has a non-zero hydrographics fraction.');
 if ($environment['ordinary_vegetation_allowed'] && ($environment['atmosphere_code'] < 4 || $environment['atmosphere_code'] > 9 || $environment['hydrographics_code'] < 1)) throw new RuntimeException('Ordinary vegetation eligibility violates CORE UWP rules.');
 foreach (['geography', 'terrain', 'climate'] as $section) {
@@ -44,6 +57,23 @@ if (($first['geography']['map']['hex_count'] ?? 0) !== 320) throw new RuntimeExc
 
 [$invalidStatus, $invalid] = environmentWorldRequest(['seed' => ' ', 'system' => '1', 'world' => '1']);
 if ($invalidStatus !== 400 || !isset($invalid['error'])) throw new RuntimeException('Invalid seed was not rejected with a JSON error.');
+
+[$corrosiveStatus, $corrosive] = environmentWorldRequest([
+    'seed' => '1337', 'system' => '1', 'world' => '1', 'uwp' => 'B9B40000', 'climate' => 'arid'
+]);
+if ($corrosiveStatus !== 200) throw new RuntimeException('Canonical corrosive-world test profile failed.');
+if (($corrosive['world']['uwp'] ?? '') !== 'B9B40000'
+    || ($corrosive['environment']['atmosphere_code'] ?? -1) !== 11
+    || ($corrosive['environment']['hydrographics_code'] ?? -1) !== 4
+    || ($corrosive['terrain']['generator']['parameters']['atmosphere_code'] ?? -1) !== 11
+    || abs((float)($corrosive['terrain']['generator']['parameters']['hydrographics_fraction'] ?? -1) - 0.4) > 0.000001
+    || ($corrosive['climate']['parameters']['mean_surface_temperature_c'] ?? null) !== 26.0
+) {
+    throw new RuntimeException('Canonical environment sections do not agree on the corrosive UWP or climate override.');
+}
+if (($corrosive['environment_contract']['fingerprint'] ?? '') === ($first['environment_contract']['fingerprint'] ?? '')) {
+    throw new RuntimeException('Different UWP/climate inputs produced the same environment contract fingerprint.');
+}
 
 http_response_code(200);
 echo "EnvironmentWorldDataControllerTest passed.\n";
