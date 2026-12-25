@@ -683,7 +683,7 @@ export class SphericalTerrainGenerator {
     const horizonDistance = this.lodCenterX === null
       ? Infinity
       : Math.hypot(horizonX - this.lodCenterX, horizonZ - this.lodCenterZ);
-    if (!this.pendingDistantCenter && horizonDistance > 24000) {
+    if (!this.pendingDistantCenter && horizonDistance > 0) {
       this.pendingDistantCenter = { x: horizonX, z: horizonZ };
       this.pendingDistantRings = [];
     }
