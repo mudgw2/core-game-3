@@ -63,7 +63,7 @@ final class PlanetaryEnvironmentBuilder
             || (int)($environment['atmosphere_code'] ?? -1) !== hexdec($uwp[2])
             || (int)($environment['hydrographics_code'] ?? -1) !== hexdec($uwp[3])
             || (int)($terrain['generator']['parameters']['atmosphere_code'] ?? -1) !== hexdec($uwp[2])
-            || abs((float)($terrain['generator']['parameters']['hydrographics_fraction'] ?? -1) - hexdec($uwp[3]) / 10) > 0.000001
+            || abs((float)($terrain['generator']['parameters']['hydrographics_fraction'] ?? -1) - (float)$environment['surface_hydrographics_fraction']) > 0.000001
         ) {
             throw new \\UnexpectedValueException('Environment contract contains conflicting UWP-derived values.');
         }
