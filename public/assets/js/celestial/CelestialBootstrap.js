@@ -287,13 +287,17 @@ function buildSystem(data) {
     const orbitRadius = body.orbit_au * AU_SCALE;
     const group = new THREE.Group();
     root.add(group);
-    const geometry = new THREE.SphereGeometry(Math.max(.75, body.visual_radius * 7), 32, 24);
+    // Keep rendered radii subordinate to the actual orbital architecture.
+    // Planet bodies are enlarged for visibility, but must never dwarf their
+    // orbital separation or engulf the primary star in compact M-dwarf systems.
+    const planetDisplayRadius = Math.max(0.035, Math.min(body.visual_radius * 0.35, orbitRadius * 0.08));
+    const geometry = new THREE.SphereGeometry(planetDisplayRadius, 32, 24);
     const material = new THREE.MeshStandardMaterial({ map: worldSurface(body), color: 0xffffff, roughness: body.type === 'gas_giant' ? .82 : .94, metalness: 0.02 });
     const planet = new THREE.Mesh(geometry, material);
     group.add(planet);
     planet.position.set(orbitRadius, 0, 0);
     planet.name = body.name;
-    addBodyLabel(planet, body.name, body.moons);
+    addBodyLabel(planet, body.name, []);
     addPickable(planet, body, body.type.toUpperCase().replace('_', ' '));
     const moonPivots = [];
     body.moons.forEach(moon => {
@@ -301,11 +305,11 @@ function buildSystem(data) {
       pivot.position.copy(planet.position);
       group.add(pivot);
       const moonMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(Math.max(.24, moon.visual_radius * 7), 16, 12),
+        new THREE.SphereGeometry(Math.max(0.012, Math.min(planetDisplayRadius * 0.22, moon.visual_radius * 0.8)), 16, 12),
         new THREE.MeshStandardMaterial({ color: moon.color_hex, roughness: 1 })
       );
-      const moonOrbit = (1.1 + moon.orbit_visual) * Math.max(1.5, body.visual_radius * 7);
-      moonMesh.position.set(moonOrbit, 0, 0);
+      const moonOrbit = (2.5 + moonIndex * 1.1) * planetDisplayRadius;
+      moonMesh.position.set(Math.max(planetDisplayRadius * 2.5, moonOrbit), 0, 0);
       pivot.add(moonMesh);
       addPickable(moonMesh, { ...moon, parent: body.name }, 'MOON');
       moonPivots.push(pivot);
@@ -317,6 +321,17 @@ function buildSystem(data) {
     }
   });
   data.features.filter(feature => feature.type === 'planetoid_belt').forEach(addBelt);
+  // Fit the camera to this system's actual AU span. A fixed 420-unit
+  // camera made low-luminosity systems collapse into a tiny central cluster.
+  const outermostOrbit = Math.max(
+    0,
+    ...data.bodies.map(body => Number(body.orbit_au || 0) * AU_SCALE),
+    ...data.features.map(feature => Number(feature.outer_au || 0) * AU_SCALE),
+    ...companions.map(({ companion }) => Number(companion.orbit_visual_radius || 0))
+  );
+  const primaryRadius = Number(data.star.radius_au || 0) * AU_SCALE * 3;
+  const systemExtent = Math.max(outermostOrbit + 1, primaryRadius * 2, 4);
+  distance = THREE.MathUtils.clamp(systemExtent * 2.8, 12, 1800);
   status.textContent = data.bodies.length + ' NATURAL WORLDS · ' + data.features.length + ' SYSTEM FEATURES';
   updateHierarchy(data);
   updateInventory(data);
@@ -682,7 +697,7 @@ function animate(timestamp) {
       // Offset in camera space so the sign stays below the world on screen.
       const radius = target.geometry?.parameters?.radius || 1;
       const down = new THREE.Vector3(0, -1, 0).applyQuaternion(camera.quaternion);
-      sprite.position.addScaledVector(down, radius + 2 + sprite.scale.y / 2);
+      sprite.position.addScaledVector(down, radius + Math.max(0.12, radius * 0.65) + sprite.scale.y * 0.55);
     } else {
       sprite.position.y += target.isGroup ? -6 : (target === root ? 0 : 1.4);
     }
