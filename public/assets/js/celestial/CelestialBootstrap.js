@@ -187,7 +187,6 @@ function buildSystem(data) {
   addStar(data.star);
   (data.companions || []).forEach(companion => {
     const radius = companion.orbit_visual_radius || 5.8;
-    makeOrbit(radius, 0x9a8791);
     const pivot = new THREE.Group();
     root.add(pivot);
     const mesh = new THREE.Mesh(
@@ -200,10 +199,11 @@ function buildSystem(data) {
     addBodyLabel(mesh, companion.stellar_classification || companion.name);
     addPickable(mesh, companion, 'SECONDARY STAR');
     companionOrbiters.push({ pivot, companion });
+    // A companion orbit is only drawn after its orbiting star exists in the scene.
+    makeOrbit(radius, 0x9a8791);
   });
   data.bodies.forEach((body, index) => {
     const orbitRadius = body.orbit_au * AU_SCALE;
-    makeOrbit(orbitRadius, 0x60717d, body.inclination_deg || 0, body.eccentricity || 0);
     const group = new THREE.Group();
     root.add(group);
     const geometry = new THREE.SphereGeometry(Math.max(.75, body.visual_radius * 7), 32, 24);
@@ -231,6 +231,10 @@ function buildSystem(data) {
       moonPivots.push(pivot);
     });
     orbiters.push({ group, planet, moonPivots, body, index, orbitRadius });
+    // Never create a planetary orbit line without its corresponding rendered body.
+    if (group.children.includes(planet) && root.children.includes(group)) {
+      makeOrbit(orbitRadius, 0x60717d, body.inclination_deg || 0, body.eccentricity || 0);
+    }
   });
   data.features.filter(feature => feature.type === 'planetoid_belt').forEach(addBelt);
   status.textContent = data.bodies.length + ' NATURAL WORLDS · ' + data.features.length + ' SYSTEM FEATURES';
