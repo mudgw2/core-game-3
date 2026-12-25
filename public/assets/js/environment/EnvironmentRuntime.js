@@ -109,6 +109,7 @@ export class EnvironmentRuntime {
     const sunGeometry = new THREE.SphereGeometry(85, 24, 16);
     this.sunDisc = new THREE.Mesh(sunGeometry, new THREE.MeshBasicMaterial({ color: 0xffedc2, fog: false }));
     this.sunDisc.name = 'CORE_Sun_Disc';
+    this.sunDisc.renderOrder = 10;
     this.scene.add(this.sunDisc);
     const starPositions = [];
     let state = 2463534242;
@@ -145,6 +146,8 @@ export class EnvironmentRuntime {
         }`
     }));
     this.stars.name = 'CORE_Starfield';
+    // Draw stars after opaque celestial discs so those bodies can occlude them.
+    this.stars.renderOrder = 20;
     this.scene.add(this.stars);
 
     // Render only deterministic moon records supplied by CORE's WorldGenerator.
@@ -165,7 +168,7 @@ export class EnvironmentRuntime {
           // Moon visibility is governed by the curved-horizon angular test.
           // Do not let the terrain depth buffer cut a nearby moon in half
           // before its complete apparent disc reaches the horizon.
-          depthTest: false, depthWrite: false
+          depthTest: false, depthWrite: true
         })
       );
       mesh.renderOrder = 10;
@@ -195,7 +198,7 @@ export class EnvironmentRuntime {
             roughness: 0.94, metalness: 0, emissive: 0x000000,
             // Render the apparent disc independently of terrain depth. The
             // curved-horizon test below decides when the complete disc is gone.
-            depthTest: false, depthWrite: false
+            depthTest: false, depthWrite: true
           })
         );
         mesh.renderOrder = 10;
