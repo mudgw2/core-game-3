@@ -41,7 +41,9 @@ async function resolveWorldData() {
     world: document.getElementById('world-slot').value
   });
   const testUwp = document.getElementById('test-uwp')?.value.trim().toUpperCase();
+  const climateProfile = document.getElementById('test-climate-profile')?.value.trim().toLowerCase();
   if (testUwp) params.set('uwp', testUwp);
+  if (climateProfile) params.set('climate', climateProfile);
   const url = new URL('/core-game-3/environment-world.php?' + params, window.location.origin);
   const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
   const body = await response.text();
@@ -90,6 +92,18 @@ async function initialize() {
       finally{cacheDelete.disabled=false;}
     });
     if(cacheStatus)cacheStatus.textContent=cacheEnabled?'Cache enabled. Generated chunks are stored in this browser.':'Cache disabled. Existing cached data is preserved.';
+    const presetStatus = document.getElementById('uwp-preset-status');
+    document.querySelectorAll('.uwp-preset').forEach(button => button.addEventListener('click', async () => {
+      const uwpInput = document.getElementById('test-uwp');
+      const climateInput = document.getElementById('test-climate-profile');
+      if (uwpInput) uwpInput.value = button.dataset.uwp || '';
+      if (climateInput) climateInput.value = button.dataset.climate || '';
+      document.querySelectorAll('.uwp-preset').forEach(item => item.classList.toggle('is-active', item === button));
+      if (presetStatus) presetStatus.textContent = 'Loading ' + button.textContent.trim() + ' test world…';
+      await window.CORE_ENVIRONMENT?.resolveWorld?.();
+      if (presetStatus) presetStatus.textContent = 'Active test: ' + button.textContent.trim() + ' · UWP ' + (uwpInput?.value || 'generated') + (climateInput?.value ? ' · climate ' + climateInput.value : '');
+    }));
+
     const waterEditor = new WaterMaterialEditor({
       root: document.getElementById('water-editor-controls'), runtime, initialConfig: waterConfig
     });
