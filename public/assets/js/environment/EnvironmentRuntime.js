@@ -391,8 +391,14 @@ export class EnvironmentRuntime {
   }
 
   getAtmosphereCode() {
+    // The selected UWP is the source of truth for atmosphere presets.
+    // Generator parameters may contain defaults from the base planet and
+    // must not override a test preset such as A5603100 (airless).
     const uwp = String(this.worldData?.world?.uwp ?? '').toUpperCase();
-    return Number(this.worldData?.terrain?.generator?.parameters?.atmosphere_code ?? uwp[2] ?? 5);
+    const uwpCode = Number.parseInt(uwp[2], 16);
+    if (Number.isFinite(uwpCode)) return uwpCode;
+    const generatorCode = Number(this.worldData?.terrain?.generator?.parameters?.atmosphere_code);
+    return Number.isFinite(generatorCode) ? generatorCode : 5;
   }
 
   applyAtmosphere() {
