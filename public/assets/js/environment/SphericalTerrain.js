@@ -746,6 +746,14 @@ export class SphericalTerrainGenerator {
     if (centerX !== this.centerChunkX || centerZ !== this.centerChunkZ) {
       this.scheduleStreaming(centerX, centerZ);
     }
+    // If movement continued during a horizon rebuild, catch up even when
+    // the player has since stopped crossing chunk boundaries.
+    if (!this.pendingDistantCenter &&
+        (this.lodCenterX !== centerX * this.chunkWidth ||
+         this.lodCenterZ !== centerZ * this.chunkWidth)) {
+      this.pendingDistantCenter = { x: centerX * this.chunkWidth, z: centerZ * this.chunkWidth };
+      this.pendingDistantRings = [];
+    }
     // Grass is rendered only for the player's current terrain chunk.
     // If it is still streaming, createChunk() activates it when terrain is ready.
     this.grass?.setActiveChunk(centerX, centerZ);
