@@ -14,7 +14,10 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 canvasRoot.appendChild(renderer.domElement);
 scene.add(new THREE.AmbientLight(0x9aa9c2, 0.34));
-const keyLight = new THREE.PointLight(0xffffff, 2.5, 0, 1.4);
+// Scene distances use 40 units per AU. PointLight uses inverse-square
+// attenuation, so calibrate its intensity to that distance scale (rather
+// than treating one scene unit as one metre).
+const keyLight = new THREE.PointLight(0xffffff, 2.5 * AU_SCALE * AU_SCALE, 0, 2);
 scene.add(keyLight);
 
 const root = new THREE.Group();
@@ -209,7 +212,11 @@ function addStar(data) {
   root.add(glow);
   keyLight.color.set(data.color_hex || '#fff0bd');
   keyLight.position.set(0, 0, 0);
-  keyLight.intensity = Math.min(8, Math.max(0.8, Math.log10(Math.max(0.001, data.luminosity_solar || 1)) + 3.5));
+  // Preserve inverse-square illumination: at 1 AU (AU_SCALE scene units),
+  // a solar-luminosity star produces the calibrated 2.5 scene-light intensity.
+  // Do not clamp low-luminosity stars to a fixed minimum; that breaks L / r².
+  const luminosity = Math.max(0, Number(data.luminosity_solar ?? 1));
+  keyLight.intensity = 2.5 * luminosity * AU_SCALE * AU_SCALE;
   mesh.scale.setScalar(Math.max(0.65, Math.min(5.5, (data.radius_solar || 1) * 1.8)));
   addBodyLabel(mesh, data.stellar_classification || data.name);
   addPickable(mesh, data, 'STAR');
