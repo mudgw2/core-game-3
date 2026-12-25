@@ -495,6 +495,15 @@ export class EnvironmentRuntime {
     // sunDisc geometry already has an 85-unit base radius; convert the
     // physical apparent radius into a scale factor instead of applying it twice.
     this.sunDisc.scale.setScalar(Math.max(0.01, apparentStarRadius / 85));
+    this.solarTelemetry = {
+      star: this.systemStarRecord?.stellar_classification || this.systemStarRecord?.spectral_class || 'unknown',
+      radiusSolar: Number(this.systemStarRecord?.radius_solar ?? 1),
+      luminositySolar: Number(this.systemStarRecord?.luminosity_solar ?? 1),
+      observerMatched: Boolean(observerRecord),
+      distanceAu: observerOrbitAuForStar,
+      angularDiameterDegrees: THREE.MathUtils.radToDeg(2 * Math.atan2(apparentStarRadius, skyRadius)),
+      elevationDegrees: THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(starDirection.y, -1, 1)))
+    };
     const elevation = starDirection.y;
     const daylight = THREE.MathUtils.smoothstep(elevation, -0.16, 0.22);
     const atmosphereCode = this.getAtmosphereCode();
@@ -506,7 +515,7 @@ export class EnvironmentRuntime {
     this.sun.intensity = 2.9 * stellarIrradiance * daylight;
     this.hemisphere.intensity = 0.035 + daylight * 1.65 * Math.sqrt(stellarIrradiance);
     this.updateAtmosphericSky(elevation, stellarIrradiance);
-    this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
+    this.sunDisc.visible = !this.underwater && elevation + apparentStarRadius / skyRadius > 0;
     if (this.stars?.material?.uniforms?.uOpacity) {
       const transmission = this.getCelestialAtmosphereTransmission();
       // Stellar visibility follows astronomical twilight, not the broader
@@ -1313,6 +1322,8 @@ export class EnvironmentRuntime {
         'Actor minus ground: ' + (this.actor.position.y - this.terrain.groundHeightAt(this.actor.position.x, this.actor.position.z)).toFixed(3) + ' m',
         'Waterline Y: ' + this.swimWaterline(this.actor.position.x, this.actor.position.z).toFixed(3) + ' m'
       ] : []),
+      'Solar telemetry: ' + JSON.stringify(this.solarTelemetry || {}),
+      'Solar light intensity: ' + this.sun.intensity + ' · eclipse: ' + this.solarEclipseObscuration + ' · disc visible: ' + this.sunDisc.visible + ' · underwater: ' + this.underwater,
       'Viewport: ' + this.renderer.domElement.width + 'x' + this.renderer.domElement.height,
       'Pixel ratio: ' + this.renderer.getPixelRatio(),
       'User agent: ' + navigator.userAgent
