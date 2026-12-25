@@ -151,9 +151,14 @@ export class EnvironmentRuntime {
         new THREE.SphereGeometry(visualRadius, 24, 16),
         new THREE.MeshStandardMaterial({
           color: 0xbfc2c5, roughness: 1, metalness: 0,
-          emissive: 0x000000, emissiveIntensity: 0
+          emissive: 0x000000, emissiveIntensity: 0,
+          // Moon visibility is governed by the curved-horizon angular test.
+          // Do not let the terrain depth buffer cut a nearby moon in half
+          // before its complete apparent disc reaches the horizon.
+          depthTest: false, depthWrite: false
         })
       );
+      mesh.renderOrder = 10;
       mesh.name = 'CORE_' + String(record.name || ('Moon ' + (index + 1))).replace(/[^a-z0-9_-]/gi, '_');
       mesh.userData.moonRecord = record;
       this.moonGroup.add(mesh);
@@ -205,7 +210,6 @@ export class EnvironmentRuntime {
         new THREE.SphereGeometry(115, 20, 12),
         new THREE.MeshBasicMaterial({ color: companionColor })
       );
-      mesh.userData.horizonPlane = mesh.material.clippingPlanes[0];
       mesh.name = 'CORE_Companion_Star_' + (index + 1);
       mesh.userData.companionRecord = record;
       this.companionGroup.add(mesh);
