@@ -229,6 +229,17 @@ export class EnvironmentRuntime {
     const observerPosition = orbitalPosition(observerRecord, this.worldData?.world?.id || 'observer');
     const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (this.dayTime / 24) * Math.PI * 2);
     const starDirection = observerPosition.clone().negate().normalize().applyQuaternion(rotation).normalize();
+    const elevation = starDirection.y;
+    const daylight = THREE.MathUtils.smoothstep(elevation, -0.16, 0.22);
+    const atmosphereCode = this.getAtmosphereCode();
+    this.sun.intensity = 0.12 + daylight * 2.9;
+    this.hemisphere.intensity = 0.18 + daylight * 1.65;
+    this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
+    if (this.stars?.material?.uniforms?.uOpacity) {
+      this.stars.material.uniforms.uOpacity.value = atmosphereCode >= 9 ? 0
+        : (atmosphereCode === 0 ? 0.92 : (1 - daylight) * 0.92);
+      this.stars.visible = atmosphereCode < 9 && !this.underwater;
+    }
     this.sunDisc.position.copy(this.camera.position).addScaledVector(starDirection, skyRadius);
     this.sun.position.copy(this.camera.position).addScaledVector(starDirection, 5000);
     this.sun.target.position.copy(this.camera.position);
@@ -243,6 +254,7 @@ export class EnvironmentRuntime {
       if (relative.lengthSq() < 1e-8) relative.set(1, 0, 0);
       relative.applyQuaternion(rotation).normalize();
       mesh.position.copy(relative).multiplyScalar(skyRadius);
+      mesh.visible = relative.y > -0.015;
     });
   }
 
@@ -264,6 +276,7 @@ export class EnvironmentRuntime {
       const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (this.dayTime / 24) * Math.PI * 2);
       direction.applyQuaternion(rotation).normalize();
       moon.position.copy(direction).multiplyScalar(skyRadius);
+      moon.visible = direction.y > -0.015;
     });
   }
 
