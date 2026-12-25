@@ -11,7 +11,7 @@ use InvalidArgumentException;
  */
 final class CelestialSystemGenerator
 {
-    public const GENERATOR_VERSION = 'CORE-NATURAL-SYSTEM-0.4.0';
+    public const GENERATOR_VERSION = 'CORE-NATURAL-SYSTEM-0.5.0';
 
     private function value(string $seed, string $key, int $min, int $max): int
     {
@@ -182,6 +182,17 @@ final class CelestialSystemGenerator
                 'mean_anomaly_deg' => $this->value($bodySeed, 'mean-anomaly', 0, 359),
                 'longitude_ascending_node_deg' => $this->value($bodySeed, 'ascending-node', 0, 359),
                 'argument_periapsis_deg' => $this->value($bodySeed, 'argument-periapsis', 0, 359),
+                'epoch_julian_date' => 2451545.0,
+                'mean_motion_rad_per_day' => round(2 * M_PI / max(0.000001, $periodYears * 365.256), 12),
+                'orbital_elements' => [
+                    'semi_major_axis_au' => round($orbit, 6),
+                    'eccentricity' => round($eccentricity, 4),
+                    'inclination_deg' => round($inclination, 2),
+                    'longitude_ascending_node_deg' => $this->value($bodySeed, 'ascending-node', 0, 359),
+                    'argument_periapsis_deg' => $this->value($bodySeed, 'argument-periapsis', 0, 359),
+                    'mean_anomaly_at_epoch_deg' => $this->value($bodySeed, 'mean-anomaly', 0, 359),
+                    'epoch_julian_date' => 2451545.0,
+                ],
                 'radius_km' => $radius,
                 'mass_earth' => round($planetMassEarth, 4),
                 'hill_sphere_radius_au' => round($hillAu, 6),
@@ -241,9 +252,9 @@ final class CelestialSystemGenerator
             'generation_notes' => [
                 'Stellar classification is a main-sequence spectral subtype and luminosity class V, with approximate anchor-based properties.',
                 'Orbital distances use a luminosity-scaled dust-sublimation edge and 10–14 mutual-Hill-radius spacing inside a bounded protoplanetary disk; this is an approximate formation model, not an N-body simulation.',
-                'Orbital periods use Kepler third law; eccentricity and inclination are applied in the visualization.',
+                'Orbital periods use Kepler third law. Complete Keplerian elements include eccentricity, inclination, ascending node, periapsis argument, mean anomaly at epoch and epoch Julian date.',
                 'Moon orbital distances are constrained as fractions of the parent Hill sphere.',
-                'Visual distances and radii are compressed for readability and are not to scale.',
+                'Canonical orbital elements remain in physical AU and degrees/radians; system-map compression is a renderer-only transformation and never mutates generated world records.',
                 'Binary stability, resonances, migration and N-body interactions remain future work.',
                 'Mongoose Traveller 2e generation procedures remain a separate rules-audited layer.',
             ],
