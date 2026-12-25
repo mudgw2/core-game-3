@@ -275,9 +275,10 @@ export class EnvironmentRuntime {
     if (this.sky?.material?.uniforms?.uNight) this.sky.material.uniforms.uNight.value = 1 - daylight;
     this.sunDisc.visible = atmosphereCode === 0 || elevation > -0.12;
     if (this.stars?.material?.uniforms?.uOpacity) {
-      this.stars.material.uniforms.uOpacity.value = atmosphereCode >= 9 ? 0
-        : (atmosphereCode === 0 ? 0.92 : (1 - daylight) * 0.92);
-      this.stars.visible = atmosphereCode < 9 && !this.underwater;
+      const transmission = this.getCelestialAtmosphereTransmission();
+      this.stars.material.uniforms.uOpacity.value =
+        (atmosphereCode === 0 ? 0.92 : (1 - daylight) * 0.92 * transmission);
+      this.stars.visible = !this.underwater;
     }
     this.sunDisc.position.copy(this.camera.position).addScaledVector(starDirection, skyRadius);
     this.sun.position.copy(this.camera.position).addScaledVector(starDirection, 5000);
@@ -557,6 +558,16 @@ export class EnvironmentRuntime {
     return Number.isFinite(generatorCode) ? generatorCode : 5;
   }
 
+  getCelestialAtmosphereTransmission() {
+    const atmosphereCode = THREE.MathUtils.clamp(this.getAtmosphereCode(), 0, 15);
+    // Dense atmospheres attenuate distant starlight; they do not make the
+    // entire celestial sky disappear. Keep a small residual transmission
+    // for high-atmosphere worlds and let the sky shader provide the haze.
+    return atmosphereCode <= 8
+      ? 1
+      : THREE.MathUtils.lerp(0.28, 0.08, (atmosphereCode - 9) / 6);
+  }
+
   applyAtmosphere() {
     const atmosphereCode = THREE.MathUtils.clamp(this.getAtmosphereCode(), 0, 15);
     const density = THREE.MathUtils.clamp(atmosphereCode / 6, 0, 1);
@@ -572,8 +583,8 @@ export class EnvironmentRuntime {
       : (atmosphereCode === 0 ? new THREE.Color(0x000000) : null);
     if (this.hemisphere) this.hemisphere.intensity = atmosphereCode === 0 ? 0.035 : THREE.MathUtils.lerp(0.45, 1.35, density);
     if (this.sun) this.sun.intensity = atmosphereCode === 0 ? 3.4 : THREE.MathUtils.lerp(3.4, 1.5, density);
-    if (this.stars) this.stars.visible = atmosphereCode < 9 && !this.underwater;
-    if (this.moonGroup) this.moonGroup.visible = atmosphereCode < 9 && !this.underwater;
+    if (this.stars) this.stars.visible = !this.underwater;
+    if (this.moonGroup) this.moonGroup.visible = !this.underwater;
   }
 
   applyFog() {
@@ -623,8 +634,8 @@ export class EnvironmentRuntime {
     const atmosphereCode = this.getAtmosphereCode();
     this.sky.visible = !submerged && atmosphereCode > 0;
     this.sunDisc.visible = !submerged && this.sunDisc.visible;
-    this.stars.visible = !submerged && atmosphereCode < 9;
-    if (this.moonGroup) this.moonGroup.visible = !submerged && atmosphereCode < 9;
+    this.stars.visible = !submerged;
+    if (this.moonGroup) this.moonGroup.visible = !submerged;
     this.scene.background = submerged
       ? new THREE.Color(0x0b3549)
       : (atmosphereCode === 0 ? new THREE.Color(0x000000) : null);
