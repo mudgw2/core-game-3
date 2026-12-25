@@ -15,10 +15,6 @@ export class EnvironmentRuntime {
     this.scene.fog = null;
     this.camera = new THREE.PerspectiveCamera(55, 1, .1, 260000);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    // Clip celestial discs against the observer's local horizon plane so they
-    // descend continuously instead of disappearing when their centers cross it.
-    this.renderer.localClippingEnabled = true;
-    // Each celestial disc gets its own azimuth-aware horizon clipping plane.
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -155,8 +151,7 @@ export class EnvironmentRuntime {
         new THREE.SphereGeometry(visualRadius, 24, 16),
         new THREE.MeshStandardMaterial({
           color: 0xbfc2c5, roughness: 1, metalness: 0,
-          emissive: 0x000000, emissiveIntensity: 0,
-          clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)]
+          emissive: 0x000000, emissiveIntensity: 0
         })
       );
       mesh.userData.horizonPlane = mesh.material.clippingPlanes[0];
@@ -186,7 +181,6 @@ export class EnvironmentRuntime {
             clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)]
           })
         );
-        mesh.userData.horizonPlane = mesh.material.clippingPlanes[0];
         mesh.name = 'CORE_System_Body_' + String(record.name || index + 1).replace(/[^a-z0-9_-]/gi, '_');
         const unresolvedPoint = new THREE.Points(
           new THREE.BufferGeometry().setFromPoints([new THREE.Vector3()]),
@@ -211,7 +205,7 @@ export class EnvironmentRuntime {
       const companionColor = new THREE.Color(spectralColors[companionSpectral] || 0xffd0a1);
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(115, 20, 12),
-        new THREE.MeshBasicMaterial({ color: companionColor, clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)] })
+        new THREE.MeshBasicMaterial({ color: companionColor })
       );
       mesh.userData.horizonPlane = mesh.material.clippingPlanes[0];
       mesh.name = 'CORE_Companion_Star_' + (index + 1);
@@ -225,7 +219,7 @@ export class EnvironmentRuntime {
   }
 
   updateCelestialHorizon(mesh) {
-    if (!mesh?.material?.clippingPlanes?.[0]) return;
+    if (!mesh) return;
     const planetRadius = Math.max(1, Number(this.terrain?.planetRadiusMetres || 4000000));
     const observer = this.camera.position;
     const radial = new THREE.Vector3(observer.x, observer.y + planetRadius, observer.z);
@@ -233,26 +227,14 @@ export class EnvironmentRuntime {
     if (radialDistance < 1) return;
     const up = radial.normalize();
     const altitude = Math.max(0, radialDistance - planetRadius);
-    // The geometric horizon is depressed below the local tangent as the
-    // observer rises above the surface: acos(R / (R + h)).
+    // The geometric horizon drops below the local tangent as observer altitude
+    // increases. Use the full apparent angular radius so a large nearby moon
+    // remains eligible for rendering until its entire disc is below that horizon.
     const depression = Math.acos(THREE.MathUtils.clamp(planetRadius / (planetRadius + altitude), -1, 1));
     const direction = mesh.position.clone().normalize();
-    const horizontal = direction.addScaledVector(up, -direction.dot(up));
-    if (horizontal.lengthSq() < 1e-10) horizontal.set(1, 0, 0).addScaledVector(up, -up.x);
-    horizontal.normalize();
-    // Orient the clipping plane toward this object's azimuth so its visible
-    // limb follows the curved-planet horizon instead of a global Y plane.
-    // Keep the true radial-up vector intact: the clipping-plane normal is
-    // tilted toward this object's azimuth, but elevation must be measured
-    // against the observer's actual local vertical.
-    const normal = up.clone().multiplyScalar(Math.cos(depression))
-      .addScaledVector(horizontal, Math.sin(depression)).normalize();
-    const plane = mesh.userData.horizonPlane;
-    plane.normal.copy(normal);
-    plane.constant = -normal.dot(observer);
-    const apparentRadius = (mesh.geometry?.parameters?.radius || 0) * (mesh.scale?.x || 1);
-    const angularRadius = Math.asin(THREE.MathUtils.clamp(apparentRadius / 245000, 0, 0.999));
     const elevation = Math.asin(THREE.MathUtils.clamp(direction.dot(up), -1, 1));
+    const apparentRadius = (mesh.geometry?.parameters?.radius || 0) * Math.max(1, mesh.scale?.x || 1);
+    const angularRadius = Math.atan2(apparentRadius, Math.max(1, mesh.position.length()));
     mesh.visible = elevation + angularRadius > -depression;
   }
 
