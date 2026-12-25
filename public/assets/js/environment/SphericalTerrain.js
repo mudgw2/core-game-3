@@ -235,6 +235,14 @@ export class SphericalTerrainGenerator {
     }
   }
 
+  getResourceProfile() {
+    return this.resourceProfile;
+  }
+
+  sampleResourceDistribution(resourceId, xMetres, zMetres) {
+    return this.resourceGenerator?.sample(resourceId, xMetres, zMetres) ?? 0;
+  }
+
   surfaceHeightAt(x, z) {
     const radius = this.planetRadiusMetres;
     const distanceSquared = x * x + z * z;
