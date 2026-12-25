@@ -1324,10 +1324,10 @@ export class EnvironmentRuntime {
       ] : []),
       'Solar telemetry: ' + JSON.stringify(this.solarTelemetry || {}),
       'Climate energy: ' + JSON.stringify(this.worldData?.climate?.parameters?.stellar_energy || {}),
-      ...(this.actor && this.terrain?.sampleSurfaceTemperature ? [
-        'Climate mean: ' + String(this.worldData?.climate?.parameters?.mean_surface_temperature_c ?? 'unknown') + ' C',
-        'Local terrain temperature: ' + this.terrain.sampleSurfaceTemperature(this.actor.position.x, this.actor.position.z, this.terrain.sampleHeight(this.actor.position.x, this.actor.position.z)).toFixed(1) + ' C',
-        'Local terrain moisture: ' + this.terrain.sampleMoisture(this.actor.position.x, this.actor.position.z).toFixed(3)
+      'Climate mean: ' + String(this.worldData?.climate?.parameters?.mean_surface_temperature_c ?? 'unknown') + ' C',
+      ...(this.terrain?.sampleSurfaceTemperature && (this.actor?.position || this.camera?.position) ? [
+        'Local terrain temperature: ' + this.terrain.sampleSurfaceTemperature((this.actor?.position || this.camera.position).x, (this.actor?.position || this.camera.position).z, this.terrain.sampleHeight((this.actor?.position || this.camera.position).x, (this.actor?.position || this.camera.position).z)).toFixed(1) + ' C',
+        'Local terrain moisture: ' + this.terrain.sampleMoisture((this.actor?.position || this.camera.position).x, (this.actor?.position || this.camera.position).z).toFixed(3)
       ] : []),
       'Solar light intensity: ' + this.sun.intensity + ' · eclipse: ' + this.solarEclipseObscuration + ' · disc visible: ' + this.sunDisc.visible + ' · underwater: ' + this.underwater,
       'Viewport: ' + this.renderer.domElement.width + 'x' + this.renderer.domElement.height,
