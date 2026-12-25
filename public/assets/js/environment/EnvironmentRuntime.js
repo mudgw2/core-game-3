@@ -524,7 +524,15 @@ export class EnvironmentRuntime {
         this.target.addScaledVector(up, dy * panScale);
       } else {
         this.yaw -= dx * .008;
-        this.pitch = THREE.MathUtils.clamp(this.pitch + dy * .006, .10, 1.42);
+        // Pitch is the camera's orbit elevation around its target:
+        // positive looks down from above, negative looks up from below.
+        // Allow both hemispheres so the user can inspect the zenith and the
+        // celestial star rather than being stopped at the horizon.
+        this.pitch = THREE.MathUtils.clamp(
+          this.pitch + dy * .006,
+          -Math.PI / 2 + 0.015,
+          Math.PI / 2 - 0.015
+        );
       }
       this.drag.x = event.clientX;
       this.drag.y = event.clientY;
