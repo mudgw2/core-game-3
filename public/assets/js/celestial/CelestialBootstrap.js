@@ -25,6 +25,8 @@ const clock = new THREE.Clock();
 const pickables = [];
 const orbiters = [];
 const companionOrbiters = [];
+const bodyLabels = [];
+let labelsVisible = true;
 let systemData = null;
 let selectedObject = null;
 let drag = null;
@@ -84,6 +86,22 @@ function clearSystem() {
   orbiters.length = 0;
   companionOrbiters.length = 0;
   selectedObject = null;
+  bodyLabels.length = 0;
+}
+
+function addBodyLabel(parent, text) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  ctx.font = '600 30px Inter, Arial, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(4,10,15,.78)'; ctx.fillRect(12,10,488,76);
+  ctx.strokeStyle = 'rgba(210,190,145,.65)'; ctx.lineWidth = 2; ctx.strokeRect(12,10,488,76);
+  ctx.fillStyle = '#f0e4c7'; ctx.fillText(text,256,49,460);
+  const texture = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+  sprite.scale.set(12,2.25,1); sprite.position.set(0,3,0); parent.add(sprite);
+  sprite.visible = labelsVisible; bodyLabels.push(sprite); return sprite;
 }
 
 function addPickable(mesh, data, kind) {
@@ -115,7 +133,9 @@ function addStar(data) {
   root.add(glow);
   keyLight.color.set(data.color_hex || '#fff0bd');
   keyLight.position.set(0, 0, 0);
-  keyLight.intensity = 3.2;
+  keyLight.intensity = Math.min(8, Math.max(0.8, Math.log10(Math.max(0.001, data.luminosity_solar || 1)) + 3.5));
+  mesh.scale.setScalar(Math.max(0.65, Math.min(5.5, (data.radius_solar || 1) * 1.8)));
+  addBodyLabel(mesh, data.stellar_classification || data.name);
   addPickable(mesh, data, 'STAR');
 }
 
@@ -166,6 +186,8 @@ function buildSystem(data) {
     );
     mesh.position.set(radius, 0, 0);
     pivot.add(mesh);
+    mesh.scale.setScalar(Math.max(0.45, Math.min(3.5, (companion.radius_solar || 0.5) * 1.8)));
+    addBodyLabel(mesh, companion.stellar_classification || companion.name);
     addPickable(mesh, companion, 'SECONDARY STAR');
     companionOrbiters.push({ pivot, companion });
   });
@@ -180,6 +202,7 @@ function buildSystem(data) {
     group.add(planet);
     planet.position.set(orbitRadius, 0, 0);
     planet.name = body.name;
+    addBodyLabel(planet, body.name + ' · ' + body.type.replace('_', ' '));
     addPickable(planet, body, body.type.toUpperCase().replace('_', ' '));
     const moonPivots = [];
     body.moons.forEach(moon => {
@@ -193,6 +216,7 @@ function buildSystem(data) {
       const moonOrbit = (1.1 + moon.orbit_visual) * Math.max(1.5, body.visual_radius * 7);
       moonMesh.position.set(moonOrbit, 0, 0);
       pivot.add(moonMesh);
+      addBodyLabel(moonMesh, moon.name);
       addPickable(moonMesh, { ...moon, parent: body.name }, 'MOON');
       moonPivots.push(pivot);
     });
@@ -209,7 +233,7 @@ function updateHierarchy(data) {
   document.getElementById('hierarchy-universe').textContent = data.universe.id;
   document.getElementById('hierarchy-constellation').textContent = data.constellation.id;
   document.getElementById('hierarchy-system').textContent = data.system.name + ' · ' + data.system.id;
-  document.getElementById('hierarchy-star').textContent = data.star.name + ' · ' + data.star.spectral_class;
+  document.getElementById('hierarchy-star').textContent = data.star.name + ' · ' + (data.star.stellar_classification || data.star.spectral_class);
   document.getElementById('celestial-coordinate').textContent = 'SYSTEM · ' + data.system.id.toUpperCase();
   document.getElementById('celestial-rules-profile').textContent = 'PROFILE · ' + data.generator;
 }
@@ -280,10 +304,15 @@ async function generate() {
 document.getElementById('celestial-generate').addEventListener('click', generate);
 document.getElementById('celestial-seed').addEventListener('keydown', event => { if (event.key === 'Enter') generate(); });
 document.getElementById('celestial-reset-view').addEventListener('click', () => { yaw = .45; pitch = .34; distance = 210; });
+document.getElementById('celestial-labels').addEventListener('change', event => {
+  labelsVisible = event.target.checked;
+  bodyLabels.forEach(label => { label.visible = labelsVisible; });
+});
+document.getElementById('celestial-time-reset').addEventListener('click', () => { elapsedDays = 0; });
 document.getElementById('celestial-rate').addEventListener('input', event => {
   const value = Number(event.target.value);
   const rate = Math.round((value / 100) ** 2 * 1000);
-  document.getElementById('celestial-rate-value').textContent = rate + ' days / sec';
+  document.getElementById('celestial-rate-value').textContent = rate + ' days/sec';
 });
 canvasRoot.addEventListener('pointerdown', event => {
   drag = { x: event.clientX, y: event.clientY, moved: false, pointerId: event.pointerId };
@@ -324,9 +353,15 @@ function animate() {
     pivot.rotation.y = elapsedDays / period * Math.PI * 2;
   });
   orbiters.forEach(({ group, moonPivots, body, index, orbitRadius }) => {
-    const period = Math.max(12, body.orbital_period_days);
-    const angle = elapsedDays / period * Math.PI * 2 + index * .7;
-    group.position.set(Math.cos(angle) * orbitRadius - orbitRadius, 0, Math.sin(angle) * orbitRadius);
+    const period = Math.max(0.01, body.orbital_period_days);
+    const mean = elapsedDays / period * Math.PI * 2 + index * .7;
+    const e = Math.min(0.2, Math.max(0, body.eccentricity || 0));
+    let eccentric = mean;
+    for (let n = 0; n < 5; n++) eccentric -= (eccentric - e * Math.sin(eccentric) - mean) / (1 - e * Math.cos(eccentric));
+    const x = orbitRadius * (Math.cos(eccentric) - e);
+    const z = orbitRadius * Math.sqrt(1 - e * e) * Math.sin(eccentric);
+    group.position.set(x - orbitRadius, 0, z);
+    group.rotation.z = THREE.MathUtils.degToRad(body.inclination_deg || 0);
     moonPivots.forEach((pivot, moonIndex) => { pivot.rotation.y += delta * (0.2 + moonIndex * .08); });
   });
   const horizontal = Math.cos(pitch) * distance;
