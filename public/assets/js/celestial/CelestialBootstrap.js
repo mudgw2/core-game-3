@@ -4,6 +4,7 @@ const canvasRoot = document.getElementById('celestial-canvas');
 const status = document.getElementById('celestial-status');
 const inventory = document.getElementById('celestial-inventory');
 const selected = document.getElementById('celestial-selected');
+const AU_SCALE = 40;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#050a10');
 scene.fog = new THREE.FogExp2('#050a10', 0.00065);
@@ -38,7 +39,6 @@ let yaw = 0.45;
 let pitch = 0.34;
 let distance = 420;
 let elapsedDays = 0;
-const AU_SCALE = 40;
 function seededRandom(seed) {
   let state = 2166136261;
   for (let i = 0; i < seed.length; i++) state = Math.imul(state ^ seed.charCodeAt(i), 16777619);
@@ -207,7 +207,7 @@ function addStar(data) {
   // A square-root display curve preserves clear class-to-class differences
   // without allowing massive stars to swallow the inner system.
   const radiusSolar = Math.max(0.08, Number(data.radius_solar ?? 1));
-  const displayRadius = 18 * Math.sqrt(radiusSolar);
+  const displayRadius = 1.5 * Math.sqrt(radiusSolar);
   const geometry = new THREE.SphereGeometry(1, 48, 32);
   const material = new THREE.MeshBasicMaterial({ color: data.color_hex || '#fff0bd' });
   const mesh = new THREE.Mesh(geometry, material);
@@ -283,8 +283,21 @@ function buildSystem(data) {
     // A companion orbit is only drawn after its orbiting star exists in the scene.
     makeOrbit(radius, 0x69717e);
   });
+  // The star and planets are intentionally enlarged for visibility, so use a
+  // separate display-only orbital multiplier when the innermost orbit would
+  // intersect the rendered stellar surface. Canonical orbit_au values remain
+  // untouched and continue to drive periods and physical calculations.
+  const starDisplayRadius = 1.5 * Math.sqrt(Math.max(0.08, Number(data.star.radius_solar ?? 1)));
+  const firstBody = data.bodies[0];
+  const firstBodyRadius = firstBody ? Math.max(.75, Number(firstBody.visual_radius || .12) * 7) : 0;
+  const firstOrbitScene = firstBody ? Number(firstBody.orbit_au) * AU_SCALE : 0;
+  const minimumVisibleOrbit = starDisplayRadius + firstBodyRadius + 1.5;
+  const displayOrbitScale = firstOrbitScene > 0
+    ? Math.max(1, minimumVisibleOrbit / firstOrbitScene)
+    : 1;
+
   data.bodies.forEach((body, index) => {
-    const orbitRadius = body.orbit_au * AU_SCALE;
+    const orbitRadius = body.orbit_au * AU_SCALE * displayOrbitScale;
     const group = new THREE.Group();
     root.add(group);
     const geometry = new THREE.SphereGeometry(Math.max(.75, body.visual_radius * 7), 32, 24);
