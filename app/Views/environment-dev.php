@@ -10,7 +10,7 @@ $bundleReady = is_file($bundlePath);
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>CORE 3.0 — Environment Workbench</title>
-<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261224-20">
+<link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261224-21">
 <style>
 /* Critical loading UI: keep visible even if the cached workbench stylesheet is stale. */
 .environment-stage{position:relative}
@@ -26,7 +26,7 @@ $bundleReady = is_file($bundlePath);
 @media(prefers-reduced-motion:reduce){#environment-loading-fill{animation:none;transition:none}}
 </style>
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-20"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261224-21"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -53,7 +53,23 @@ $bundleReady = is_file($bundlePath);
 <div class="control-section">
 <label>Universe seed<input id="world-seed" type="text" value="1337" maxlength="120"></label>
 <label>Test UWP <input id="test-uwp" type="text" value="A5663100" maxlength="8" placeholder="B55531F0" pattern="[A-Fa-fXx][0-9A-Fa-f]{7}" autocomplete="off"></label>
-<p class="control-hint">Optional test override: starport + size, atmosphere, hydrographics, population, government, law and tech (hex). Leave blank to use the generated world UWP. This changes only the preview, not saved universe data.</p>
+<input id="test-climate-profile" type="hidden" value="">
+<div class="uwp-test-presets" aria-label="World feature test presets">
+  <span class="preset-heading">WORLD FEATURE TESTS</span>
+  <div class="preset-grid">
+    <button type="button" class="secondary-action uwp-preset" data-uwp="A5663100" data-climate="">Temperate</button>
+    <button type="button" class="secondary-action uwp-preset" data-uwp="A5203100" data-climate="arid">Desert / Arid</button>
+    <button type="button" class="secondary-action uwp-preset" data-uwp="A56A3100" data-climate="">Ocean</button>
+    <button type="button" class="secondary-action uwp-preset" data-uwp="A5683100" data-climate="">Wet World</button>
+    <button type="button" class="secondary-action uwp-preset" data-uwp="A5683100" data-climate="tropical">Tropical</button>
+    <button type="button" class="secondary-action uwp-preset" data-uwp="A5683100" data-climate="frozen">Frozen</button>
+    <button type="button" class="secondary-action uwp-preset" data-uwp="A5263100" data-climate="">Thin Atmosphere</button>
+    <button type="button" class="secondary-action uwp-preset" data-uwp="A5963100" data-climate="">Dense Atmosphere</button>
+    <button type="button" class="secondary-action uwp-preset" data-uwp="A0003100" data-climate="">Airless</button>
+  </div>
+  <p id="uwp-preset-status" class="control-hint" aria-live="polite">Choose a preset to regenerate the preview with that world's UWP and climate profile.</p>
+</div>
+<p class="control-hint">Presets affect only this preview. UWP controls atmosphere and surface water; climate presets explicitly set mean surface temperature. Custom UWP remains available above.</p>
 <label>Star system<input id="system-number" type="number" min="1" max="100" value="1"></label>
 <label>World orbital slot<input id="world-slot" type="number" min="1" max="32" value="1"></label>
 <button id="generate-world" class="primary-action" type="button">Resolve CORE world</button>
