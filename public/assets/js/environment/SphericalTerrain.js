@@ -322,9 +322,10 @@ export class SphericalTerrainGenerator {
     const key=x+','+z;let payload=null;
     try{payload=await this.chunkCache.get(this.cachePlanetId,this.cacheVariant,x,z);}catch(e){console.warn('Terrain cache read failed; generating normally.',e);}
     if(generation!==this.cacheGeneration||!this.requiredChunkKeys.has(key)||!this.environmentGroup)return;
+    if(!this.chunkCache?.enabled)payload=null;
     if(payload&&this.restoreChunk(x,z,payload))return;
     this.createChunk(x,z);
-    try{const data=this.serializeChunk(x,z);if(data)await this.chunkCache.put(this.cachePlanetId,this.cacheVariant,x,z,data);}catch(e){console.warn('Terrain cache write failed; continuing normally.',e);}
+    if(this.chunkCache?.enabled){try{const data=this.serializeChunk(x,z);if(data)await this.chunkCache.put(this.cachePlanetId,this.cacheVariant,x,z,data);}catch(e){console.warn('Terrain cache write failed; continuing normally.',e);}}
   }
 
   createChunk(chunkX, chunkZ) {
