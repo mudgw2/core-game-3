@@ -1324,6 +1324,10 @@ export class EnvironmentRuntime {
       ] : []),
       'Solar telemetry: ' + JSON.stringify(this.solarTelemetry || {}),
       'Climate energy: ' + JSON.stringify(this.worldData?.climate?.parameters?.stellar_energy || {}),
+      'Cloud coverage baseline: ' + String(this.cloudModel?.coverage_baseline_fraction ?? 'unknown'),
+      'Cloud coverage heat adjustment: ' + String(this.cloudModel?.coverage_heat_adjustment ?? 'unknown'),
+      'Cloud coverage model: ' + String(this.cloudModel?.coverage_fraction ?? 'unknown'),
+      'Cloud coverage shader: ' + String(this.clouds?.material?.uniforms?.uCoverage?.value ?? 'unknown'),
       'Climate mean: ' + String(this.worldData?.climate?.parameters?.mean_surface_temperature_c ?? 'unknown') + ' C',
       ...(this.terrain?.sampleSurfaceTemperature && (this.actor?.position || this.camera?.position) ? [
         'Local terrain temperature: ' + this.terrain.sampleSurfaceTemperature((this.actor?.position || this.camera.position).x, (this.actor?.position || this.camera.position).z, this.terrain.sampleHeight((this.actor?.position || this.camera.position).x, (this.actor?.position || this.camera.position).z)).toFixed(1) + ' C',
