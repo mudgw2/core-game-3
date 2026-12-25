@@ -212,7 +212,9 @@ export class EnvironmentRuntime {
             vec2 p=vUv*vec2(18.0,18.0);
             p += uWind*(uTime*uWindSpeed*0.000035);
             float field=0.58*noise2(p)+0.27*noise2(p*2.05+7.1)+0.15*noise2(p*4.1-3.7);
-            float threshold=mix(0.91,0.36,uCoverage);
+            // Empirical inverse-CDF correction measured against this procedural field.
+            // At the current 0.649 climate coverage, this maps to threshold 0.4328.
+            float threshold=mix(0.91,0.36,uCoverage)-0.1853*uCoverage;
             float cloud=smoothstep(threshold,threshold+0.16,field);
             cloud*=smoothstep(0.015,0.11,uCoverage);
             if(cloud<0.012) discard;
