@@ -16,7 +16,7 @@ $config = require dirname(__DIR__, 2) . '/config/app.php';
 <div id="celestial-canvas"></div>
 <header class="celestial-header"><a href="/core-game-3/dev/">CORE <span>3.0 / DEV</span></a><div class="header-right"><span>UNIVERSE &amp; CELESTIAL WORKBENCH</span><div class="header-controls">
 <label><input id="celestial-play" type="checkbox" checked> PLAY</label>
-<label>SPEED <output id="celestial-rate-value">40 days/sec</output><input id="celestial-rate" type="range" min="0" max="100" value="20"></label>
+<label>SPEED <output id="celestial-rate-value">3 days/sec</output><input id="celestial-rate" type="range" min="0" max="100" value="20"></label>
 <button id="celestial-time-reset" type="button">RESET</button>
 <span>BUILD <?= htmlspecialchars($config['build'], ENT_QUOTES, 'UTF-8') ?></span>
 </div></div></header>
