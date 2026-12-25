@@ -62,7 +62,8 @@ makeStars();
 
 function clearSystem() {
   while (root.children.length) {
-    const object = root.children.pop();
+    const object = root.children[root.children.length - 1];
+    root.remove(object);
     object.traverse?.(child => {
       child.geometry?.dispose?.();
       if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
@@ -158,7 +159,7 @@ function buildSystem(data) {
     body.moons.forEach(moon => {
       const pivot = new THREE.Group();
       pivot.position.copy(planet.position);
-      root.add(pivot);
+      group.add(pivot);
       const moonMesh = new THREE.Mesh(
         new THREE.SphereGeometry(Math.max(.24, moon.visual_radius * 7), 16, 12),
         new THREE.MeshStandardMaterial({ color: moon.color_hex, roughness: 1 })
@@ -272,8 +273,9 @@ canvasRoot.addEventListener('pointermove', event => {
 });
 canvasRoot.addEventListener('pointerup', event => {
   if (drag && !drag.moved) {
-    pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
-    pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObjects(pickables, false)[0];
     if (hit) selectBody(hit.object.userData.body, hit.object.userData.kind);
