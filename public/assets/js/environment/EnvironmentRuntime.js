@@ -605,7 +605,6 @@ export class EnvironmentRuntime {
     if (skyUniforms?.uMoonlight) skyUniforms.uMoonlight.value = shaderEnergy;
     const cloudUniforms = this.clouds?.material?.uniforms;
     if (cloudUniforms?.uMoonlight) cloudUniforms.uMoonlight.value = shaderEnergy;
-    if (cloudUniforms?.uStarColor) cloudUniforms.uStarColor.value.copy(this.moonlight.color);
 
     const daylight = THREE.MathUtils.smoothstep(sunDirection.y, -0.16, 0.22);
     this.hemisphere.intensity = 0.006
