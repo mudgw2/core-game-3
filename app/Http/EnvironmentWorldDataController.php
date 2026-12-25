@@ -85,7 +85,7 @@ final class EnvironmentWorldDataController
                 }
             }
             $climateProfile = strtolower(trim((string)($_GET['climate'] ?? '')));
-            $environmentData = (new \\Core\\Modules\\Universe\\PlanetaryEnvironmentBuilder())->build(
+            $environmentData = (new \Core\Modules\Universe\PlanetaryEnvironmentBuilder())->build(
                 $world,
                 ['star' => $celestial['star'] ?? [], 'body' => $orbitalBody],
                 $climateProfile
@@ -137,6 +137,10 @@ final class EnvironmentWorldDataController
             http_response_code(400);
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode(['error' => $error->getMessage()]);
+        } catch (\UnexpectedValueException $error) {
+            http_response_code(500);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => 'CORE environment contract validation failed: ' . $error->getMessage()]);
         }
     }
 }
