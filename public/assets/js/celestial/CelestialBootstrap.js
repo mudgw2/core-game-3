@@ -329,20 +329,36 @@ function mapView(level) {
     const color = level === 'universe' ? '#a5dfff' : '#ffd39a';
     ctx.strokeStyle = '#50545c'; ctx.fillStyle = '#ffffff';
     if (level === 'universe') {
-      const points = Array.from({length: 7}, (_, j) => ({
-        x: 65 + j * 62, y: 75 + random() * 190
-      }));
-      ctx.lineWidth = 5; ctx.globalAlpha = 1;
-      ctx.beginPath();
-      points.forEach((p,j) => j ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));
-      ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(points[1].x,points[1].y); ctx.lineTo(points[4].x,points[4].y); ctx.stroke();
-      ctx.globalAlpha = 1;
+      // One marker per actual member system. Layout is stable for this constellation.
+      const systems = item.systems || [];
+      const points = systems.map((system, j) => {
+        const rng = seededRandom(item.id + ':' + system.id);
+        const angle = j * 2.3999632297 + rng() * .35;
+        const radius = Math.sqrt((j + .5) / Math.max(1, systems.length));
+        return {x: 256 + Math.cos(angle) * radius * 190,
+                y: 192 + Math.sin(angle) * radius * 130};
+      });
+      // Connect nearest unconnected members to the growing constellation tree.
+      const linked = new Set(points.length ? [0] : []);
+      ctx.strokeStyle = '#50545c'; ctx.lineWidth = 5;
+      while (linked.size < points.length) {
+        let from = -1, to = -1, best = Infinity;
+        for (const i of linked) for (let j = 0; j < points.length; j++) {
+          if (linked.has(j)) continue;
+          const d = (points[i].x-points[j].x)**2 + (points[i].y-points[j].y)**2;
+          if (d < best) { best = d; from = i; to = j; }
+        }
+        if (to < 0) break;
+        ctx.beginPath(); ctx.moveTo(points[from].x, points[from].y);
+        ctx.lineTo(points[to].x, points[to].y); ctx.stroke(); linked.add(to);
+      }
+      ctx.fillStyle = '#ffffff';
+      const size = Math.max(5, Math.min(16, 65 / Math.sqrt(Math.max(1, points.length))));
       points.forEach(p => {
         ctx.beginPath();
         for (let j = 0; j < 8; j++) {
           const angle = j * Math.PI / 4 - Math.PI / 2;
-          const radius = j % 2 ? 5 : 16;
+          const radius = j % 2 ? size * .3 : size;
           const x = p.x + Math.cos(angle) * radius, y = p.y + Math.sin(angle) * radius;
           if (j === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
         }
