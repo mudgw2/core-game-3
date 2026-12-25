@@ -296,9 +296,15 @@ export class EnvironmentRuntime {
       // Stellar visibility follows astronomical twilight, not the broader
       // daylight-lighting curve. Fade in only after the star clears the
       // observer's horizon, reaching full visibility at 18 degrees depression.
+      // Star visibility depends on atmospheric scattering, not on whether
+      // the system's primary star is technically above the horizon. Thin
+      // atmospheres reveal stars well before sunset; vacuum reveals them at
+      // full strength at every sun elevation.
+      const starFadeStart = THREE.MathUtils.degToRad(30 - Math.min(atmosphereCode, 15) * 2);
+      const starFadeEnd = THREE.MathUtils.degToRad(-2 - Math.min(atmosphereCode, 15) * 1.05);
       const twilightVisibility = atmosphereCode === 0
         ? 1
-        : 1 - THREE.MathUtils.smoothstep(elevation, -0.31416, 0);
+        : 1 - THREE.MathUtils.smoothstep(elevation, starFadeEnd, starFadeStart);
       this.stars.material.uniforms.uOpacity.value =
         twilightVisibility * 0.92 * transmission;
       this.stars.visible = !this.underwater;
