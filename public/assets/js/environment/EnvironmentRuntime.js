@@ -722,23 +722,44 @@ export class EnvironmentRuntime {
     bind('weather-type', 'change', event => { this.weather = event.target.value; });
     this.setTimeOfDay(Number(this.value('time-of-day') || 14));
 
-    // Keyboard flight moves the camera target through the world while preserving
-    // the current viewing direction and orbit distance.
+    // Keyboard flight must keep working after clicking Resolve World or any
+    // other control. Use physical key codes (layout-independent) and capture
+    // phase so focused buttons cannot intercept movement input.
     const isEditable = target => target instanceof HTMLElement && (
       target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
     );
-    window.addEventListener('keydown', event => {
+    const keyForEvent = event => {
+      const codeMap = {
+        KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyQ: 'q', KeyE: 'e',
+        ShiftLeft: 'shift', ShiftRight: 'shift',
+        ArrowUp: 'arrowup', ArrowLeft: 'arrowleft',
+        ArrowDown: 'arrowdown', ArrowRight: 'arrowright'
+      };
+      return codeMap[event.code] || event.key.toLowerCase();
+    };
+    const movementKeys = new Set([
+      'w', 'a', 's', 'd', 'q', 'e', 'shift',
+      'arrowup', 'arrowleft', 'arrowdown', 'arrowright'
+    ]);
+    this.handleMovementKeyDown = event => {
       if (isEditable(event.target)) return;
-      const key = event.key.toLowerCase();
-      const controls = ['w', 'a', 's', 'd', 'q', 'e', 'shift', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'];
-      if (!controls.includes(key)) return;
+      const key = keyForEvent(event);
+      if (!movementKeys.has(key)) return;
       event.preventDefault();
       this.keys.add(key);
-    });
-    window.addEventListener('keyup', event => this.keys.delete(event.key.toLowerCase()));
-    window.addEventListener('blur', () => this.keys.clear());
+    };
+    this.handleMovementKeyUp = event => {
+      this.keys.delete(keyForEvent(event));
+    };
+    this.handleMovementBlur = () => this.keys.clear();
+    window.addEventListener('keydown', this.handleMovementKeyDown, true);
+    window.addEventListener('keyup', this.handleMovementKeyUp, true);
+    window.addEventListener('blur', this.handleMovementBlur);
+    document.addEventListener('visibilitychange', this.handleMovementBlur);
 
     const canvas = this.renderer.domElement;
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-label', '3D world view. Use W A S D to move, Q and E for vertical movement, and Shift to move faster.');
     // Keep browser gestures and text/image dragging from stealing camera input.
     canvas.style.touchAction = 'none';
     canvas.style.cursor = 'grab';
@@ -748,6 +769,7 @@ export class EnvironmentRuntime {
     canvas.addEventListener('pointerdown', event => {
       if (event.button !== 0 && event.button !== 2) return;
       event.preventDefault();
+      canvas.focus({ preventScroll: true });
       this.drag = {
         pointerId: event.pointerId,
         x: event.clientX,
@@ -1287,6 +1309,11 @@ export class EnvironmentRuntime {
   dispose() {
     this.disposed = true;
     this.resizeObserver?.disconnect();
+    window.removeEventListener('keydown', this.handleMovementKeyDown, true);
+    window.removeEventListener('keyup', this.handleMovementKeyUp, true);
+    window.removeEventListener('blur', this.handleMovementBlur);
+    document.removeEventListener('visibilitychange', this.handleMovementBlur);
+    this.keys.clear();
     if (this.actor) {
       this.scene.remove(this.actor);
       this.actor.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
