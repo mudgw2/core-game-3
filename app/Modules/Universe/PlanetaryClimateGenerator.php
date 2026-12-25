@@ -28,6 +28,7 @@ final class PlanetaryClimateGenerator
                 'hydrographics_fraction' => (float)$environment['surface_hydrographics_fraction'],
                 'atmosphere_profile' => (string)$environment['atmosphere_code'],
                 'atmosphere_code' => (int)$environment['atmosphere_code'],
+                'atmosphere_model' => $environment['atmosphere_model'],
                 'surface_water_allowed' => (bool)$environment['surface_water_allowed'],
                 'ordinary_vegetation_allowed' => (bool)$environment['ordinary_vegetation_allowed'],
                 'world_radius_km' => $radius,
