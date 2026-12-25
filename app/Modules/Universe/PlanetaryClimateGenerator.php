@@ -16,7 +16,7 @@ final class PlanetaryClimateGenerator
         $size = (int)($world['size'] ?? 0);
         $environment = WorldEnvironmentProfile::fromWorld($world);
         $climateSeed = (string)($world['seed'] ?? $worldId);
-        $cloudHash = hash('sha256', "CORE-CLOUD-CLIMATE-V1\\n" . $climateSeed . "\\n" . $worldId);
+        $cloudHash = hash('sha256', "CORE-CLOUD-CLIMATE-V1\n" . $climateSeed . "\n" . $worldId);
         $hydrographics = (float)$environment['surface_hydrographics_fraction'];
         $atmosphereCode = (int)$environment['atmosphere_code'];
         $meanTemperature = -12 + (hexdec(substr($hash, 0, 4)) / 65535) * 42;
