@@ -152,6 +152,36 @@ export class SphericalTerrainGenerator {
     return 'grassland';
   }
 
+  sampleBiomeColor(target, worldX, worldZ, elevation) {
+    const palette = this.getBiomePalette();
+    const temperature = this.sampleSurfaceTemperature(worldX, worldZ, elevation);
+    const moisture = this.sampleMoisture(worldX, worldZ);
+    const atmosphere = this.parameters.atmosphere;
+    const vegetationAllowed = atmosphere >= 4 && atmosphere <= 9 && this.parameters.hydro > 0;
+
+    // Blend climate zones over broad bands. This avoids hard biome borders
+    // while keeping every sample deterministic from the authoritative seed.
+    if (vegetationAllowed) {
+      target.copy(palette.desert);
+      target.lerp(palette.scrubland, THREE.MathUtils.smoothstep(moisture, 0.16, 0.36));
+      target.lerp(palette.grassland, THREE.MathUtils.smoothstep(moisture, 0.34, 0.56));
+      target.lerp(palette.woodland, THREE.MathUtils.smoothstep(moisture, 0.54, 0.76));
+      target.lerp(palette.wetland, THREE.MathUtils.smoothstep(moisture, 0.74, 0.94));
+    } else {
+      // Worlds without a supported ordinary-vegetation profile remain
+      // mineral: moisture changes soil/salt tones, never generic green cover.
+      target.copy(palette.barren);
+      target.lerp(palette.desert, THREE.MathUtils.smoothstep(moisture, 0.12, 0.42));
+      target.lerp(palette.scrubland, THREE.MathUtils.smoothstep(moisture, 0.42, 0.78) * 0.42);
+    }
+
+    const coldBlend = THREE.MathUtils.smoothstep(-temperature, 0, 14);
+    const iceBlend = THREE.MathUtils.smoothstep(-temperature, 12, 24);
+    target.lerp(palette.tundra, coldBlend * (1 - iceBlend));
+    target.lerp(palette.ice, iceBlend);
+    return target;
+  }
+
   setTerrainColor(elevation, target, palette = this.getTerrainPalette(), worldX = 0, worldZ = 0) {
     const depth = this.parameters.oceanDepthMetres;
     if (elevation < 0) {
@@ -159,18 +189,21 @@ export class SphericalTerrainGenerator {
       target.copy(palette.shallowSeabed).lerp(palette.deepSeabed, depthBlend);
       return;
     }
+
+    const atmosphere = this.parameters.atmosphere;
+    const temperature = this.sampleSurfaceTemperature(worldX, worldZ, elevation);
+    const moisture = this.sampleMoisture(worldX, worldZ);
+    const vegetationAllowed = atmosphere >= 4 && atmosphere <= 9 && this.parameters.hydro > 0;
+
     if (elevation < 3) {
-      const atmosphere = this.parameters.atmosphere;
-      const temperature = this.sampleSurfaceTemperature(worldX, worldZ, elevation);
-      const moisture = this.sampleMoisture(worldX, worldZ);
       if (atmosphere <= 3) {
         target.copy(this.getBiomePalette().barren).lerp(palette.rock, 0.28);
-      } else if (temperature <= 1) {
-        target.copy(this.getBiomePalette().ice).lerp(palette.rock, 0.12);
+      } else if (temperature < -4) {
+        const iceBlend = THREE.MathUtils.smoothstep(-temperature, 4, 18);
+        target.copy(palette.sand).lerp(this.getBiomePalette().ice, iceBlend * 0.88);
       } else {
-        // Dry coasts stay mineral/sandy; only moisture-rich, temperate coasts
-        // transition toward grassland instead of receiving a green fringe.
-        const greenBlend = moisture > 0.42
+        // Only worlds eligible for ordinary vegetation receive a green coast.
+        const greenBlend = vegetationAllowed
           ? THREE.MathUtils.smoothstep(elevation, 0.8, 3) * THREE.MathUtils.smoothstep(moisture, 0.42, 0.68)
           : 0;
         target.copy(palette.sand).lerp(palette.grass, greenBlend);
@@ -178,15 +211,14 @@ export class SphericalTerrainGenerator {
       return;
     }
 
-    const biomePalette = this.getBiomePalette();
-    const biomeColor = biomePalette[this.sampleBiome(worldX, worldZ, elevation)] ?? biomePalette.grassland;
+    this.sampleBiomeColor(target, worldX, worldZ, elevation);
     const hillHeight = this.parameters.hillHeightMetres;
     const mountainHeight = this.parameters.mountainHeightMetres;
-    target.copy(biomeColor);
     if (elevation > hillHeight) {
-      target.lerp(palette.rock, THREE.MathUtils.smoothstep(
+      const exposedRock = THREE.MathUtils.smoothstep(
         elevation, hillHeight, hillHeight + mountainHeight * 0.58
-      ) * 0.72);
+      ) * 0.72;
+      target.lerp(palette.rock, exposedRock);
     }
   }
 
