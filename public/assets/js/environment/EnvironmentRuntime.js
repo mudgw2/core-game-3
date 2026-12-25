@@ -242,7 +242,29 @@ export class EnvironmentRuntime {
     const elevation = Math.asin(THREE.MathUtils.clamp(direction.dot(up), -1, 1));
     const apparentRadius = (mesh.geometry?.parameters?.radius || 0) * Math.max(1, mesh.scale?.x || 1);
     const angularRadius = Math.atan2(apparentRadius, Math.max(1, mesh.position.length()));
-    mesh.visible = elevation + angularRadius > -depression;
+    const discElevation = elevation + angularRadius;
+    const horizonElevation = -depression;
+    const now = performance.now();
+
+    // Keep a celestial disc visible well after it has crossed the geometric
+    // horizon. This prevents large nearby moons from popping out abruptly.
+    // Once the whole disc is 8 degrees below the horizon, begin a 5-second
+    // grace period before hiding it. If it rises again during that period,
+    // cancel the pending hide immediately.
+    const fullyBeyondHorizon = discElevation <= horizonElevation - THREE.MathUtils.degToRad(8);
+    if (mesh.visible && !fullyBeyondHorizon) {
+      mesh.userData.horizonHiddenAt = null;
+    } else if (mesh.visible && fullyBeyondHorizon) {
+      if (!Number.isFinite(mesh.userData.horizonHiddenAt)) {
+        mesh.userData.horizonHiddenAt = now;
+      }
+      if (now - mesh.userData.horizonHiddenAt >= 5000) {
+        mesh.visible = false;
+      }
+    } else if (!mesh.visible && discElevation > horizonElevation) {
+      mesh.visible = true;
+      mesh.userData.horizonHiddenAt = null;
+    }
   }
 
   seedPhase(seed) {
