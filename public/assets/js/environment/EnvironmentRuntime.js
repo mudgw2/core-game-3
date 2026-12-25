@@ -918,10 +918,18 @@ export class EnvironmentRuntime {
   focusBeacon() {
     const beacon = this.terrain.referenceGroup;
     if (!beacon) return;
-    this.target.set(0, beacon.position.y + 3, 0);
-    this.yaw = 0;
-    this.pitch = .48;
-    this.setZoom(230);
+    this.distance = 230;
+    // The workbench should open looking toward the actual primary star, not
+    // down at the terrain marker. Calculate the current canonical star vector
+    // first, then place the orbit target along that vector so the camera stays
+    // at the beacon while its view points into the sky.
+    this.updateSolarLighting();
+    const starDirection = this.sunDisc.position.clone().sub(this.camera.position).normalize();
+    const cameraOffset = starDirection.clone().negate();
+    this.yaw = Math.atan2(cameraOffset.x, cameraOffset.z);
+    this.pitch = Math.asin(THREE.MathUtils.clamp(cameraOffset.y, -1, 1));
+    this.target.copy(beacon.position).addScaledVector(starDirection, this.distance);
+    this.setZoom(this.distance);
     this.updateCamera();
   }
 
