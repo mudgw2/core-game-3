@@ -97,12 +97,12 @@ function addBodyLabel(parent, text) {
   const ctx = canvas.getContext('2d');
   ctx.font = '600 34px Inter, Arial, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(0,0,0,.92)';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#e6e8e8';
+  ctx.shadowColor = 'rgba(0,0,0,.85)';
+  ctx.shadowBlur = 5;
   ctx.fillText(text, 256, 32, 496);
   const texture = new THREE.CanvasTexture(canvas);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: false, depthWrite: false, sizeAttenuation: true }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, sizeAttenuation: true }));
   sprite.scale.set(5.5, 0.69, 1);
   root.add(sprite);
   sprite.visible = labelsVisible;
@@ -548,7 +548,7 @@ function animate(timestamp) {
   });
   bodyLabels.forEach(({ sprite, target }) => {
     target.getWorldPosition(sprite.position);
-    sprite.position.y += target.isGroup ? -13 : (target === root ? 0 : 1.4);
+    sprite.position.y += target.isGroup ? -6 : (target === root ? 0 : 1.4);
   });
   const horizontal = Math.cos(pitch) * distance;
   camera.position.set(Math.sin(yaw) * horizontal, Math.sin(pitch) * distance, Math.cos(yaw) * horizontal);
