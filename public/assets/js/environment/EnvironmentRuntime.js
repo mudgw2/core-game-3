@@ -402,8 +402,7 @@ export class EnvironmentRuntime {
     }
     this.weatherParticles.visible = true;
     this.weatherParticles.position.copy(this.camera.position);
-    const speedKmh = Math.max(0, Number(this.cloudModel?.wind_speed_kmh) || 0)
-      * (this.windStrengthMultiplier ?? 0.5);
+    const speedKmh = Math.max(0, Number(this.currentWindSpeedKmh ?? this.cloudModel?.wind_speed_kmh) || 0);
     const windSpeed = speedKmh / 3.6;
     const direction = THREE.MathUtils.degToRad(Number(this.cloudModel?.wind_direction_degrees) || 0);
     const windX = Math.cos(direction) * windSpeed;
@@ -516,7 +515,7 @@ export class EnvironmentRuntime {
       shadowUniforms.uCloudShadowStrength.value = Math.min(0.62, 0.48 * Math.sqrt(coverage))
         * THREE.MathUtils.smoothstep(daylightEnergy, 0.015, 0.16);
       shadowUniforms.uCloudShadowTime.value = this.orbitalEpochSeconds || 0;
-      shadowUniforms.uCloudShadowDrift.value = (Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) / 3.6) * (this.windStrengthMultiplier ?? 0.5);
+      shadowUniforms.uCloudShadowDrift.value = Math.max(0, Number(this.currentWindSpeedKmh ?? cloudModel.wind_speed_kmh) || 0) / 3.6;
       shadowUniforms.uCloudShadowWind.value.set(
         Math.cos(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0)),
         Math.sin(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0))
@@ -896,18 +895,24 @@ export class EnvironmentRuntime {
     bind('fog-distance', 'input', () => this.applyFog());
     bind('time-of-day', 'input', event => this.setTimeOfDay(Number(event.target.value)));
     const applyWindStrength = value => {
-      // The control is a percentage multiplier: 0 stops wind, 100 is the
-      // world-generated baseline, and 200 doubles it.
-      this.windStrengthMultiplier = THREE.MathUtils.clamp(Number(value) / 100, 0, 2);
+      // This is an absolute atmospheric wind speed, not a multiplier.
+      // The 1,800 km/h ceiling reaches powerful gas-giant jet-stream speeds.
+      this.currentWindSpeedKmh = THREE.MathUtils.clamp(Number(value) || 0, 0, 1800);
+      this.windStrengthMultiplier = this.currentWindSpeedKmh /
+        Math.max(1, Number(this.cloudModel?.wind_speed_kmh) || 1);
       const out = this.element('wind-value');
-      if (out) out.textContent = String(value) + '%';
-      const baseSpeed = Math.max(0, Number(this.cloudModel?.wind_speed_kmh) || 0) / 3.6;
+      if (out) out.textContent = Math.round(this.currentWindSpeedKmh).toLocaleString() + ' km/h';
       if (this.clouds?.material?.uniforms?.uWindSpeed) {
-        this.clouds.material.uniforms.uWindSpeed.value = baseSpeed * this.windStrengthMultiplier;
+        this.clouds.material.uniforms.uWindSpeed.value = this.currentWindSpeedKmh / 3.6;
       }
     };
     bind('wind-strength', 'input', event => applyWindStrength(event.target.value));
-    applyWindStrength(this.value('wind-strength') ?? 50);
+    const windControl = this.element('wind-strength');
+    const initialWindSpeed = THREE.MathUtils.clamp(
+      Number(this.cloudModel?.wind_speed_kmh) || 50, 0, 1800
+    );
+    if (windControl) windControl.value = String(initialWindSpeed);
+    applyWindStrength(initialWindSpeed);
     bind('weather-type', 'change', event => this.setWeather(event.target.value));
     this.setWeather(this.value('weather-type') || 'clear');
     this.setTimeOfDay(Number(this.value('time-of-day') || 14));
