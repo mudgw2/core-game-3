@@ -66,9 +66,9 @@ function validateWorldContract(data) {
   if (Number(environment.atmosphere_code) !== atmosphere
       || Number(environment.hydrographics_code) !== hydrographics
       || Number(terrainParameters.atmosphere_code) !== atmosphere
-      || Math.abs(Number(terrainParameters.hydrographics_fraction) - hydrographics / 10) > 0.000001
+      || Math.abs(Number(terrainParameters.hydrographics_fraction) - Number(environment.surface_hydrographics_fraction)) > 0.000001
       || Number(climateParameters.atmosphere_code) !== atmosphere
-      || Math.abs(Number(climateParameters.hydrographics_fraction) - hydrographics / 10) > 0.000001) {
+      || Math.abs(Number(climateParameters.hydrographics_fraction) - Number(environment.surface_hydrographics_fraction)) > 0.000001) {
     throw new Error('UWP atmosphere or hydrographics values disagree between environment, terrain and climate.');
   }
   if (typeof contract.fingerprint !== 'string' || contract.fingerprint.length !== 64) {
