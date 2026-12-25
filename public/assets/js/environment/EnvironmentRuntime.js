@@ -41,6 +41,7 @@ export class EnvironmentRuntime {
     this.scene.add(this.moonlight, this.moonlight.target);
 
     this.createSky();
+    this.createWeatherSystem();
     this.reflectionTarget = new THREE.WebGLCubeRenderTarget(512, {
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
@@ -182,7 +183,9 @@ export class EnvironmentRuntime {
             Math.cos(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0)),
             Math.sin(THREE.MathUtils.degToRad(Number(cloudModel.wind_direction_degrees) || 0))
           ) },
-          uWindSpeed: { value: Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) },
+          // Cloud UV spans 80 km with 18 field cells, so this converts
+          // physical wind speed (m/s) into matching UV displacement per second.
+          uWindSpeed: { value: Math.max(0, Number(cloudModel.wind_speed_kmh) || 0) / 3.6 },
           uSunElevation: { value: 0.2 },
           uStellarEnergy: { value: 1 },
           uMoonlight: { value: 0 },
@@ -210,7 +213,7 @@ export class EnvironmentRuntime {
           void main(){
             if(uCoverage<0.015 || uOpticalDepth<0.01) discard;
             vec2 p=vUv*vec2(18.0,18.0);
-            p += uWind*(uTime*uWindSpeed*0.00035);
+            p += uWind*(uTime*uWindSpeed*0.000225);
             float field=0.58*noise2(p)+0.27*noise2(p*2.05+7.1)+0.15*noise2(p*4.1-3.7);
             // Empirical inverse-CDF correction measured against this procedural field.
             // At the current 0.649 climate coverage, this maps to threshold 0.4328.
@@ -321,6 +324,114 @@ export class EnvironmentRuntime {
     this.scene.add(this.companionGroup);
     this.orbitalEpochSeconds = 0;
     this.worldOrbitalPhase = this.seedPhase(String(this.worldData?.world?.seed || this.worldData?.world?.id || 'CORE'));
+  }
+
+  createWeatherSystem() {
+    const count = 1800;
+    const positions = new Float32Array(count * 3);
+    this.weatherVelocities = new Float32Array(count);
+    this.weatherPhases = new Float32Array(count);
+    let seed = 0x51f15e;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (random() - 0.5) * 420;
+      positions[i * 3 + 1] = (random() - 0.5) * 300;
+      positions[i * 3 + 2] = (random() - 0.5) * 420;
+      this.weatherVelocities[i] = 0.65 + random() * 0.7;
+      this.weatherPhases[i] = random() * Math.PI * 2;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.weatherMaterial = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false,
+      uniforms: { uSnow: { value: 0 }, uOpacity: { value: 0 } },
+      vertexShader: `attribute vec3 position; uniform float uSnow; varying float vSnow;
+        void main() {
+          vSnow = uSnow;
+          vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * viewPosition;
+          gl_PointSize = mix(2.0, 4.2, uSnow) * (300.0 / max(80.0, -viewPosition.z));
+        }`,
+      fragmentShader: `uniform float uOpacity; varying float vSnow;
+        void main() {
+          vec2 p = gl_PointCoord - 0.5;
+          float alpha;
+          if (vSnow > 0.5) {
+            float r = length(p);
+            alpha = 1.0 - smoothstep(0.22, 0.5, r);
+          } else {
+            float streak = step(abs(p.x), 0.16) * (1.0 - smoothstep(0.18, 0.5, abs(p.y)));
+            alpha = streak;
+          }
+          if (alpha < 0.04) discard;
+          vec3 color = mix(vec3(0.68,0.79,0.91), vec3(0.94,0.97,1.0), vSnow);
+          gl_FragColor = vec4(color, alpha * uOpacity);
+        }`
+    });
+    this.weatherParticles = new THREE.Points(geometry, this.weatherMaterial);
+    this.weatherParticles.name = 'CORE_Weather_Precipitation';
+    this.weatherParticles.frustumCulled = false;
+    this.weatherParticles.visible = false;
+    this.scene.add(this.weatherParticles);
+    this.weatherPositions = positions;
+    this.weatherType = 'clear';
+    this.weatherWind = new THREE.Vector2(0, 0);
+  }
+
+  setWeather(type) {
+    const requested = ['clear', 'rain', 'snow'].includes(type) ? type : 'clear';
+    const atmosphere = this.getAtmosphereCode();
+    this.weatherType = atmosphere > 0 ? requested : 'clear';
+    const active = this.weatherType !== 'clear';
+    this.weatherParticles.visible = active && !this.underwater;
+    this.weatherMaterial.uniforms.uSnow.value = this.weatherType === 'snow' ? 1 : 0;
+    this.weatherMaterial.uniforms.uOpacity.value = this.weatherType === 'snow' ? 0.82 : 0.68;
+    const output = this.element('weather-type');
+    if (output && output.value !== this.weatherType && atmosphere === 0) {
+      output.value = 'clear';
+    }
+  }
+
+  updateWeather(deltaSeconds) {
+    if (!this.weatherParticles || this.weatherType === 'clear' || this.underwater) {
+      if (this.weatherParticles) this.weatherParticles.visible = false;
+      return;
+    }
+    this.weatherParticles.visible = true;
+    this.weatherParticles.position.copy(this.camera.position);
+    const speedKmh = Math.max(0, Number(this.cloudModel?.wind_speed_kmh) || 0)
+      * (this.windStrengthMultiplier ?? 0.5);
+    const windSpeed = speedKmh / 3.6;
+    const direction = THREE.MathUtils.degToRad(Number(this.cloudModel?.wind_direction_degrees) || 0);
+    const windX = Math.cos(direction) * windSpeed;
+    const windZ = Math.sin(direction) * windSpeed;
+    const snow = this.weatherType === 'snow';
+    const fallSpeed = snow ? 3.2 : 34;
+    const positions = this.weatherPositions;
+    const elapsed = Math.max(0, Math.min(deltaSeconds, 0.05));
+    for (let i = 0; i < this.weatherVelocities.length; i++) {
+      const j = i * 3;
+      positions[j] += windX * elapsed * 0.65;
+      positions[j + 2] += windZ * elapsed * 0.65;
+      positions[j + 1] -= fallSpeed * this.weatherVelocities[i] * elapsed;
+      if (snow) {
+        positions[j] += Math.sin(this.weatherPhases[i] + this.orbitalEpochSeconds * 0.8) * elapsed * 1.8;
+        positions[j + 2] += Math.cos(this.weatherPhases[i] + this.orbitalEpochSeconds * 0.65) * elapsed * 1.8;
+      }
+      if (positions[j + 1] < -150) {
+        positions[j + 1] = 150 + Math.random() * 20;
+        positions[j] = (Math.random() - 0.5) * 420;
+        positions[j + 2] = (Math.random() - 0.5) * 420;
+      }
+      if (positions[j] < -210) positions[j] += 420;
+      if (positions[j] > 210) positions[j] -= 420;
+      if (positions[j + 2] < -210) positions[j + 2] += 420;
+      if (positions[j + 2] > 210) positions[j + 2] -= 420;
+    }
+    this.weatherParticles.geometry.attributes.position.needsUpdate = true;
   }
 
   updateCelestialHorizon(mesh) {
@@ -790,14 +901,15 @@ export class EnvironmentRuntime {
       this.windStrengthMultiplier = THREE.MathUtils.clamp(Number(value) / 100, 0, 2);
       const out = this.element('wind-value');
       if (out) out.textContent = String(value) + '%';
-      const baseSpeed = Math.max(0, Number(this.cloudModel?.wind_speed_kmh) || 0);
+      const baseSpeed = Math.max(0, Number(this.cloudModel?.wind_speed_kmh) || 0) / 3.6;
       if (this.clouds?.material?.uniforms?.uWindSpeed) {
         this.clouds.material.uniforms.uWindSpeed.value = baseSpeed * this.windStrengthMultiplier;
       }
     };
     bind('wind-strength', 'input', event => applyWindStrength(event.target.value));
     applyWindStrength(this.value('wind-strength') ?? 50);
-    bind('weather-type', 'change', event => { this.weather = event.target.value; });
+    bind('weather-type', 'change', event => this.setWeather(event.target.value));
+    this.setWeather(this.value('weather-type') || 'clear');
     this.setTimeOfDay(Number(this.value('time-of-day') || 14));
 
     // Keyboard flight must keep working after clicking Resolve World or any
@@ -1006,6 +1118,8 @@ export class EnvironmentRuntime {
     if (this.sun) this.sun.intensity = atmosphereCode === 0 ? 3.4 : THREE.MathUtils.lerp(3.4, 1.5, density);
     if (this.stars) this.stars.visible = !this.underwater;
     if (this.moonGroup) this.moonGroup.visible = !this.underwater;
+    if (this.weatherParticles) this.weatherParticles.visible =
+      this.weatherType !== 'clear' && atmosphereCode > 0 && !this.underwater;
   }
 
   applyFog() {
@@ -1265,6 +1379,7 @@ export class EnvironmentRuntime {
     }
     this.orbitalEpochSeconds += deltaSeconds * 72;
     this.updateMovement(deltaSeconds);
+    this.updateWeather(deltaSeconds);
     this.terrain.update(this.timer.getElapsed());
     const terrainShifted = this.terrain.updateStreaming(this.target.x, this.target.z);
     if (terrainShifted && this.terrain.metrics) {
