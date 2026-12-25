@@ -1,0 +1,311 @@
+import * as THREE from 'three';
+
+const canvasRoot = document.getElementById('celestial-canvas');
+const status = document.getElementById('celestial-status');
+const inventory = document.getElementById('celestial-inventory');
+const selected = document.getElementById('celestial-selected');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#050a10');
+scene.fog = new THREE.FogExp2('#050a10', 0.00065);
+const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 3000);
+camera.position.set(0, 85, 185);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+canvasRoot.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0x9aa9c2, 0.34));
+const keyLight = new THREE.PointLight(0xffffff, 2.5, 0, 1.4);
+scene.add(keyLight);
+
+const root = new THREE.Group();
+scene.add(root);
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const clock = new THREE.Clock();
+const pickables = [];
+const orbiters = [];
+let systemData = null;
+let selectedObject = null;
+let drag = null;
+let yaw = 0.45;
+let pitch = 0.34;
+let distance = 210;
+let elapsedDays = 0;
+const AU_SCALE = 23;
+
+function resize() {
+  const w = canvasRoot.clientWidth || 1, h = canvasRoot.clientHeight || 1;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+new ResizeObserver(resize).observe(canvasRoot);
+resize();
+
+function makeStars() {
+  const count = 2600;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const radius = 900 + Math.random() * 700;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = radius * Math.cos(phi);
+    positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xcbd8e8, size: 1.25, sizeAttenuation: false, transparent: true, opacity: 0.8 }));
+  scene.add(points);
+}
+makeStars();
+
+function clearSystem() {
+  while (root.children.length) {
+    const object = root.children.pop();
+    object.traverse?.(child => {
+      child.geometry?.dispose?.();
+      if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+      else child.material?.dispose?.();
+    });
+  }
+  pickables.length = 0;
+  orbiters.length = 0;
+  selectedObject = null;
+}
+
+function addPickable(mesh, data, kind) {
+  mesh.userData.body = data;
+  mesh.userData.kind = kind;
+  pickables.push(mesh);
+}
+
+function makeOrbit(radius, color = 0x60717d) {
+  const points = [];
+  for (let i = 0; i <= 180; i++) {
+    const a = i / 180 * Math.PI * 2;
+    points.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+  }
+  const geometry = new THREE.BufferGeometry().setFromPoints(points);
+  const line = new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.34 }));
+  root.add(line);
+}
+
+function addStar(data) {
+  const radius = 4.2;
+  const geometry = new THREE.SphereGeometry(radius, 48, 32);
+  const material = new THREE.MeshBasicMaterial({ color: data.color_hex || '#fff0bd' });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = data.name;
+  root.add(mesh);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: createGlowTexture(), color: data.color_hex || '#fff0bd', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glow.scale.set(28, 28, 1);
+  root.add(glow);
+  keyLight.color.set(data.color_hex || '#fff0bd');
+  keyLight.position.set(0, 0, 0);
+  keyLight.intensity = 3.2;
+  addPickable(mesh, data, 'STAR');
+}
+
+function createGlowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(64,64,2,64,64,64);
+  gradient.addColorStop(0,'rgba(255,255,255,.9)');
+  gradient.addColorStop(.12,'rgba(255,235,190,.45)');
+  gradient.addColorStop(1,'rgba(255,220,160,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(canvas);
+}
+
+function addBelt(feature) {
+  const inner = feature.inner_au * AU_SCALE;
+  const outer = feature.outer_au * AU_SCALE;
+  const geometry = new THREE.BufferGeometry();
+  const positions = [];
+  for (let i = 0; i < 2400; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = inner + Math.random() * (outer - inner);
+    positions.push(Math.cos(angle) * radius, (Math.random() - .5) * .65, Math.sin(angle) * radius);
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xb4a58e, size: 1.1, transparent: true, opacity: .7 }));
+  root.add(points);
+  points.userData.body = feature;
+  points.userData.kind = 'PLANETOID BELT';
+  pickables.push(points);
+}
+
+function buildSystem(data) {
+  clearSystem();
+  systemData = data;
+  addStar(data.star);
+  data.bodies.forEach((body, index) => {
+    const orbitRadius = body.orbit_au * AU_SCALE;
+    makeOrbit(orbitRadius);
+    const group = new THREE.Group();
+    root.add(group);
+    const geometry = new THREE.SphereGeometry(Math.max(.75, body.visual_radius * 7), 32, 24);
+    const material = new THREE.MeshStandardMaterial({ color: body.color_hex, roughness: body.type === 'gas_giant' ? .82 : .94, metalness: 0.02 });
+    const planet = new THREE.Mesh(geometry, material);
+    group.add(planet);
+    planet.position.set(orbitRadius, 0, 0);
+    planet.name = body.name;
+    addPickable(planet, body, body.type.toUpperCase().replace('_', ' '));
+    const moonPivots = [];
+    body.moons.forEach(moon => {
+      const pivot = new THREE.Group();
+      pivot.position.copy(planet.position);
+      root.add(pivot);
+      const moonMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(Math.max(.24, moon.visual_radius * 7), 16, 12),
+        new THREE.MeshStandardMaterial({ color: moon.color_hex, roughness: 1 })
+      );
+      const moonOrbit = (1.1 + moon.orbit_visual) * Math.max(1.5, body.visual_radius * 7);
+      moonMesh.position.set(moonOrbit, 0, 0);
+      pivot.add(moonMesh);
+      addPickable(moonMesh, { ...moon, parent: body.name }, 'MOON');
+      moonPivots.push(pivot);
+    });
+    orbiters.push({ group, planet, moonPivots, body, index, orbitRadius });
+  });
+  data.features.filter(feature => feature.type === 'planetoid_belt').forEach(addBelt);
+  status.textContent = data.bodies.length + ' NATURAL WORLDS · ' + data.features.length + ' SYSTEM FEATURES';
+  updateHierarchy(data);
+  updateInventory(data);
+  selectBody(data.star, 'STAR');
+}
+
+function updateHierarchy(data) {
+  document.getElementById('hierarchy-universe').textContent = data.universe.id;
+  document.getElementById('hierarchy-constellation').textContent = data.constellation.id;
+  document.getElementById('hierarchy-system').textContent = data.system.name + ' · ' + data.system.id;
+  document.getElementById('hierarchy-star').textContent = data.star.name + ' · ' + data.star.spectral_class;
+  document.getElementById('celestial-coordinate').textContent = 'SYSTEM · ' + data.system.id.toUpperCase();
+  document.getElementById('celestial-rules-profile').textContent = 'PROFILE · ' + data.generator;
+}
+
+function updateInventory(data) {
+  inventory.replaceChildren();
+  const entries = [{ data: data.star, kind: 'STAR' }];
+  data.bodies.forEach(body => {
+    entries.push({ data: body, kind: body.type.toUpperCase().replace('_', ' ') });
+    body.moons.forEach(moon => entries.push({ data: { ...moon, parent: body.name }, kind: 'MOON' }));
+  });
+  data.features.forEach(feature => entries.push({ data: feature, kind: 'FEATURE' }));
+  entries.forEach(entry => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'inventory-item';
+    const name = document.createElement('span');
+    name.textContent = entry.data.name;
+    const type = document.createElement('span');
+    type.textContent = entry.kind;
+    button.append(name, type);
+    button.addEventListener('click', () => selectBody(entry.data, entry.kind));
+    inventory.append(button);
+  });
+}
+
+function selectBody(data, kind) {
+  selectedObject = data;
+  selected.replaceChildren();
+  const title = document.createElement('p');
+  title.className = 'muted';
+  title.textContent = kind + ' · ' + data.name;
+  const grid = document.createElement('div');
+  grid.className = 'selected-grid';
+  const fields = Object.entries(data).filter(([key, value]) => !['moons','color_hex','id','name'].includes(key) && (typeof value === 'string' || typeof value === 'number'));
+  fields.slice(0, 8).forEach(([key, value]) => {
+    const cell = document.createElement('div');
+    const label = document.createElement('span');
+    label.textContent = key.replaceAll('_', ' ').toUpperCase();
+    const content = document.createElement('strong');
+    content.textContent = String(value);
+    cell.append(label, content);
+    grid.append(cell);
+  });
+  selected.append(title, grid);
+  [...inventory.querySelectorAll('.inventory-item')].forEach(button => button.classList.toggle('active', button.firstChild?.textContent === data.name));
+}
+
+async function generate() {
+  const seed = document.getElementById('celestial-seed').value.trim();
+  const system = document.getElementById('celestial-system-number').value;
+  if (!seed) { status.textContent = 'ENTER A UNIVERSE SEED'; return; }
+  status.textContent = 'GENERATING DETERMINISTIC SYSTEM…';
+  document.getElementById('celestial-generation-status').textContent = 'Resolving universe, constellation, star and natural bodies…';
+  try {
+    const params = new URLSearchParams({ seed, system });
+    const response = await fetch('/core-game-3/celestial-system.php?' + params, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || 'System generation failed.');
+    buildSystem(body);
+    document.getElementById('celestial-generation-status').textContent = 'Generated ' + body.bodies.length + ' worlds and ' + body.bodies.reduce((n, b) => n + b.moons.length, 0) + ' moons. Same seed and generator version reproduce this system.';
+  } catch (error) {
+    status.textContent = 'GENERATION FAILED';
+    document.getElementById('celestial-generation-status').textContent = error.message;
+  }
+}
+
+document.getElementById('celestial-generate').addEventListener('click', generate);
+document.getElementById('celestial-seed').addEventListener('keydown', event => { if (event.key === 'Enter') generate(); });
+document.getElementById('celestial-reset-view').addEventListener('click', () => { yaw = .45; pitch = .34; distance = 210; });
+document.getElementById('celestial-rate').addEventListener('input', event => {
+  const value = Number(event.target.value);
+  const rate = Math.round((value / 100) ** 2 * 1000);
+  document.getElementById('celestial-rate-value').textContent = rate + ' days / sec';
+});
+canvasRoot.addEventListener('pointerdown', event => {
+  drag = { x: event.clientX, y: event.clientY, moved: false, pointerId: event.pointerId };
+  canvasRoot.setPointerCapture(event.pointerId);
+});
+canvasRoot.addEventListener('pointermove', event => {
+  if (!drag) return;
+  const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+  yaw -= dx * .006;
+  pitch = THREE.MathUtils.clamp(pitch + dy * .005, -.05, 1.35);
+  drag.x = event.clientX; drag.y = event.clientY;
+});
+canvasRoot.addEventListener('pointerup', event => {
+  if (drag && !drag.moved) {
+    pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(pickables, false)[0];
+    if (hit) selectBody(hit.object.userData.body, hit.object.userData.kind);
+  }
+  drag = null;
+});
+canvasRoot.addEventListener('pointercancel', () => { drag = null; });
+canvasRoot.addEventListener('wheel', event => {
+  distance = THREE.MathUtils.clamp(distance + event.deltaY * .12, 25, 900);
+}, { passive: true });
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), .05);
+  const playing = document.getElementById('celestial-play').checked;
+  const rate = Number(document.getElementById('celestial-rate').value);
+  if (playing && systemData) elapsedDays += delta * ((rate / 100) ** 2 * 1000);
+  orbiters.forEach(({ group, moonPivots, body, index, orbitRadius }) => {
+    const period = Math.max(12, body.orbital_period_days);
+    const angle = elapsedDays / period * Math.PI * 2 + index * .7;
+    group.position.set(Math.cos(angle) * orbitRadius - orbitRadius, 0, Math.sin(angle) * orbitRadius);
+    moonPivots.forEach((pivot, moonIndex) => { pivot.rotation.y += delta * (0.2 + moonIndex * .08); });
+  });
+  const horizontal = Math.cos(pitch) * distance;
+  camera.position.set(Math.sin(yaw) * horizontal, Math.sin(pitch) * distance, Math.cos(yaw) * horizontal);
+  camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+}
+animate();
+
+generate();
+window.addEventListener('pagehide', () => {
+  renderer.dispose();
+  scene.traverse(object => { object.geometry?.dispose?.(); object.material?.dispose?.(); });
+}, { once: true });
