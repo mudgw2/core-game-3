@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GrassSystem } from './GrassSystem.js';
+import { PlanetaryResourceGenerator } from './PlanetaryResourceGenerator.js';
 
 /**
  * CORE terrain v3: deterministic, domain-warped fractal terrain.
@@ -29,6 +30,8 @@ export class SphericalTerrainGenerator {
     this.waterMaterial = null;
     this.waterMeshes = new Set();
     this.grass = null;
+    this.resourceGenerator = new PlanetaryResourceGenerator();
+    this.resourceProfile = null;
     this.referenceGroup = null;
     this.metrics = null;
     this.chunks = new Map();
@@ -1113,6 +1116,7 @@ export class SphericalTerrainGenerator {
     this.seed = this.hash(seedText);
     this.parameters = this.resolveParameters(definition, world);
     this.climateParameters = worldData?.climate?.parameters ?? {};
+    this.resourceProfile = this.resourceGenerator.generate({ worldData, seed: seedText });
     this.wireframe = Boolean(wireframe);
     const p = this.parameters;
     const waterThreshold = p.waterAllowed ? 1 - 2 * p.hydro : Infinity;
@@ -1502,6 +1506,9 @@ export class SphericalTerrainGenerator {
       chunkWidthMetres: this.chunkWidth, loadedWidthMetres: 0, loadedChunks: 0,
       referenceMarkerHeight: 5.55, unit: 'metre', seed: seedText,
       terrainGeneratorVersion: Number(definition.generator?.version ?? 0),
+      resourceProfileVersion: this.resourceProfile.version,
+      resourceCount: this.resourceProfile.resources.length,
+      resourceProfile: this.resourceProfile,
       uwp: String(world.uwp ?? ''),
       hydrographicsFraction: p.hydro,
       atmosphereCode: p.atmosphere,
