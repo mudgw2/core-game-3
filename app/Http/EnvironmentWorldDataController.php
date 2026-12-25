@@ -9,6 +9,7 @@ use Core\Modules\Universe\PlanetaryTerrainGenerator;
 use Core\Modules\Universe\UniverseGenerator;
 use Core\Modules\Universe\WorldEnvironmentProfile;
 use Core\Modules\Universe\WorldGenerator;
+use Core\Modules\Universe\CelestialSystemGenerator;
 
 final class EnvironmentWorldDataController
 {
@@ -27,6 +28,7 @@ final class EnvironmentWorldDataController
             if ($system === null) throw new \OutOfBoundsException('That system does not exist in this generated universe.');
 
             $worlds = (new WorldGenerator())->generateForSystem($seed, $system);
+            $celestial = (new CelestialSystemGenerator())->generate($seed, $systemNumber);
             $world = $worlds[$worldSlot - 1] ?? null;
             if ($world === null) throw new \OutOfBoundsException('That world slot does not exist in this system.');
 
@@ -117,6 +119,7 @@ final class EnvironmentWorldDataController
                     'id' => $system['constellation_id'],
                     'seed' => $system['constellation_seed'],
                 ],
+                'celestial' => $celestial,
                 'system' => [
                     'id' => $system['id'],
                     'seed' => $system['seed'],
