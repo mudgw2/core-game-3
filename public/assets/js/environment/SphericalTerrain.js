@@ -19,7 +19,9 @@ export class SphericalTerrainGenerator {
     this.cachePlanetId = null;
     this.cacheVariant = null;
     this.cacheGeneration = 0;
-    this.cacheLoadInFlight = false;
+    this.cacheLoadsInFlight = new Set();
+    this.cacheReadyChunks = new Map();
+    this.maxConcurrentCacheReads = 4;
     this.mesh = null;
     this.environmentGroup = null;
     this.terrainGeometry = null;
@@ -274,7 +276,8 @@ export class SphericalTerrainGenerator {
 
   disposeCurrent() {
     this.cacheGeneration++;
-    this.cacheLoadInFlight = false;
+    this.cacheLoadsInFlight.clear();
+    this.cacheReadyChunks.clear();
     this.grass?.dispose();
     this.grass = null;
     if (this.environmentGroup) {
@@ -318,14 +321,31 @@ export class SphericalTerrainGenerator {
     this.chunks.set(x+','+z,{mesh,geometry,waterMesh,waterGeometry,...p.m});
     if(x===this.centerChunkX&&z===this.centerChunkZ)this.grass?.setActiveChunk(x,z);if(!this.terrainGeometry)this.terrainGeometry=geometry;return true;
   }
-  async loadOrCreateChunk(x,z,generation){
-    const key=x+','+z;let payload=null;
-    try{payload=await this.chunkCache.get(this.cachePlanetId,this.cacheVariant,x,z);}catch(e){console.warn('Terrain cache read failed; generating normally.',e);}
-    if(generation!==this.cacheGeneration||!this.requiredChunkKeys.has(key)||!this.environmentGroup)return;
-    if(!this.chunkCache?.enabled)payload=null;
-    if(payload&&this.restoreChunk(x,z,payload))return;
-    this.createChunk(x,z);
-    if(this.chunkCache?.enabled){try{const data=this.serializeChunk(x,z);if(data)await this.chunkCache.put(this.cachePlanetId,this.cacheVariant,x,z,data);}catch(e){console.warn('Terrain cache write failed; continuing normally.',e);}}
+  requestCachedChunk(x, z, generation) {
+    const key = x + ',' + z;
+    if (this.cacheLoadsInFlight.has(key) || this.cacheReadyChunks.has(key)) return;
+    this.cacheLoadsInFlight.add(key);
+    this.chunkCache.get(this.cachePlanetId, this.cacheVariant, x, z)
+      .then(payload => {
+        if (generation === this.cacheGeneration && this.requiredChunkKeys.has(key)) {
+          this.cacheReadyChunks.set(key, payload ?? null);
+        }
+      })
+      .catch(error => {
+        console.warn('Terrain cache read failed; generating normally.', error);
+        if (generation === this.cacheGeneration && this.requiredChunkKeys.has(key)) {
+          this.cacheReadyChunks.set(key, null);
+        }
+      })
+      .finally(() => this.cacheLoadsInFlight.delete(key));
+  }
+
+  saveChunkToCache(x, z) {
+    if (!this.chunkCache?.enabled) return;
+    const payload = this.serializeChunk(x, z);
+    if (!payload) return;
+    this.chunkCache.put(this.cachePlanetId, this.cacheVariant, x, z, payload)
+      .catch(error => console.warn('Terrain cache write failed; continuing normally.', error));
   }
 
   createChunk(chunkX, chunkZ) {
@@ -610,21 +630,43 @@ export class SphericalTerrainGenerator {
     let createdChunks = 0;
     let removedChunks = 0;
     let changed = false;
+    const generation = this.cacheGeneration;
 
-    // Keep each animation frame to one expensive streaming task. Geometry
-    // generation and disposal are intentionally spread across successive frames.
-    if (!this.cacheLoadInFlight && this.pendingChunkKeys.length) {
+    // Restore at most one cached chunk per frame. IndexedDB reads happen in
+    // parallel, while geometry creation remains frame-budgeted.
+    if (this.cacheReadyChunks.size) {
+      const [key, payload] = this.cacheReadyChunks.entries().next().value;
+      this.cacheReadyChunks.delete(key);
+      if (this.requiredChunkKeys.has(key) && !this.chunks.has(key)) {
+        const [x, z] = key.split(',').map(Number);
+        if (payload && this.restoreChunk(x, z, payload)) {
+          changed = true;
+        } else {
+          this.createChunk(x, z);
+          this.saveChunkToCache(x, z);
+          createdChunks++;
+          changed = true;
+        }
+      }
+    }
+
+    // Keep several IndexedDB reads in flight instead of serializing all 49.
+    if (!changed && this.chunkCache?.enabled && this.cachePlanetId && this.cacheVariant) {
+      while (this.cacheLoadsInFlight.size < this.maxConcurrentCacheReads && this.pendingChunkKeys.length) {
+        const key = this.pendingChunkKeys.shift();
+        if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)
+            || this.cacheLoadsInFlight.has(key) || this.cacheReadyChunks.has(key)) continue;
+        const [x, z] = key.split(',').map(Number);
+        this.requestCachedChunk(x, z, generation);
+      }
+    } else if (!changed && this.pendingChunkKeys.length) {
       while (this.pendingChunkKeys.length) {
-        const key=this.pendingChunkKeys.shift();
-        if(!this.requiredChunkKeys.has(key)||this.chunks.has(key))continue;
-        const [x,z]=key.split(',').map(Number);
-        if(this.chunkCache?.enabled&&this.cachePlanetId&&this.cacheVariant){
-          this.cacheLoadInFlight=true;const generation=this.cacheGeneration;
-          this.loadOrCreateChunk(x,z,generation).catch(error=>{
-            console.warn('Terrain cache task failed.',error);
-            if(generation===this.cacheGeneration&&this.requiredChunkKeys.has(key)&&!this.chunks.has(key))this.createChunk(x,z);
-          }).finally(()=>{if(generation===this.cacheGeneration)this.cacheLoadInFlight=false;});
-        }else{this.createChunk(x,z);createdChunks++;changed=true;}
+        const key = this.pendingChunkKeys.shift();
+        if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)) continue;
+        const [x, z] = key.split(',').map(Number);
+        this.createChunk(x, z);
+        createdChunks++;
+        changed = true;
         break;
       }
     }
@@ -642,7 +684,7 @@ export class SphericalTerrainGenerator {
 
     // Rebuild the distant horizon only after nearby chunk work has settled.
     // Each LOD ring is also generated on its own frame to avoid a large rebuild spike.
-    if (!changed && !this.cacheLoadInFlight && !this.pendingChunkKeys.length && !this.pendingRemovalKeys.length) {
+    if (!changed && !this.cacheLoadsInFlight.size && !this.cacheReadyChunks.size && !this.pendingChunkKeys.length && !this.pendingRemovalKeys.length) {
       if (this.pendingDistantCenter && !this.pendingDistantRings.length) {
         this.disposeDistantRings();
         this.lodCenterX = this.pendingDistantCenter.x;
@@ -702,7 +744,7 @@ export class SphericalTerrainGenerator {
       + this.pendingRemovalKeys.length
       + this.pendingDistantRings.length
       + (this.pendingDistantCenter ? 1 : 0)
-      + (this.cacheLoadInFlight ? 1 : 0);
+      + (this.cacheLoadsInFlight.size + this.cacheReadyChunks.size);
     this.reportLoadingProgress();
     if (this.shorelineDiagnosticPending && this.pendingStreamTasks === 0) {
       const chunks = [...this.chunks.entries()].map(([key, chunk]) => ({
