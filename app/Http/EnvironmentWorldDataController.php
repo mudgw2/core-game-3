@@ -3,11 +3,7 @@ declare(strict_types=1);
 
 namespace Core\Http;
 
-use Core\Modules\Universe\PlanetaryClimateGenerator;
-use Core\Modules\Universe\PlanetaryGeographyGenerator;
-use Core\Modules\Universe\PlanetaryTerrainGenerator;
 use Core\Modules\Universe\UniverseGenerator;
-use Core\Modules\Universe\WorldEnvironmentProfile;
 use Core\Modules\Universe\WorldGenerator;
 use Core\Modules\Universe\CelestialSystemGenerator;
 
@@ -81,8 +77,6 @@ final class EnvironmentWorldDataController
                 ]);
             }
 
-            $geography = (new PlanetaryGeographyGenerator())->generate($world);
-            $terrain = (new PlanetaryTerrainGenerator())->generate($world, $geography);
             $orbitalBody = null;
             foreach ($celestial['bodies'] ?? [] as $body) {
                 if (($body['id'] ?? null) === ($world['id'] ?? null)) {
@@ -90,32 +84,27 @@ final class EnvironmentWorldDataController
                     break;
                 }
             }
-            $climate = (new PlanetaryClimateGenerator())->generate($world, $geography, [
-                'star' => $celestial['star'] ?? [],
-                'body' => $orbitalBody,
-            ]);
             $climateProfile = strtolower(trim((string)($_GET['climate'] ?? '')));
-            $climatePresets = [
-                'temperate' => 12.0,
-                'arid' => 26.0,
-                'tropical' => 29.0,
-                'frozen' => -32.0,
-            ];
-            if ($climateProfile !== '') {
-                if (!array_key_exists($climateProfile, $climatePresets)) {
-                    throw new \InvalidArgumentException('Climate test profile must be temperate, arid, tropical or frozen.');
-                }
-                $climate['parameters']['mean_surface_temperature_c'] = $climatePresets[$climateProfile];
-                $climate['parameters']['test_profile'] = $climateProfile;
-                $climate['parameters']['test_override'] = true;
-            }
-            $environment = WorldEnvironmentProfile::fromWorld($world);
+            $environmentData = (new \\Core\\Modules\\Universe\\PlanetaryEnvironmentBuilder())->build(
+                $world,
+                ['star' => $celestial['star'] ?? [], 'body' => $orbitalBody],
+                $climateProfile
+            );
+            $environment = $environmentData['environment'];
+            $geography = $environmentData['geography'];
+            $terrain = $environmentData['terrain'];
+            $climate = $environmentData['climate'];
 
             header('Content-Type: application/json; charset=utf-8');
             header('Cache-Control: no-store');
             echo json_encode([
-                'schema_version' => 2,
-                'source' => 'CORE legacy authoritative generation modules',
+                'schema_version' => 3,
+                'source' => 'CORE canonical planetary environment contract',
+                'environment_contract' => [
+                    'version' => $environmentData['version'],
+                    'fingerprint' => $environmentData['fingerprint'],
+                    'identity' => $environmentData['identity'],
+                ],
                 'preview' => ['uwp_override' => $testUwp !== '', 'original_uwp' => $worlds[$worldSlot - 1]['uwp'], 'climate_profile' => $climateProfile],
                 'universe' => [
                     'id' => $universe['id'],
