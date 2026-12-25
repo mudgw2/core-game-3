@@ -74,11 +74,14 @@ export class EnvironmentRuntime {
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(250000, 48, 24),
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false,
-        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 } },
+        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 }, uAtmosphere: { value: 1 } },
         vertexShader: `varying vec3 vDirection; void main(){ vDirection=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight;
+        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight; uniform float uAtmosphere;
           void main(){ float h=clamp(vDirection.y*0.72+0.28,0.0,1.0); vec3 day=mix(uHorizon,uTop,pow(h,0.62));
-          vec3 night=mix(vec3(0.008,0.014,0.035),vec3(0.015,0.035,0.09),pow(h,0.7)); gl_FragColor=vec4(mix(day,night,uNight),1.0); }`
+          vec3 night=mix(vec3(0.008,0.014,0.035),vec3(0.015,0.035,0.09),pow(h,0.7));
+          vec3 vacuum=mix(vec3(0.001,0.002,0.006),vec3(0.003,0.006,0.016),pow(h,0.7));
+          vec3 atmosphereDay=mix(vacuum,day,uAtmosphere); vec3 atmosphereNight=mix(vacuum,night,uAtmosphere);
+          gl_FragColor=vec4(mix(atmosphereDay,atmosphereNight,uNight),1.0); }`
       }));
     this.sky.name = 'CORE_Atmospheric_Sky';
     this.scene.add(this.sky);
@@ -224,6 +227,7 @@ export class EnvironmentRuntime {
       wireframe: Boolean(this.element('wireframe-enabled')?.checked),
       waterConfig: this.waterConfig
     });
+    this.applyAtmosphere();
     if (this.grounded) this.spawnGroundActor();
     const world = data.world;
     this.element('world-status').textContent = 'STAGE 1 · ENVIRONMENT RENDERED';
@@ -371,6 +375,16 @@ export class EnvironmentRuntime {
     );
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(this.target);
+  }
+
+  applyAtmosphere() {
+    const uwp = String(this.worldData?.world?.uwp ?? '').toUpperCase();
+    const atmosphereCode = Number(this.worldData?.terrain?.generator?.parameters?.atmosphere_code ?? uwp[2] ?? 5);
+    const density = THREE.MathUtils.clamp(atmosphereCode / 6, 0, 1);
+    const uniforms = this.sky?.material?.uniforms;
+    if (uniforms?.uAtmosphere) uniforms.uAtmosphere.value = density;
+    if (this.hemisphere) this.hemisphere.intensity = THREE.MathUtils.lerp(0.8, 1.8, density);
+    if (this.sun) this.sun.intensity = THREE.MathUtils.lerp(3.4, 2.8, density);
   }
 
   applyFog() {
