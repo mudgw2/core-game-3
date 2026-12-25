@@ -36,10 +36,14 @@ final class PlanetaryClimateGenerator
             'semi_major_axis_au' => $orbit ?: null,
             'eccentricity' => $eccentricity,
             'mean_flux_earth' => $flux,
+            'perihelion_flux_earth' => $flux === null ? null : $luminosity / pow($orbit * (1 - $eccentricity), 2),
+            'aphelion_flux_earth' => $flux === null ? null : $luminosity / pow($orbit * (1 + $eccentricity), 2),
+            'earth_flux_reference_orbit_au' => $flux === null ? null : round(sqrt($luminosity), 5),
             'albedo_assumed' => $albedo,
             'greenhouse_warming_c_estimate' => $greenhouse,
             'temperature_c_estimate' => round($meanTemperature, 2),
-            'outside_temperate_range' => $meanTemperature < 0 || $meanTemperature > 40,
+            'outside_temperate_range' => $flux === null ? null : ($meanTemperature < 0 || $meanTemperature > 40),
+            'temperature_source' => $flux === null ? 'seeded_fallback' : 'energy_balance_estimate',
         ];
         $cloudCoverage = $atmosphereCode < 2 ? 0.0 : min(0.96, max(0.0,
             $hydrographics * 0.68
