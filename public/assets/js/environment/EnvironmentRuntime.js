@@ -154,7 +154,6 @@ export class EnvironmentRuntime {
           emissive: 0x000000, emissiveIntensity: 0
         })
       );
-      mesh.userData.horizonPlane = mesh.material.clippingPlanes[0];
       mesh.name = 'CORE_' + String(record.name || ('Moon ' + (index + 1))).replace(/[^a-z0-9_-]/gi, '_');
       mesh.userData.moonRecord = record;
       this.moonGroup.add(mesh);
@@ -177,8 +176,7 @@ export class EnvironmentRuntime {
           new THREE.SphereGeometry(radius, 20, 12),
           new THREE.MeshStandardMaterial({
             color: new THREE.Color(record.color_hex || '#9aa5ad'),
-            roughness: 0.94, metalness: 0, emissive: 0x000000,
-            clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)]
+            roughness: 0.94, metalness: 0, emissive: 0x000000
           })
         );
         mesh.name = 'CORE_System_Body_' + String(record.name || index + 1).replace(/[^a-z0-9_-]/gi, '_');
