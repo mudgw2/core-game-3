@@ -242,14 +242,16 @@ export class EnvironmentRuntime {
     horizontal.normalize();
     // Orient the clipping plane toward this object's azimuth so its visible
     // limb follows the curved-planet horizon instead of a global Y plane.
-    const normal = up.multiplyScalar(Math.cos(depression))
+    // Keep the true radial-up vector intact: the clipping-plane normal is
+    // tilted toward this object's azimuth, but elevation must be measured
+    // against the observer's actual local vertical.
+    const normal = up.clone().multiplyScalar(Math.cos(depression))
       .addScaledVector(horizontal, Math.sin(depression)).normalize();
     const plane = mesh.userData.horizonPlane;
     plane.normal.copy(normal);
     plane.constant = -normal.dot(observer);
-    const angularRadius = Math.asin(THREE.MathUtils.clamp(
-      (mesh.geometry?.parameters?.radius || 0) * (mesh.scale?.x || 1) / 245000, 0, 0.999
-    ));
+    const apparentRadius = (mesh.geometry?.parameters?.radius || 0) * (mesh.scale?.x || 1);
+    const angularRadius = Math.asin(THREE.MathUtils.clamp(apparentRadius / 245000, 0, 0.999));
     const elevation = Math.asin(THREE.MathUtils.clamp(direction.dot(up), -1, 1));
     mesh.visible = elevation + angularRadius > -depression;
   }
