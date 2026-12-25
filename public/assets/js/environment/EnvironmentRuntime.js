@@ -586,8 +586,10 @@ export class EnvironmentRuntime {
       ? 0
       : THREE.MathUtils.clamp(Number(this.cloudModel?.coverage_fraction) || 0, 0, 0.96);
     if (this.clouds?.material?.uniforms?.uCoverage) this.clouds.material.uniforms.uCoverage.value = cloudCoverage;
-    if (this.clouds?.material?.uniforms?.uOpticalDepth && atmosphereCode === 0) {
-      this.clouds.material.uniforms.uOpticalDepth.value = 0;
+    if (this.clouds?.material?.uniforms?.uOpticalDepth) {
+      this.clouds.material.uniforms.uOpticalDepth.value = atmosphereCode === 0
+        ? 0
+        : THREE.MathUtils.clamp(Number(this.cloudModel?.optical_depth) || 0, 0, 1.5);
     }
     if (this.clouds?.material?.uniforms?.uStellarEnergy) this.clouds.material.uniforms.uStellarEnergy.value = Math.sqrt(Math.max(0, irradianceRatio)) * eclipseTransmission;
     if (this.clouds?.material?.uniforms?.uStarColor) this.clouds.material.uniforms.uStarColor.value.copy(this.starColor);
