@@ -1307,7 +1307,9 @@ export class EnvironmentRuntime {
         float threshold=mix(0.91,0.36,uCoverage);
         float cloud=smoothstep(threshold,threshold+0.16,field);
         cloud*=smoothstep(0.015,0.11,uCoverage);
-        gl_FragColor=vec4(cloud>=0.012 ? 1.0 : 0.0,cloud,0.0,1.0);
+        // Preserve the raw field in the blue channel so the diagnostic can
+        // derive an empirical inverse threshold without another GPU render.
+        gl_FragColor=vec4(cloud>=0.012 ? 1.0 : 0.0,cloud,field,1.0);
       }`,
       toneMapped: false, depthTest: false, depthWrite: false
     });
@@ -1323,11 +1325,40 @@ export class EnvironmentRuntime {
       this.renderer.render(scene, camera);
       this.renderer.readRenderTargetPixels(target, 0, 0, 128, 128, pixels);
       let covered = 0, density = 0;
-      for (let i = 0; i < pixels.length; i += 4) {
+      const fields = new Float32Array(128 * 128);
+      for (let i = 0, sample = 0; i < pixels.length; i += 4, sample++) {
         covered += pixels[i] / 255;
         density += pixels[i + 1] / 255;
+        fields[sample] = pixels[i + 2] / 255;
       }
-      return { coverage: covered / (128 * 128), density: density / (128 * 128) };
+      // Invert the measured field distribution for this world's requested
+      // coverage. This is a diagnostic calibration only; it does not mutate
+      // the live cloud material or alter the visible scene.
+      const requested = THREE.MathUtils.clamp(Number(source.uniforms.uCoverage.value) || 0, 0, 0.96);
+      const gate = THREE.MathUtils.smoothstep(requested, 0.015, 0.11);
+      const qualifies = threshold => {
+        let count = 0;
+        for (let i = 0; i < fields.length; i++) {
+          const x = THREE.MathUtils.clamp((fields[i] - threshold) / 0.16, 0, 1);
+          const cloud = x * x * (3 - 2 * x) * gate;
+          if (cloud >= 0.012) count++;
+        }
+        return count / fields.length;
+      };
+      let low = 0, high = 1;
+      for (let iteration = 0; iteration < 24; iteration++) {
+        const middle = (low + high) * 0.5;
+        if (qualifies(middle) > requested) low = middle;
+        else high = middle;
+      }
+      const calibratedThreshold = (low + high) * 0.5;
+      return {
+        coverage: covered / fields.length,
+        density: density / fields.length,
+        requestedCoverage: requested,
+        calibratedThreshold,
+        calibratedCoverage: qualifies(calibratedThreshold)
+      };
     } finally {
       this.renderer.setRenderTarget(previous);
       target.dispose(); geometry.dispose(); material.dispose();
@@ -1373,6 +1404,9 @@ export class EnvironmentRuntime {
       'Climate energy: ' + JSON.stringify(this.worldData?.climate?.parameters?.stellar_energy || {}),
       'Cloud field coverage (UV sample): ' + (cloudField ? cloudField.coverage.toFixed(3) : 'unknown'),
       'Cloud field mean density (UV sample): ' + (cloudField ? cloudField.density.toFixed(3) : 'unknown'),
+      'Cloud requested coverage: ' + (cloudField ? cloudField.requestedCoverage.toFixed(3) : 'unknown'),
+      'Cloud calibrated threshold (UV sample): ' + (cloudField ? cloudField.calibratedThreshold.toFixed(4) : 'unknown'),
+      'Cloud calibrated coverage (UV sample): ' + (cloudField ? cloudField.calibratedCoverage.toFixed(3) : 'unknown'),
       'Cloud coverage baseline: ' + String(this.cloudModel?.coverage_baseline_fraction ?? 'unknown'),
       'Cloud coverage heat adjustment: ' + String(this.cloudModel?.coverage_heat_adjustment ?? 'unknown'),
       'Cloud coverage model: ' + String(this.cloudModel?.coverage_fraction ?? 'unknown'),
