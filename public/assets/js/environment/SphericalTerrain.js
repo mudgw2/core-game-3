@@ -141,14 +141,6 @@ export class SphericalTerrainGenerator {
     if (p.atmosphere <= 3) return 'barren';
     const moisture = this.sampleMoisture(x, z);
     const temperature = this.sampleSurfaceTemperature(x, z, elevation);
-    const moistureNoise = this.noise(x / 26000, z / 26000, 0x6d2b);
-    const temperatureNoise = this.noise(x / 78000, z / 78000, 0x4a91);
-    const moisture = THREE.MathUtils.clamp(
-      (0.5 + moistureNoise * 0.34) * (0.35 + p.hydro * 0.9), 0, 1
-    );
-    const temperature = meanTemperature + temperatureNoise * 17
-      - Math.max(0, elevation) / 1000 * lapseRate;
-
     if (elevation > p.hillHeightMetres + p.mountainHeightMetres * 0.48) return 'alpine';
     if (temperature <= -12) return 'ice';
     if (temperature <= 1) return 'tundra';
