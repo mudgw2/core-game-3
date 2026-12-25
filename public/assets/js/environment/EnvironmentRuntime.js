@@ -219,10 +219,16 @@ export class EnvironmentRuntime {
           / (1 - eccentricity * Math.cos(eccentricAnomaly));
       }
       const semiMajorAu = Math.max(0.05, Number(record?.orbit_au || 1));
-      const x = semiMajorAu * (Math.cos(eccentricAnomaly) - eccentricity);
-      const z = semiMajorAu * Math.sqrt(1 - eccentricity * eccentricity) * Math.sin(eccentricAnomaly);
+      const xOrbit = semiMajorAu * (Math.cos(eccentricAnomaly) - eccentricity);
+      const zOrbit = semiMajorAu * Math.sqrt(1 - eccentricity * eccentricity) * Math.sin(eccentricAnomaly);
+      const periapsis = THREE.MathUtils.degToRad(Number(record?.argument_periapsis_deg || 0));
+      const node = THREE.MathUtils.degToRad(Number(record?.longitude_ascending_node_deg || 0));
       const inclination = THREE.MathUtils.degToRad(Number(record?.inclination_deg || 0));
-      return new THREE.Vector3(x, z * Math.sin(inclination), z * Math.cos(inclination));
+      const xPeri = xOrbit * Math.cos(periapsis) - zOrbit * Math.sin(periapsis);
+      const zPeri = xOrbit * Math.sin(periapsis) + zOrbit * Math.cos(periapsis);
+      const xNode = xPeri * Math.cos(node) - zPeri * Math.sin(node);
+      const zNode = xPeri * Math.sin(node) + zPeri * Math.cos(node);
+      return new THREE.Vector3(xNode, zNode * Math.sin(inclination), zNode * Math.cos(inclination));
     };
 
     const observerRecord = this.systemBodyRecords.find(record => record.id === this.worldData?.world?.id);
