@@ -443,8 +443,9 @@ export class EnvironmentRuntime {
     this.sunDisc.position.copy(direction).multiplyScalar(245000);
     this.sun.intensity = 2.9 * (this.stellarIrradianceRatio || 1) * daylight;
     this.sun.color.copy(this.starColor);
-    this.hemisphere.intensity = 0.18 + daylight * 1.65;
-    this.hemisphere.color.set(0x8fb9e8);
+    const irradiance = this.stellarIrradianceRatio || 1;
+    this.hemisphere.intensity = 0.035 + daylight * 1.65 * Math.sqrt(irradiance);
+    this.hemisphere.color.copy(this.starColor);
     this.hemisphere.groundColor.set(0x252b35);
     this.updateAtmosphericSky(elevation, this.stellarIrradianceRatio || 1);
     this.skyColor.copy(this.starColor).lerp(new THREE.Color(0x7b858d), 0.65);
