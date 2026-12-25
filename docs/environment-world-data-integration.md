@@ -101,3 +101,27 @@ CORE 3.0 now includes the legacy CORE generator implementations under `app/Modul
 - `PlanetaryClimateGenerator.php` — independent climate baseline and moisture seed.
 
 The universe and world generators are direct ports from `mudgw2/Core-Game`; the geography, terrain, and climate modules are also ported from that source. The endpoint now calls these modules and returns their generated records. The endpoint regression test verifies deterministic payload shape, world physical/moon data, geography dimensions, and seed continuity. Node tests verify deterministic spherical geometry, geography-driven water coverage, starter-island placement, and meaningful low/high detail differences in both mesh density and relief. The spherical renderer is implemented, while fixed-fixture parity and further browser visual acceptance remain outstanding.
+
+## Canonical environment contract (schema 3)
+
+The environment endpoint now delegates planetary assembly to
+`Core\\Modules\\Universe\\PlanetaryEnvironmentBuilder`. This is the
+single orchestration boundary for the environmental profile, geography,
+climate, and terrain definitions.
+
+The response includes `environment_contract`:
+
+- `version`: contract version (currently 1).
+- `fingerprint`: deterministic SHA-256 fingerprint for the selected world,
+  UWP, geography fingerprint, terrain seed, and climate test profile.
+- `identity`: explicit world ID, world seed, UWP, and source fingerprints.
+
+The browser validates this contract before constructing the renderer. Geography,
+terrain, and climate must all identify the same world ID and seed. Their UWP
+atmosphere/hydrographics values must agree with the environment profile and
+terrain's effective surface-water fraction. A mismatch is an initialization
+error rather than silently rendering a partially unrelated world.
+
+The environment contract is a data-integrity boundary, not a claim that the
+current geography and local terrain algorithms already share one identical
+global height field. Aligning those representations is the next refactor stage.
