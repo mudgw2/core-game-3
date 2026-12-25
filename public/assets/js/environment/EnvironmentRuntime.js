@@ -74,14 +74,24 @@ export class EnvironmentRuntime {
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(250000, 48, 24),
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false,
-        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 }, uAtmosphere: { value: 1 } },
+        uniforms: { uTop: { value: new THREE.Color(0x285b91) }, uHorizon: { value: new THREE.Color(0xb8d1d9) }, uNight: { value: 0 }, uAtmosphere: { value: 1 }, uDenseAtmosphere: { value: 0 } },
         vertexShader: `varying vec3 vDirection; void main(){ vDirection=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight; uniform float uAtmosphere;
-          void main(){ float h=clamp(vDirection.y*0.72+0.28,0.0,1.0); vec3 day=mix(uHorizon,uTop,pow(h,0.62));
-          vec3 night=mix(vec3(0.008,0.014,0.035),vec3(0.015,0.035,0.09),pow(h,0.7));
-          vec3 vacuum=mix(vec3(0.001,0.002,0.006),vec3(0.003,0.006,0.016),pow(h,0.7));
-          vec3 atmosphereDay=mix(vacuum,day,uAtmosphere); vec3 atmosphereNight=mix(vacuum,night,uAtmosphere);
-          gl_FragColor=vec4(mix(atmosphereDay,atmosphereNight,uNight),1.0); }`
+        fragmentShader: `varying vec3 vDirection; uniform vec3 uTop; uniform vec3 uHorizon; uniform float uNight; uniform float uAtmosphere; uniform float uDenseAtmosphere;
+          void main(){
+            float h=clamp(vDirection.y*0.72+0.28,0.0,1.0);
+            vec3 vacuum=mix(vec3(0.001,0.002,0.006),vec3(0.003,0.006,0.016),pow(h,0.7));
+            vec3 thinHaze=mix(vec3(0.075,0.16,0.24),vec3(0.16,0.29,0.39),pow(h,0.42));
+            vec3 normalDay=mix(uHorizon,uTop,pow(h,0.62));
+            vec3 normalNight=mix(vec3(0.008,0.014,0.035),vec3(0.015,0.035,0.09),pow(h,0.7));
+            vec3 denseDay=mix(vec3(0.36,0.48,0.55),vec3(0.48,0.59,0.64),pow(h,0.22));
+            vec3 denseNight=mix(vec3(0.10,0.15,0.19),vec3(0.14,0.19,0.23),pow(h,0.22));
+            vec3 ordinary=mix(normalDay,normalNight,uNight);
+            vec3 dense=mix(denseDay,denseNight,uNight);
+            vec3 thin=mix(thinHaze,vec3(0.018,0.032,0.048),uNight);
+            vec3 atmospheric=mix(thin,ordinary,smoothstep(0.12,0.72,uAtmosphere));
+            atmospheric=mix(atmospheric,dense,uDenseAtmosphere);
+            gl_FragColor=vec4(mix(vacuum,atmospheric,uAtmosphere),1.0);
+          }`
       }));
     this.sky.name = 'CORE_Atmospheric_Sky';
     this.scene.add(this.sky);
@@ -199,7 +209,10 @@ export class EnvironmentRuntime {
     this.skyColor.copy(horizon);
     this.sunDisc.visible = elevation > -0.12;
     this.sunDisc.material.color.setRGB(1,0.68+daylight*0.25,0.42+daylight*0.48);
-    this.stars.material.uniforms.uOpacity.value = night * 0.92;
+    const atmosphereCode = this.getAtmosphereCode();
+    this.stars.material.uniforms.uOpacity.value = atmosphereCode >= 9 ? 0 : night * 0.92;
+    this.stars.visible = atmosphereCode < 9 && !this.underwater;
+    if (this.moonGroup) this.moonGroup.visible = atmosphereCode < 9;
     this.updateMoonPositions();
     const output=this.element('time-value');
     if(output) output.textContent=String(Math.floor(this.dayTime)).padStart(2,'0')+':'+String(Math.round((this.dayTime%1)*60)).padStart(2,'0');
@@ -377,14 +390,22 @@ export class EnvironmentRuntime {
     this.camera.lookAt(this.target);
   }
 
-  applyAtmosphere() {
+  getAtmosphereCode() {
     const uwp = String(this.worldData?.world?.uwp ?? '').toUpperCase();
-    const atmosphereCode = Number(this.worldData?.terrain?.generator?.parameters?.atmosphere_code ?? uwp[2] ?? 5);
+    return Number(this.worldData?.terrain?.generator?.parameters?.atmosphere_code ?? uwp[2] ?? 5);
+  }
+
+  applyAtmosphere() {
+    const atmosphereCode = THREE.MathUtils.clamp(this.getAtmosphereCode(), 0, 15);
     const density = THREE.MathUtils.clamp(atmosphereCode / 6, 0, 1);
+    const dense = atmosphereCode >= 9 ? 1 : 0;
     const uniforms = this.sky?.material?.uniforms;
     if (uniforms?.uAtmosphere) uniforms.uAtmosphere.value = density;
-    if (this.hemisphere) this.hemisphere.intensity = THREE.MathUtils.lerp(0.8, 1.8, density);
-    if (this.sun) this.sun.intensity = THREE.MathUtils.lerp(3.4, 2.8, density);
+    if (uniforms?.uDenseAtmosphere) uniforms.uDenseAtmosphere.value = dense;
+    if (this.hemisphere) this.hemisphere.intensity = atmosphereCode === 0 ? 0.035 : THREE.MathUtils.lerp(0.45, 1.35, density);
+    if (this.sun) this.sun.intensity = atmosphereCode === 0 ? 3.4 : THREE.MathUtils.lerp(3.4, 1.5, density);
+    if (this.stars) this.stars.visible = atmosphereCode < 9 && !this.underwater;
+    if (this.moonGroup) this.moonGroup.visible = atmosphereCode < 9;
   }
 
   applyFog() {
