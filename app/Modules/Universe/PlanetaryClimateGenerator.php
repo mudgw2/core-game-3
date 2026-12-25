@@ -28,7 +28,7 @@ final class PlanetaryClimateGenerator
         $greenhouse = min(45.0, 33.0 * sqrt(max(0.0, $pressure)));
         $meanTemperature = $flux === null
             ? -12 + (hexdec(substr($hash, 0, 4)) / 65535) * 42
-            : 278.5 * pow($flux, 0.25) * pow((1 - $albedo) / 0.7, 0.25) * pow(0.25, 0.25) - 273.15 + $greenhouse;
+            : 278.5 * pow($flux, 0.25) * pow(1 - $albedo, 0.25) - 273.15 + $greenhouse;
         $energy = [
             'model' => 'annual_mean_energy_balance_v1',
             'available' => $flux !== null,
