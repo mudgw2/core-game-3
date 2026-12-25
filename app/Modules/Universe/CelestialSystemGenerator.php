@@ -11,7 +11,7 @@ use InvalidArgumentException;
  */
 final class CelestialSystemGenerator
 {
-    public const GENERATOR_VERSION = 'CORE-NATURAL-SYSTEM-0.2.0';
+    public const GENERATOR_VERSION = 'CORE-NATURAL-SYSTEM-0.3.0';
 
     private function value(string $seed, string $key, int $min, int $max): int
     {
@@ -147,6 +147,9 @@ final class CelestialSystemGenerator
                 'orbital_period_days' => round($periodYears * 365.256, 2),
                 'eccentricity' => round($eccentricity, 2),
                 'inclination_deg' => round($inclination, 1),
+                'mean_anomaly_deg' => $this->value($bodySeed, 'mean-anomaly', 0, 359),
+                'longitude_ascending_node_deg' => $this->value($bodySeed, 'ascending-node', 0, 359),
+                'argument_periapsis_deg' => $this->value($bodySeed, 'argument-periapsis', 0, 359),
                 'radius_km' => $radius,
                 'hill_sphere_radius_au' => round($hillAu, 6),
                 'equilibrium_temperature_k' => (int)round($equilibrium),
