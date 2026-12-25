@@ -623,7 +623,11 @@ canvasRoot.addEventListener('pointerup', event => {
     } else if (hit?.object.userData.body) {
       selectBody(hit.object.userData.body, hit.object.userData.kind);
       const index = systemData?.bodies.findIndex(b => b.id === hit.object.userData.body.id) ?? -1;
-      if (index >= 0) { worldSelect.value = String(index + 1); worldSelect.dispatchEvent(new Event('change')); }
+      if (index >= 0) {
+        worldSelect.value = String(index + 1);
+        worldSelect.dispatchEvent(new Event('change'));
+        if (openWorld.hasAttribute('href')) window.location.assign(openWorld.href);
+      }
     }
   }
   drag = null;
