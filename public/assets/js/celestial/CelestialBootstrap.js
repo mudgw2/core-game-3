@@ -5,6 +5,7 @@ const status = document.getElementById('celestial-status');
 const inventory = document.getElementById('celestial-inventory');
 const selected = document.getElementById('celestial-selected');
 const AU_SCALE = 40;
+const SYSTEM_DISTANCE_MULTIPLIER = 2;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#050a10');
 scene.fog = new THREE.FogExp2('#050a10', 0.00065);
@@ -242,8 +243,8 @@ function createGlowTexture() {
 }
 
 function addBelt(feature) {
-  const inner = feature.inner_au * AU_SCALE;
-  const outer = feature.outer_au * AU_SCALE;
+  const inner = feature.inner_au * AU_SCALE * SYSTEM_DISTANCE_MULTIPLIER;
+  const outer = feature.outer_au * AU_SCALE * SYSTEM_DISTANCE_MULTIPLIER;
   const geometry = new THREE.BufferGeometry();
   const positions = [];
   const random = seededRandom(feature.id);
@@ -267,7 +268,7 @@ function buildSystem(data) {
   data.bodies.forEach((body, index) => worldSelect.add(new Option(body.name + ' · ' + body.type, String(index + 1))));
   addStar(data.star);
   (data.companions || []).forEach(companion => {
-    const radius = companion.orbit_visual_radius || 5.8;
+    const radius = (companion.orbit_visual_radius || 5.8) * SYSTEM_DISTANCE_MULTIPLIER;
     const pivot = new THREE.Group();
     root.add(pivot);
     const mesh = new THREE.Mesh(
@@ -284,7 +285,7 @@ function buildSystem(data) {
     makeOrbit(radius, 0x69717e);
   });
   data.bodies.forEach((body, index) => {
-    const orbitRadius = body.orbit_au * AU_SCALE;
+    const orbitRadius = body.orbit_au * AU_SCALE * SYSTEM_DISTANCE_MULTIPLIER;
     const group = new THREE.Group();
     root.add(group);
     // Keep rendered radii subordinate to the actual orbital architecture.
@@ -308,7 +309,7 @@ function buildSystem(data) {
         new THREE.SphereGeometry(Math.max(0.012, Math.min(planetDisplayRadius * 0.22, moon.visual_radius * 0.8)), 16, 12),
         new THREE.MeshStandardMaterial({ color: moon.color_hex, roughness: 1 })
       );
-      const moonOrbit = (2.5 + moonIndex * 1.1) * planetDisplayRadius;
+      const moonOrbit = (2.5 + moonIndex * 1.1) * planetDisplayRadius * SYSTEM_DISTANCE_MULTIPLIER;
       moonMesh.position.set(Math.max(planetDisplayRadius * 2.5, moonOrbit), 0, 0);
       pivot.add(moonMesh);
       addPickable(moonMesh, { ...moon, parent: body.name }, 'MOON');
@@ -325,9 +326,9 @@ function buildSystem(data) {
   // camera made low-luminosity systems collapse into a tiny central cluster.
   const outermostOrbit = Math.max(
     0,
-    ...data.bodies.map(body => Number(body.orbit_au || 0) * AU_SCALE),
-    ...data.features.map(feature => Number(feature.outer_au || 0) * AU_SCALE),
-    ...companions.map(({ companion }) => Number(companion.orbit_visual_radius || 0))
+    ...data.bodies.map(body => Number(body.orbit_au || 0) * AU_SCALE * SYSTEM_DISTANCE_MULTIPLIER),
+    ...data.features.map(feature => Number(feature.outer_au || 0) * AU_SCALE * SYSTEM_DISTANCE_MULTIPLIER),
+    ...(data.companions || []).map(companion => Number(companion.orbit_visual_radius || 0) * SYSTEM_DISTANCE_MULTIPLIER)
   );
   const primaryRadius = Number(data.star.radius_au || 0) * AU_SCALE * 3;
   const systemExtent = Math.max(outermostOrbit + 1, primaryRadius * 2, 4);
