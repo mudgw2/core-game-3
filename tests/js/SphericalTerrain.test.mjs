@@ -31,7 +31,7 @@ function fixture(overrides = {}) {
   const terrainWorldId = overrides.terrainWorldId || world.id;
   return {
     world,
-    geography: { planet: { radius_km: 4000 } },
+    geography: { planet: { radius_km: 4000 }, map: { columns: 20, rows: 16, hex_scale_km: 50, hexes: Array.from({ length: 320 }, (_, index) => ({ q: index % 20, r: Math.floor(index / 20), water: (index % 20) < 10 })) } },
     terrain: {
       world: { id: terrainWorldId, seed: world.seed, terrain_seed: terrainSeed, radius_km: 4000 },
       generator: { version: 3, model: 'spherical_domain_warped_fractal_noise', parameters }
@@ -120,27 +120,15 @@ test('terrain profile diagnostic reports authoritative macro land coverage witho
   generator.dispose();
 });
 
-test('starting region balances actual land and ocean and restores global threshold outside transition', () => {
+test('local terrain samples the canonical geography mask without regional rebalancing', () => {
   const generator = new SphericalTerrainGenerator(new THREE.Scene());
   generator.generate({ worldData: fixture(), detail: 2 });
-  let land = 0, total = 0;
-  for (let chunkZ = -3; chunkZ <= 3; chunkZ++) {
-    for (let chunkX = -3; chunkX <= 3; chunkX++) {
-      for (let row = 0; row < 5; row++) {
-        for (let col = 0; col < 5; col++) {
-          const x = chunkX * generator.chunkWidth - generator.chunkWidth / 2 + col * generator.chunkWidth / 4;
-          const z = chunkZ * generator.chunkWidth - generator.chunkWidth / 2 + row * generator.chunkWidth / 4;
-          if (generator.sampleHeight(x, z) > 0.001) land++;
-          total++;
-        }
-      }
-    }
-  }
-  const landFraction = land / total;
-  assert.ok(landFraction >= 0.47 && landFraction <= 0.53,
-    'starting region should contain approximately equal actual land and ocean coverage');
+  assert.ok(generator.sampleGeographyLandFraction(-120000, 0) < 0.05,
+    'western sample should remain ocean because its canonical geography hexes are water');
+  assert.ok(generator.sampleGeographyLandFraction(120000, 0) > 0.95,
+    'eastern sample should remain land because its canonical geography hexes are land');
   assert.equal(generator.waterThresholdAt(24000, 0), generator.globalWaterThreshold,
-    'global UWP hydrographics threshold must be restored outside the local transition');
+    'terrain must use one global sea-level threshold rather than a locally calibrated substitute');
   generator.dispose();
 });
 
