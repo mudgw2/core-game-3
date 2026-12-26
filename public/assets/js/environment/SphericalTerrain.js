@@ -892,7 +892,10 @@ export class SphericalTerrainGenerator {
       workItems++;
     }
 
-    if (!changed) {
+    // Retain outgoing detailed chunks (including their water) until the
+    // incoming window has real meshes, not just temporary coverage.
+    const requiredReady = [...this.requiredChunkKeys].every(key => this.chunks.has(key));
+    if (!changed && requiredReady) {
       while (this.pendingRemovalKeys.length) {
         const key = this.pendingRemovalKeys.shift();
         if (!this.requiredChunkKeys.has(key) && this.removeChunk(key)) {
@@ -949,7 +952,17 @@ export class SphericalTerrainGenerator {
 
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
     if (this.metrics) {
-      const chunks = [...this.chunks.values()];
+      const chunks = [...this.chunks.entries()].map(([key, chunk]) => ({ ...chunk, key }));
+      this.metrics.streamVisibility = {
+        required: this.requiredChunkKeys.size,
+        requiredReady: [...this.requiredChunkKeys].filter(key => this.chunks.has(key)).length,
+        retainedOutgoing: chunks.filter(c => !this.requiredChunkKeys.has(c.key)).length,
+        coverage: this.coverageChunks.size,
+        activeNearWaterMeshes: chunks.filter(c => c.waterMesh?.visible && c.waterMesh.parent === this.environmentGroup).length,
+        horizonStaging: Boolean(this.pendingDistantCenter),
+        activeHorizonGroups: (this.pendingDistantCenter ? this.pendingDistantPreviousGroups : this.lodGroups).filter(g => g.visible && g.parent === this.environmentGroup).length,
+        stagedHorizonGroups: this.pendingDistantCenter ? this.lodGroups.length : 0
+      };
       this.metrics.triangleBreakdown = {
         nearTerrain: chunks.reduce((n, c) => n + c.geometry.index.count / 3, 0),
         nearWater: chunks.reduce((n, c) => n + c.waterTriangles, 0),
