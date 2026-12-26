@@ -565,9 +565,11 @@ export class SphericalTerrainGenerator {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
-    // Coastal land and water now share the same 3x sampling resolution.
-    // Water grids also need identical boundary spacing between chunks.
-    const waterSegments = segments * 2;
+    // Match water sampling to the terrain grid. The previous 2x water grid
+    // quadrupled shoreline-cell and triangle counts without improving visible
+    // coverage at the normal camera distance. Shared chunk-edge spacing remains
+    // deterministic because every chunk uses the same segment count.
+    const waterSegments = segments;
     // Clip each water-grid triangle against the actual generated sea-level
     // contour. Edge crossings are located by bisection against sampleHeight,
     // rather than linearly interpolating a coarse signed-depth attribute.
