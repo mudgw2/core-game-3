@@ -399,9 +399,9 @@ export class SphericalTerrainGenerator {
     waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
     waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
-    const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
-    waterMesh.name = name + '_Water';
-    waterMesh.visible = !this.debugNoLodWaterMesh;
+    const waterMesh = new THREE.Mesh(waterGeometry, null);
+    waterMesh.name = name + '_Water_LegacyGeometry';
+    waterMesh.visible = false;
     waterMesh.renderOrder = 2;
     waterMesh.frustumCulled = false;
     group.add(waterMesh);
@@ -479,7 +479,7 @@ export class SphericalTerrainGenerator {
     const make=d=>{const g=new THREE.BufferGeometry();for(const n of ['position','color','alpha','depth','normal'])if(d[n])g.setAttribute(n,new THREE.BufferAttribute(d[n],['position','color','normal'].includes(n)?3:1));if(d.index)g.setIndex(new THREE.BufferAttribute(d.index,1));g.computeBoundingSphere();return g;};
     const geometry=make(p.terrain),waterGeometry=make(p.water);
     const mesh=new THREE.Mesh(geometry,this.terrainMaterial);mesh.name=x===0&&z===0?'CORE_Terrain':'CORE_Terrain_'+x+'_'+z;mesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);mesh.receiveShadow=mesh.castShadow=true;
-    const waterMesh=new THREE.Mesh(waterGeometry,this.waterMaterial);waterMesh.name='CORE_Water_'+x+'_'+z;waterMesh.visible=!this.debugNoNearWaterMesh;waterMesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);waterMesh.renderOrder=2;waterMesh.frustumCulled=false;
+    const waterMesh=new THREE.Mesh(waterGeometry,null);waterMesh.name='CORE_Water_LegacyGeometry_'+x+'_'+z;waterMesh.visible=false;waterMesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);waterMesh.renderOrder=2;waterMesh.frustumCulled=false;
     this.environmentGroup.add(waterMesh,mesh);this.waterMeshes.add(waterMesh);
     this.chunks.set(x+','+z,{mesh,geometry,waterMesh,waterGeometry,...p.m});
     if(x===this.centerChunkX&&z===this.centerChunkZ)this.grass?.setActiveChunk(x,z);if(!this.terrainGeometry)this.terrainGeometry=geometry;return true;
@@ -686,8 +686,8 @@ export class SphericalTerrainGenerator {
     waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
     waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
-    const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
-    waterMesh.name = 'CORE_Water_' + chunkX + '_' + chunkZ;
+    const waterMesh = new THREE.Mesh(waterGeometry, null);
+    waterMesh.name = 'CORE_Water_LegacyGeometry_' + chunkX + '_' + chunkZ;
     waterMesh.visible = false;
     waterMesh.position.set(chunkX * width, 0, chunkZ * width);
     waterMesh.renderOrder = 2;
@@ -711,9 +711,35 @@ export class SphericalTerrainGenerator {
 
   rebuildNearWaterSurface() {
     if (!this.environmentGroup) return;
-    const chunks = [...this.chunks.entries()]
-      .filter(([key, chunk]) => this.requiredChunkKeys.has(key) && chunk.waterGeometry?.attributes?.position?.count);
-    const totalVertices = chunks.reduce((sum, [, chunk]) => sum + chunk.waterGeometry.attributes.position.count, 0);
+
+    // Assemble every active water region (streamed terrain and distant LOD)
+    // into one surface. A single Water instance means one planar-reflection
+    // pass rather than one reflection pass per chunk or horizon ring.
+    const sources = [];
+    for (const [key, chunk] of this.chunks) {
+      if (!this.requiredChunkKeys.has(key) || !chunk.waterGeometry?.attributes?.position?.count) continue;
+      const [x, z] = key.split(',').map(Number);
+      sources.push({ geometry: chunk.waterGeometry, offsetX: x * this.chunkWidth, offsetZ: z * this.chunkWidth });
+    }
+
+    const activeLodGroups = this.pendingDistantPreviousGroups.length
+      ? this.pendingDistantPreviousGroups
+      : this.lodGroups;
+    for (const group of activeLodGroups) {
+      if (!group?.visible || group.parent !== this.environmentGroup) continue;
+      group.traverse(object => {
+        if (!object.isMesh || !object.name.endsWith('_Water_LegacyGeometry')) return;
+        if (!object.geometry?.attributes?.position?.count) return;
+        sources.push({
+          geometry: object.geometry,
+          offsetX: group.position.x,
+          offsetZ: group.position.z
+        });
+      });
+    }
+
+    const totalVertices = sources.reduce((sum, source) =>
+      sum + source.geometry.attributes.position.count, 0);
     if (!totalVertices) {
       if (this.nearWaterSurface) {
         this.environmentGroup.remove(this.nearWaterSurface);
@@ -727,16 +753,14 @@ export class SphericalTerrainGenerator {
     const positions = new Float32Array(totalVertices * 3);
     const indices = [];
     let vertexOffset = 0;
-    for (const [key, chunk] of chunks) {
-      const source = chunk.waterGeometry;
+    for (const { geometry: source, offsetX, offsetZ } of sources) {
       const attribute = source.getAttribute('position');
-      const [chunkX, chunkZ] = key.split(',').map(Number);
-      const offset = vertexOffset * 3;
+      const base = vertexOffset * 3;
       for (let i = 0; i < attribute.count; i++) {
-        const target = offset + i * 3;
-        positions[target] = attribute.getX(i) + chunkX * this.chunkWidth;
+        const target = base + i * 3;
+        positions[target] = attribute.getX(i) + offsetX;
         positions[target + 1] = attribute.getY(i);
-        positions[target + 2] = attribute.getZ(i) + chunkZ * this.chunkWidth;
+        positions[target + 2] = attribute.getZ(i) + offsetZ;
       }
       if (source.index) {
         for (const index of source.index.array) indices.push(index + vertexOffset);
@@ -751,9 +775,6 @@ export class SphericalTerrainGenerator {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
 
-    // A single Water instance owns one reflection render target for the entire
-    // streamed near-water surface. Per-chunk Water instances would each render
-    // their own reflection pass and multiply the frame cost by the chunk count.
     if (!this.nearWaterNormalTexture) {
       const size = 64;
       const pixels = new Uint8Array(size * size * 4);
@@ -777,17 +798,17 @@ export class SphericalTerrainGenerator {
       textureWidth: 256,
       textureHeight: 256,
       waterNormals: this.nearWaterNormalTexture,
-      alpha: 0.9,
+      alpha: 0.94,
       sunDirection: new THREE.Vector3(-0.42, 0.82, 0.38).normalize(),
       sunColor: 0xffffff,
       waterColor: 0x075071,
       distortionScale: 3.2,
-      fog: false
+      fog: Boolean(this.scene.fog)
     });
-    water.name = 'CORE_ThreeJS_Water_Addon';
+    water.name = 'CORE_ThreeJS_Water_Addon_AllRegions';
     water.renderOrder = 2;
     water.frustumCulled = false;
-    water.visible = !this.debugNoNearWaterMesh;
+    water.visible = true;
 
     if (this.nearWaterSurface) {
       this.environmentGroup.remove(this.nearWaterSurface);
@@ -796,15 +817,6 @@ export class SphericalTerrainGenerator {
     }
     this.nearWaterSurface = water;
     this.environmentGroup.add(water);
-
-    // The merged addon surface now owns the render geometry. Retain the
-    // per-chunk water buffers only until this merge is complete; terrain and
-    // cache metadata remain untouched.
-    for (const [, chunk] of chunks) {
-      chunk.waterGeometry.dispose();
-      chunk.waterGeometry = null;
-      if (chunk.waterMesh) chunk.waterMesh.visible = false;
-    }
   }
 
   reportLoadingProgress() {
@@ -1071,14 +1083,8 @@ export class SphericalTerrainGenerator {
     for (const waterMesh of this.waterMeshes) {
       if (waterMesh.parent === this.environmentGroup) waterMesh.visible = false;
     }
-    if (this.nearWaterSurface) this.nearWaterSurface.visible = !this.debugNoNearWaterMesh;
-    for (const group of this.lodGroups) {
-      group.traverse(object => {
-        if (object.isMesh && object.name.endsWith('_Water')) {
-          object.visible = !this.debugNoLodWaterMesh;
-        }
-      });
-    }
+    if (this.nearWaterSurface) this.nearWaterSurface.visible = true;
+    // Legacy per-ring water meshes are retained only as source geometry for the merged addon surface.
 
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
     if (this.metrics) {
@@ -1592,126 +1598,9 @@ export class SphericalTerrainGenerator {
     };
     this.terrainMaterial.customProgramCacheKey = () => 'core-cloud-shadow-v1';
     // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
-    const waterSettings = {
-      shallowColor: '#2389a8', deepColor: '#073b63', shallowTint: '#55b9bd',
-      shallowTintStrength: 0.14, shallowTintDepthEnd: 5, depthColorStart: 1, depthColorEnd: 90,
-      opacityShallow: 0.9, opacityDeep: 0.97, opacityDepthStart: 0.25, opacityDepthEnd: 18,
-      reflectionStrength: 0.32, reflectionDepthStart: 3, reflectionDepthEnd: 18,
-      waveDistanceStart: 1400, waveDistanceEnd: 4200,
-      waveFrequency1: 0.055, waveFrequency2: 0.039, waveFrequency3: 0.022,
-      waveSpeed1: 0.82, waveSpeed2: -0.61, waveSpeed3: 0.43,
-      waveAmplitude1: 0.62, waveAmplitude2: 0.38, waveAmplitude3: 0.22,
-      foamOpacity: 0.95, foamEdgeStart: 0.08, foamEdgeEnd: 0.65,
-      ...waterConfig
-    };
-    const waterColor = key => new THREE.Color(waterSettings[key]);
-    const meanSurfaceTemperature = Number(this.climateParameters?.mean_surface_temperature_c ?? 12);
-    const freezeFactor = THREE.MathUtils.smoothstep(-meanSurfaceTemperature, -1, 12);
-    this.waterMaterial = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: {
-        uUnderwater: { value: 0 }, uFreeze: { value: freezeFactor }, uAtmosphereCode: { value: Number(this.parameters?.atmosphere ?? 0) },
-        uSunDirection: { value: new THREE.Vector3(-0.42, 0.82, 0.38).normalize() },
-        uSkyReflection: { value: null }, uReflectionReady: { value: 0 }, uTime: { value: 0 },
-        uShallowColor: { value: waterColor('shallowColor') }, uDeepColor: { value: waterColor('deepColor') },
-        uShallowTint: { value: waterColor('shallowTint') }, uShallowTintStrength: { value: waterSettings.shallowTintStrength },
-        uShallowTintDepthEnd: { value: waterSettings.shallowTintDepthEnd },
-        uDepthColorStart: { value: waterSettings.depthColorStart }, uDepthColorEnd: { value: waterSettings.depthColorEnd },
-        uOpacityShallow: { value: waterSettings.opacityShallow }, uOpacityDeep: { value: waterSettings.opacityDeep },
-        uOpacityDepthStart: { value: waterSettings.opacityDepthStart }, uOpacityDepthEnd: { value: waterSettings.opacityDepthEnd },
-        uReflectionStrength: { value: waterSettings.reflectionStrength },
-        uReflectionDepthStart: { value: waterSettings.reflectionDepthStart }, uReflectionDepthEnd: { value: waterSettings.reflectionDepthEnd },
-        uWaveDistanceStart: { value: waterSettings.waveDistanceStart }, uWaveDistanceEnd: { value: waterSettings.waveDistanceEnd },
-        uWaveFrequency1: { value: waterSettings.waveFrequency1 }, uWaveFrequency2: { value: waterSettings.waveFrequency2 },
-        uWaveFrequency3: { value: waterSettings.waveFrequency3 }, uWaveSpeed1: { value: waterSettings.waveSpeed1 },
-        uWaveSpeed2: { value: waterSettings.waveSpeed2 }, uWaveSpeed3: { value: waterSettings.waveSpeed3 },
-        uWaveAmplitude1: { value: waterSettings.waveAmplitude1 }, uWaveAmplitude2: { value: waterSettings.waveAmplitude2 },
-        uWaveAmplitude3: { value: waterSettings.waveAmplitude3 }, uFoamOpacity: { value: waterSettings.foamOpacity },
-        uFoamEdgeStart: { value: waterSettings.foamEdgeStart }, uFoamEdgeEnd: { value: waterSettings.foamEdgeEnd },
-        uDebugNoReflection: { value: waterSettings.debugNoReflection ? 1 : 0 },
-        uDebugNoFoam: { value: waterSettings.debugNoFoam ? 1 : 0 },
-        uDebugNoDepthColor: { value: waterSettings.debugNoDepthColor ? 1 : 0 },
-        uDebugNoSurfaceNoise: { value: waterSettings.debugNoSurfaceNoise ? 1 : 0 }
-      },
-      vertexShader: `attribute float depth;
-        uniform float uTime; uniform float uFreeze;
-        uniform float uWaveDistanceStart, uWaveDistanceEnd;
-        uniform float uWaveFrequency1, uWaveFrequency2, uWaveFrequency3;
-        uniform float uWaveSpeed1, uWaveSpeed2, uWaveSpeed3;
-        uniform float uWaveAmplitude1, uWaveAmplitude2, uWaveAmplitude3;
-        varying float vDepth; varying vec3 vWorld; varying vec3 vNormal;
-        void main() {
-          vec4 world = modelMatrix * vec4(position, 1.0);
-          float waveFade = 1.0 - smoothstep(uWaveDistanceStart, uWaveDistanceEnd, distance(cameraPosition, world.xyz));
-          float p1 = world.x * uWaveFrequency1 + uTime * uWaveSpeed1;
-          float p2 = world.z * uWaveFrequency2 + uTime * uWaveSpeed2;
-          float p3 = (world.x + world.z) * uWaveFrequency3 + uTime * uWaveSpeed3;
-          waveFade *= smoothstep(0.0, 3.0, depth) * (1.0-uFreeze);
-          world.y += (sin(p1) * uWaveAmplitude1 + sin(p2) * uWaveAmplitude2 + sin(p3) * uWaveAmplitude3) * waveFade;
-          float dx = (cos(p1) * 0.0341 + cos(p3) * 0.00484) * waveFade;
-          float dz = (cos(p2) * 0.01482 + cos(p3) * 0.00484) * waveFade;
-          vNormal = normalize(vec3(-dx, 1.0, -dz));
-          vDepth = depth; vWorld = world.xyz;
-          gl_Position = projectionMatrix * viewMatrix * world;
-        }`,
-        fragmentShader: `uniform float uUnderwater; uniform float uTime; uniform float uFreeze; uniform float uAtmosphereCode;
-        uniform samplerCube uSkyReflection; uniform float uReflectionReady;
-        uniform vec3 uSunDirection;
-        uniform vec3 uShallowColor, uDeepColor, uShallowTint;
-        uniform float uShallowTintStrength, uShallowTintDepthEnd, uDepthColorStart, uDepthColorEnd;
-        uniform float uOpacityShallow, uOpacityDeep, uOpacityDepthStart, uOpacityDepthEnd;
-        uniform float uReflectionStrength, uReflectionDepthStart, uReflectionDepthEnd;
-        uniform float uFoamOpacity, uFoamEdgeStart, uFoamEdgeEnd;
-        uniform float uDebugNoReflection, uDebugNoFoam, uDebugNoDepthColor, uDebugNoSurfaceNoise;
-        varying float vDepth; varying vec3 vWorld; varying vec3 vNormal;
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float noise(vec2 p) {
-          vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-          return mix(mix(hash(i), hash(i+vec2(1.,0.)), f.x),
-                     mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.,1.)), f.x), f.y);
-        }
-        void main() {
-          if (vDepth <= 0.02) discard;
-          vec2 p = vWorld.xz;
-          float n = noise(p*0.12 + vec2(uTime*0.10, -uTime*0.07));
-          float fine = noise(p*0.38 + vec2(-uTime*0.13, uTime*0.09));
-          float surfaceNoise = 1.0 - uDebugNoSurfaceNoise;
-          float depthFactor = smoothstep(uDepthColorStart, uDepthColorEnd, vDepth) * (1.0-uDebugNoDepthColor);
-          vec3 water = mix(uShallowColor, uDeepColor, depthFactor);
-          if (uDebugNoDepthColor > 0.5) water = uShallowColor;
-          vec3 iceColor = mix(vec3(0.58,0.72,0.77), vec3(0.88,0.94,0.96), depthFactor*0.55);
-          water = mix(water, iceColor, uFreeze);
-          vec3 normal = normalize(vNormal + vec3((n-0.5)*0.12, 0.0, (fine-0.5)*0.12) * surfaceNoise);
-          vec3 viewDir = normalize(cameraPosition - vWorld);
-          float fresnel = 0.035 + 0.965*pow(1.0-max(dot(normal,viewDir),0.0),5.0);
-          vec3 sky = textureCube(uSkyReflection, reflect(-viewDir,normal)).rgb;
-          // Keep shallow water luminous rather than mirroring a dark horizon.
-          float reflectionStrength = uReflectionStrength * mix(0.72, 1.0, smoothstep(uReflectionDepthStart, uReflectionDepthEnd, vDepth));
-          water = mix(water, sky, fresnel*uReflectionReady*reflectionStrength*(1.0-uDebugNoReflection));
-          float spec = pow(max(dot(reflect(-normalize(uSunDirection), normal), viewDir), 0.0), 90.0);
-          water += vec3(1.0,0.90,0.68)*spec*0.45*(1.0-uDebugNoSurfaceNoise);
-          // Foam is confined to the configured shoreline depth band. Do not
-          // add a second fixed-depth ribbon: that produced a broad white strip
-          // several feet offshore which the editor controls could not remove.
-          float foamEnd = max(uFoamEdgeStart + 0.001, uFoamEdgeEnd);
-          float edge = 1.0-smoothstep(uFoamEdgeStart, foamEnd, vDepth);
-          float foam = edge * smoothstep(0.28,0.68,fine) * 0.75 * uFoamOpacity * (1.0-uFreeze) * (1.0-uDebugNoFoam);
-          float glints = smoothstep(0.78,0.94,n)*smoothstep(0.55,0.85,fine)*0.18 * (1.0-uDebugNoFoam) * surfaceNoise;
-          // Tint only the immediate shoreline shallows. This is deliberately
-          // independent of the broad shallow/deep water color transition.
-          float shallowCoverage = 1.0 - smoothstep(0.0, max(0.1, uShallowTintDepthEnd), vDepth);
-          water = mix(water, uShallowTint, shallowCoverage * uShallowTintStrength * (1.0-uDebugNoDepthColor));
-          // Foam strength controls both its visible whiteness and opacity.
-          water = mix(water, vec3(0.83,0.98,0.95), max(foam,glints));
-          float opacity = mix(uOpacityShallow,uOpacityDeep,smoothstep(uOpacityDepthStart,uOpacityDepthEnd,vDepth));
-          opacity = mix(opacity, 0.96, uFreeze);
-          opacity = mix(opacity, 1.0, foam) * smoothstep(0.02,0.35,vDepth);
-          water = mix(water, vec3(0.015,0.018,0.02), uUnderwater*0.55);
-          opacity = mix(opacity, 0.18, uUnderwater);
-          if (uAtmosphereCode < 0.5) { water = vec3(0.0); opacity = 1.0; foam = 0.0; spec = 0.0; }
-          gl_FragColor = vec4(water, opacity);
-        }`
-    });
+    // All visible water is rendered by the built-in Three.js Water addon.
+    this.waterMaterial = null;
+;
     const group = new THREE.Group();
     group.name = 'CORE_Environment';
     this.environmentGroup = this.mesh = group;
