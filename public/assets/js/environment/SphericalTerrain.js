@@ -785,7 +785,7 @@ export class SphericalTerrainGenerator {
     }
 
     const geometry = new THREE.PlaneGeometry(halfExtent * 2, halfExtent * 2, 1, 1);
-    geometry.rotateX(-Math.PI / 2);
+    // Keep the geometry in XY; Water.js derives its reflection plane from the mesh transform.
 
     if (!this.nearWaterNormalTexture) {
       const size = 64;
@@ -821,6 +821,7 @@ export class SphericalTerrainGenerator {
     water.name = 'CORE_ThreeJS_Water_Addon_Continuous';
     water.userData.coreWaterSurface = true;
     water.visible = this.waterEnabled;
+    water.rotation.x = -Math.PI / 2;
     water.position.set(centerX, 0.12, centerZ);
     water.renderOrder = 2;
     water.frustumCulled = false;
