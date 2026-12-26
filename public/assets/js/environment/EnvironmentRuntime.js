@@ -997,7 +997,14 @@ export class EnvironmentRuntime {
       this.focusBeacon();
     });
     bind('wireframe-enabled', 'change', event => this.terrain.setWireframe(event.target.checked));
-    bind('water-enabled', 'change', event => this.terrain.setWaterVisible(event.target.checked));
+    const waterToggle = this.element('water-enabled');
+    if (waterToggle) {
+      const applyWaterToggle = event => this.terrain.setWaterVisible(event.currentTarget.checked);
+      waterToggle.addEventListener('input', applyWaterToggle);
+      waterToggle.addEventListener('change', applyWaterToggle);
+      // Keep the control's initial state authoritative for the scene.
+      this.terrain.setWaterVisible(waterToggle.checked);
+    }
     bind('reset-view', 'click', () => this.focusBeacon());
     bind('zoom-distance', 'input', event => this.setZoom(Number(event.target.value)));
     bind('zoom-in', 'click', () => this.setZoom(this.distance * .82));
