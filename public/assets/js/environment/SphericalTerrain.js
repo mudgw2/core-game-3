@@ -1103,13 +1103,14 @@ export class SphericalTerrainGenerator {
       };
       this.metrics.triangleBreakdown = {
         nearTerrain: chunks.reduce((n, c) => n + c.geometry.index.count / 3, 0),
-        nearWater: chunks.reduce((n, c) => n + c.waterTriangles, 0),
+        nearWater: this.nearWaterSurface?.visible ? (this.nearWaterSurface.geometry.index?.count ?? 0) / 3 : 0,
+        nearWaterSourceTriangles: chunks.reduce((n, c) => n + c.waterTriangles, 0),
         nearWaterVisible: this.nearWaterSurface?.visible
           ? (this.nearWaterSurface.geometry.index?.count ?? 0) / 3 : 0,
         nearWaterAddon: {
           attached: Boolean(this.nearWaterSurface?.parent === this.environmentGroup),
           visible: Boolean(this.nearWaterSurface?.visible),
-          chunks: Math.min(9, this.requiredChunkKeys.size),
+          chunks: sources.length,
           triangles: (this.nearWaterSurface?.geometry?.index?.count ?? 0) / 3,
           reflectionTarget: '256x256'
         },
@@ -1138,13 +1139,19 @@ export class SphericalTerrainGenerator {
       };
       this.metrics.loadedChunks = chunks.length;
       this.metrics.loadedWidthMetres = (this.chunkRadius * 2 + 1) * this.chunkWidth;
-      this.metrics.vertices = chunks.reduce((total, chunk) => total
-        + chunk.geometry.attributes.position.count + chunk.waterVertices, 0)
-        + (this.lodMetrics?.vertices ?? 0);
-      this.metrics.triangles = chunks.reduce((total, chunk) => total
-        + chunk.geometry.index.count / 3 + chunk.waterTriangles, 0)
-        + (this.lodMetrics?.triangles ?? 0)
-        + (this.lodMetrics?.ringBreakdown ?? []).reduce((n, ring) => n + ring.waterTriangles, 0);
+      const addonWaterVertices = this.nearWaterSurface?.geometry?.attributes?.position?.count ?? 0;
+      const addonWaterTriangles = this.nearWaterSurface?.geometry?.index?.count
+        ? this.nearWaterSurface.geometry.index.count / 3 : 0;
+      const lodWaterVertices = (this.lodMetrics?.ringBreakdown ?? [])
+        .reduce((n, ring) => n + ring.waterVertices, 0);
+      const lodWaterTriangles = (this.lodMetrics?.ringBreakdown ?? [])
+        .reduce((n, ring) => n + ring.waterTriangles, 0);
+      this.metrics.vertices = chunks.reduce((total, chunk) =>
+        total + chunk.geometry.attributes.position.count, 0)
+        + addonWaterVertices + (this.lodMetrics?.vertices ?? 0) + lodWaterVertices;
+      this.metrics.triangles = chunks.reduce((total, chunk) =>
+        total + chunk.geometry.index.count / 3, 0)
+        + addonWaterTriangles + (this.lodMetrics?.triangles ?? 0) + lodWaterTriangles;
       this.metrics.coastalHighResolutionChunks = chunks.filter(chunk => chunk.coastalChunk).length;
       this.metrics.distantRings = this.lodMetrics?.rings ?? 0;
       this.metrics.horizonDistanceMetres = this.lodMetrics?.maximumDistanceMetres ?? 0;
