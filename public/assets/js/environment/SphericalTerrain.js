@@ -1496,7 +1496,11 @@ export class SphericalTerrainGenerator {
         uWaveSpeed2: { value: waterSettings.waveSpeed2 }, uWaveSpeed3: { value: waterSettings.waveSpeed3 },
         uWaveAmplitude1: { value: waterSettings.waveAmplitude1 }, uWaveAmplitude2: { value: waterSettings.waveAmplitude2 },
         uWaveAmplitude3: { value: waterSettings.waveAmplitude3 }, uFoamOpacity: { value: waterSettings.foamOpacity },
-        uFoamEdgeStart: { value: waterSettings.foamEdgeStart }, uFoamEdgeEnd: { value: waterSettings.foamEdgeEnd }
+        uFoamEdgeStart: { value: waterSettings.foamEdgeStart }, uFoamEdgeEnd: { value: waterSettings.foamEdgeEnd },
+        uDebugNoReflection: { value: waterSettings.debugNoReflection ? 1 : 0 },
+        uDebugNoFoam: { value: waterSettings.debugNoFoam ? 1 : 0 },
+        uDebugNoDepthColor: { value: waterSettings.debugNoDepthColor ? 1 : 0 },
+        uDebugNoSurfaceNoise: { value: waterSettings.debugNoSurfaceNoise ? 1 : 0 }
       },
       vertexShader: `attribute float depth;
         uniform float uTime; uniform float uFreeze;
@@ -1527,6 +1531,7 @@ export class SphericalTerrainGenerator {
         uniform float uOpacityShallow, uOpacityDeep, uOpacityDepthStart, uOpacityDepthEnd;
         uniform float uReflectionStrength, uReflectionDepthStart, uReflectionDepthEnd;
         uniform float uFoamOpacity, uFoamEdgeStart, uFoamEdgeEnd;
+        uniform float uDebugNoReflection, uDebugNoFoam, uDebugNoDepthColor, uDebugNoSurfaceNoise;
         varying float vDepth; varying vec3 vWorld; varying vec3 vNormal;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
@@ -1539,30 +1544,32 @@ export class SphericalTerrainGenerator {
           vec2 p = vWorld.xz;
           float n = noise(p*0.12 + vec2(uTime*0.10, -uTime*0.07));
           float fine = noise(p*0.38 + vec2(-uTime*0.13, uTime*0.09));
-          float depthFactor = smoothstep(uDepthColorStart, uDepthColorEnd, vDepth);
+          float surfaceNoise = 1.0 - uDebugNoSurfaceNoise;
+          float depthFactor = smoothstep(uDepthColorStart, uDepthColorEnd, vDepth) * (1.0-uDebugNoDepthColor);
           vec3 water = mix(uShallowColor, uDeepColor, depthFactor);
+          if (uDebugNoDepthColor > 0.5) water = uShallowColor;
           vec3 iceColor = mix(vec3(0.58,0.72,0.77), vec3(0.88,0.94,0.96), depthFactor*0.55);
           water = mix(water, iceColor, uFreeze);
-          vec3 normal = normalize(vNormal + vec3((n-0.5)*0.12, 0.0, (fine-0.5)*0.12));
+          vec3 normal = normalize(vNormal + vec3((n-0.5)*0.12, 0.0, (fine-0.5)*0.12) * surfaceNoise);
           vec3 viewDir = normalize(cameraPosition - vWorld);
           float fresnel = 0.035 + 0.965*pow(1.0-max(dot(normal,viewDir),0.0),5.0);
           vec3 sky = textureCube(uSkyReflection, reflect(-viewDir,normal)).rgb;
           // Keep shallow water luminous rather than mirroring a dark horizon.
           float reflectionStrength = uReflectionStrength * mix(0.72, 1.0, smoothstep(uReflectionDepthStart, uReflectionDepthEnd, vDepth));
-          water = mix(water, sky, fresnel*uReflectionReady*reflectionStrength);
+          water = mix(water, sky, fresnel*uReflectionReady*reflectionStrength*(1.0-uDebugNoReflection));
           float spec = pow(max(dot(reflect(-normalize(uSunDirection), normal), viewDir), 0.0), 90.0);
-          water += vec3(1.0,0.90,0.68)*spec*0.45;
+          water += vec3(1.0,0.90,0.68)*spec*0.45*(1.0-uDebugNoSurfaceNoise);
           // Foam is confined to the configured shoreline depth band. Do not
           // add a second fixed-depth ribbon: that produced a broad white strip
           // several feet offshore which the editor controls could not remove.
           float foamEnd = max(uFoamEdgeStart + 0.001, uFoamEdgeEnd);
           float edge = 1.0-smoothstep(uFoamEdgeStart, foamEnd, vDepth);
-          float foam = edge * smoothstep(0.28,0.68,fine) * 0.75 * uFoamOpacity * (1.0-uFreeze);
-          float glints = smoothstep(0.78,0.94,n)*smoothstep(0.55,0.85,fine)*0.18;
+          float foam = edge * smoothstep(0.28,0.68,fine) * 0.75 * uFoamOpacity * (1.0-uFreeze) * (1.0-uDebugNoFoam);
+          float glints = smoothstep(0.78,0.94,n)*smoothstep(0.55,0.85,fine)*0.18 * (1.0-uDebugNoFoam) * surfaceNoise;
           // Tint only the immediate shoreline shallows. This is deliberately
           // independent of the broad shallow/deep water color transition.
           float shallowCoverage = 1.0 - smoothstep(0.0, max(0.1, uShallowTintDepthEnd), vDepth);
-          water = mix(water, uShallowTint, shallowCoverage * uShallowTintStrength);
+          water = mix(water, uShallowTint, shallowCoverage * uShallowTintStrength * (1.0-uDebugNoDepthColor));
           // Foam strength controls both its visible whiteness and opacity.
           water = mix(water, vec3(0.83,0.98,0.95), max(foam,glints));
           float opacity = mix(uOpacityShallow,uOpacityDeep,smoothstep(uOpacityDepthStart,uOpacityDepthEnd,vDepth));
