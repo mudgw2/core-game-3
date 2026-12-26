@@ -29,6 +29,8 @@ export class SphericalTerrainGenerator {
     this.terrainMaterial = null;
     this.waterMaterial = null;
     this.waterMeshes = new Set();
+    this.debugNoNearWaterMesh = false;
+    this.debugNoLodWaterMesh = false;
     this.grass = null;
     this.resourceGenerator = new PlanetaryResourceGenerator();
     this.resourceProfile = null;
@@ -398,6 +400,7 @@ export class SphericalTerrainGenerator {
     waterGeometry.computeVertexNormals();
     const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
     waterMesh.name = name + '_Water';
+    waterMesh.visible = !this.debugNoLodWaterMesh;
     waterMesh.renderOrder = 2;
     waterMesh.frustumCulled = false;
     group.add(waterMesh);
@@ -471,7 +474,7 @@ export class SphericalTerrainGenerator {
     const make=d=>{const g=new THREE.BufferGeometry();for(const n of ['position','color','alpha','depth','normal'])if(d[n])g.setAttribute(n,new THREE.BufferAttribute(d[n],['position','color','normal'].includes(n)?3:1));if(d.index)g.setIndex(new THREE.BufferAttribute(d.index,1));g.computeBoundingSphere();return g;};
     const geometry=make(p.terrain),waterGeometry=make(p.water);
     const mesh=new THREE.Mesh(geometry,this.terrainMaterial);mesh.name=x===0&&z===0?'CORE_Terrain':'CORE_Terrain_'+x+'_'+z;mesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);mesh.receiveShadow=mesh.castShadow=true;
-    const waterMesh=new THREE.Mesh(waterGeometry,this.waterMaterial);waterMesh.name='CORE_Water_'+x+'_'+z;waterMesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);waterMesh.renderOrder=2;waterMesh.frustumCulled=false;
+    const waterMesh=new THREE.Mesh(waterGeometry,this.waterMaterial);waterMesh.name='CORE_Water_'+x+'_'+z;waterMesh.visible=!this.debugNoNearWaterMesh;waterMesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);waterMesh.renderOrder=2;waterMesh.frustumCulled=false;
     this.environmentGroup.add(waterMesh,mesh);this.waterMeshes.add(waterMesh);
     this.chunks.set(x+','+z,{mesh,geometry,waterMesh,waterGeometry,...p.m});
     if(x===this.centerChunkX&&z===this.centerChunkZ)this.grass?.setActiveChunk(x,z);if(!this.terrainGeometry)this.terrainGeometry=geometry;return true;
@@ -680,6 +683,7 @@ export class SphericalTerrainGenerator {
     waterGeometry.computeVertexNormals();
     const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
     waterMesh.name = 'CORE_Water_' + chunkX + '_' + chunkZ;
+    waterMesh.visible = !this.debugNoNearWaterMesh;
     waterMesh.position.set(chunkX * width, 0, chunkZ * width);
     waterMesh.renderOrder = 2;
     waterMesh.frustumCulled = false;
@@ -1259,6 +1263,8 @@ export class SphericalTerrainGenerator {
     this.climateParameters = worldData?.climate?.parameters ?? {};
     this.resourceProfile = this.resourceGenerator.generate({ worldData, seed: seedText });
     this.wireframe = Boolean(wireframe);
+    this.debugNoNearWaterMesh = Boolean(waterConfig.debugNoNearWaterMesh);
+    this.debugNoLodWaterMesh = Boolean(waterConfig.debugNoLodWaterMesh);
     const p = this.parameters;
     // Sea level is derived from the authoritative macro geography, not a second browser noise field.
     const waterThreshold = 0;
