@@ -188,22 +188,30 @@ export class SphericalTerrainGenerator {
       const strataNoise = this.noise(worldX / 5200, worldZ / 5200, 0x29d3);
       // Mineral worlds get distinct seeded geological palettes rather than a
       // single grey-brown fallback. These are surface lithologies, not biomes.
-      const mineralBase = code === 0
-        ? new THREE.Color(0x9b9b98)
-        : code === 1 || code === 2
-          ? new THREE.Color(0x9b8b72)
-          : code === 10
-            ? new THREE.Color(0xb39a48)
-            : code === 11
-              ? new THREE.Color(0x9d654e)
-              : code === 12
-                ? new THREE.Color(0x826c91)
-                : new THREE.Color(0x9a927f);
-      const mineralAccent = code === 0
-        ? new THREE.Color(0x6f7882)
-        : code >= 10
-          ? new THREE.Color(0xc08b3e)
-          : new THREE.Color(0x667d82);
+      // Atmosphere classes now select visibly different surface lithologies.
+      // UWP atmosphere is not a chemistry measurement, so these are explicit
+      // rendering families rather than claims about actual mineral composition.
+      const mineralFamilies = {
+        0:  [0x858b91, 0x4e5965], // airless: exposed grey regolith
+        1:  [0x9b8b72, 0x6e6658],
+        2:  [0x987c68, 0x69544f], // very thin tainted: dusty oxidized rock
+        3:  [0xa69a82, 0x727d80],
+        4:  [0x987c68, 0x69544f],
+        5:  [0xa99b79, 0x6d8585],
+        6:  [0x8d9674, 0x586d57],
+        7:  [0x9b906b, 0x66745d],
+        8:  [0x8b887d, 0x596a70],
+        9:  [0x887f61, 0x536b69], // dense tainted: muted ochre / blue-grey strata
+        10: [0xb39a48, 0x786c37], // exotic: sulphur / amber mineral
+        11: [0xa45b43, 0x633b36], // corrosive: iron oxide / dark red strata
+        12: [0x78658f, 0x453d68], // insidious: violet / indigo mineral
+        13: [0x8b9b9d, 0x4f686f],
+        14: [0xa08b75, 0x6e6258],
+        15: [0x918c9c, 0x5d596f]
+      };
+      const family = mineralFamilies[code] ?? mineralFamilies[15];
+      const mineralBase = new THREE.Color(family[0]);
+      const mineralAccent = new THREE.Color(family[1]);
       target.copy(mineralBase).lerp(mineralAccent, THREE.MathUtils.smoothstep(mineralNoise, -0.45, 0.65) * 0.72);
       target.lerp(palette.desert, THREE.MathUtils.smoothstep(moisture, 0.12, 0.42) * 0.24);
       target.offsetHSL(strataNoise * 0.025, 0, strataNoise * 0.045);
