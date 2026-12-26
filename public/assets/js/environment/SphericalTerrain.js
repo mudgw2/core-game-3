@@ -719,13 +719,14 @@ export class SphericalTerrainGenerator {
   rebuildNearWaterSurface() {
     if (!this.environmentGroup) return;
 
-    // Planar reflections are valid only over a local patch. Limit the addon to
-    // the 3x3 chunk area around the player; distant rings use a cheap opaque
-    // material and do not enter the planar-reflection pass.
+    // The near-water surface must meet the first distant ring without a
+    // dry gap. Seven chunks span 8.4 km (±4.2 km), matching the first LOD
+    // ring's 4.2 km inner boundary. Keep the same 7x7 footprint as the
+    // required terrain window so shoreline water remains continuous.
     const sources = [];
     if (!this.debugNoNearWaterMesh) {
-      for (let z = this.centerChunkZ - 1; z <= this.centerChunkZ + 1; z++) {
-        for (let x = this.centerChunkX - 1; x <= this.centerChunkX + 1; x++) {
+      for (let z = this.centerChunkZ - this.chunkRadius; z <= this.centerChunkZ + this.chunkRadius; z++) {
+        for (let x = this.centerChunkX - this.chunkRadius; x <= this.centerChunkX + this.chunkRadius; x++) {
           const key = x + ',' + z;
           const chunk = this.chunks.get(key);
           if (!this.requiredChunkKeys.has(key) || !chunk?.waterGeometry?.attributes?.position?.count) continue;
