@@ -1266,9 +1266,12 @@ export class SphericalTerrainGenerator {
         0x93c5
       );
       const detailNoise = this.noise(kmX * frequency(p.detailFrequency), kmZ * frequency(p.detailFrequency), 0xbb67);
-      const isSpawnIsland = p.spawnLand && p.hydro >= 1 && p.waterAllowed;
-      const spawnRadiusMetres = isSpawnIsland ? Math.max(1000, Number(p.spawnLand.radius_km || 500) * 1000) : 0;
-      const spawnLandInfluence = isSpawnIsland ? THREE.MathUtils.smoothstep(spawnRadiusMetres - Math.hypot(x, z), -spawnRadiusMetres * 0.08, spawnRadiusMetres * 0.08) : 0;
+      // Starter-land metadata is not a local tangent-plane radius. Applying
+      // its planetary radius around (0, 0) made large values (for example
+      // 960 km) classify the entire streamed environment as land, even when
+      // canonical geography marks every sampled hex as water. Starter land
+      // must be represented in the canonical geography map; this renderer
+      // deliberately does not invent a second land mask.
       // Build a continuous signed coastline. The previous binary ocean/land
       // branch put a fixed positive elevation on one side of the threshold and
       // a deep negative value on the other, creating cliff-like shorelines.
@@ -1279,9 +1282,8 @@ export class SphericalTerrainGenerator {
       const oceanSignal = p.waterAllowed
         ? THREE.MathUtils.smoothstep(-signedCoast, 0, Math.max(0.08, 1 - waterThreshold))
         : 0;
-      const islandLandSignal = p.hydro >= 1 ? spawnLandInfluence : 0;
-      const blendedLandSignal = Math.max(landSignal, islandLandSignal);
-      if (p.waterAllowed && signedCoast <= 0 && islandLandSignal < 0.5) {
+      const blendedLandSignal = landSignal;
+      if (p.waterAllowed && signedCoast <= 0) {
         const depth = p.oceanDepthMetres * oceanSignal;
         const seabedVariation = region * 1.4 + detailNoise * 0.35;
         return Math.min(-0.05, -depth + seabedVariation * oceanSignal);
