@@ -1069,10 +1069,9 @@ export class SphericalTerrainGenerator {
     // Apply diagnostic visibility centrally after streaming/cache restoration.
     // This catches meshes created by every chunk path, including legacy and cached paths.
     for (const waterMesh of this.waterMeshes) {
-      if (waterMesh.parent === this.environmentGroup) {
-        waterMesh.visible = false;
-      }
+      if (waterMesh.parent === this.environmentGroup) waterMesh.visible = false;
     }
+    if (this.nearWaterSurface) this.nearWaterSurface.visible = !this.debugNoNearWaterMesh;
     for (const group of this.lodGroups) {
       group.traverse(object => {
         if (object.isMesh && object.name.endsWith('_Water')) {
@@ -1097,8 +1096,13 @@ export class SphericalTerrainGenerator {
       this.metrics.triangleBreakdown = {
         nearTerrain: chunks.reduce((n, c) => n + c.geometry.index.count / 3, 0),
         nearWater: chunks.reduce((n, c) => n + c.waterTriangles, 0),
-        nearWaterVisible: chunks.reduce((n, c) =>
-          n + (c.waterMesh?.visible && c.waterMesh.parent === this.environmentGroup ? c.waterTriangles : 0), 0),
+        nearWaterVisible: this.nearWaterSurface?.visible
+          ? (this.nearWaterSurface.geometry.index?.count ?? 0) / 3 : 0,
+        nearWaterAddon: {
+          attached: Boolean(this.nearWaterSurface?.parent === this.environmentGroup),
+          visible: Boolean(this.nearWaterSurface?.visible),
+          triangles: (this.nearWaterSurface?.geometry?.index?.count ?? 0) / 3
+        },
         nearWaterMeshAudit: (() => {
           const count = mesh => {
             const g = mesh?.geometry;
