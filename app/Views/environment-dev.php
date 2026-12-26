@@ -96,7 +96,7 @@ $bundleReady = is_file($bundlePath);
 <label>Wind speed <output id="wind-value">50 km/h</output><input id="wind-strength" type="range" min="0" max="1800" step="10" value="50"></label>
 </div></details><details class="control-group">
 <summary><span class="group-name">Water &amp; Surface</span><span class="group-meta">05 · MATERIAL</span></summary>
-<div class="control-section water-editor-section"><p class="control-hint">Tune the water shader live. Changes apply live. Save to Server to update the default water configuration.</p><div id="water-editor-controls"></div></div>
+<div class="control-section water-editor-section"><p class="control-hint">Tune the water shader live. Changes apply live. Save to Server to update the default water configuration.</p><label class="toggle-row"><span>Render water</span><input id="water-enabled" type="checkbox" checked></label><div id="water-editor-controls"></div></div>
 </details><details class="control-group">
 <summary><span class="group-name">Development Cache</span><span class="group-meta">06 · LOCAL</span></summary>
 <div class="control-section">
