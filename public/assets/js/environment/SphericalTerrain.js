@@ -33,6 +33,7 @@ export class SphericalTerrainGenerator {
     this.waterMeshes = new Set();
     this.debugNoNearWaterMesh = false;
     this.debugNoLodWaterMesh = false;
+    this.waterEnabled = true;
     this.grass = null;
     this.resourceGenerator = new PlanetaryResourceGenerator();
     this.resourceProfile = null;
@@ -408,7 +409,7 @@ export class SphericalTerrainGenerator {
     }
     const waterMesh = new THREE.Mesh(waterGeometry, this.lodWaterMaterial);
     waterMesh.name = name + '_Water_LOD';
-    waterMesh.visible = !this.debugNoLodWaterMesh;
+    waterMesh.visible = this.waterEnabled && !this.debugNoLodWaterMesh;
     waterMesh.renderOrder = 2;
     waterMesh.frustumCulled = false;
     group.add(waterMesh);
@@ -807,6 +808,7 @@ export class SphericalTerrainGenerator {
       fog: Boolean(this.scene.fog)
     });
     water.name = 'CORE_ThreeJS_Water_Addon_Local';
+    water.visible = this.waterEnabled && !this.debugNoNearWaterMesh;
     water.rotation.x = -Math.PI / 2;
     water.position.y = 0.12;
     water.renderOrder = 2;
@@ -1085,7 +1087,7 @@ export class SphericalTerrainGenerator {
     for (const waterMesh of this.waterMeshes) {
       if (waterMesh.parent === this.environmentGroup) waterMesh.visible = false;
     }
-    if (this.nearWaterSurface) this.nearWaterSurface.visible = !this.debugNoNearWaterMesh;
+    if (this.nearWaterSurface) this.nearWaterSurface.visible = this.waterEnabled && !this.debugNoNearWaterMesh;
     // Legacy per-ring water meshes are retained only as source geometry for the merged addon surface.
 
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
@@ -1662,6 +1664,20 @@ export class SphericalTerrainGenerator {
     };
     this.updateStreaming(0, 0);
     return this.metrics;
+  }
+
+  setWaterVisible(enabled) {
+    this.waterEnabled = Boolean(enabled);
+    if (this.nearWaterSurface) {
+      this.nearWaterSurface.visible = this.waterEnabled && !this.debugNoNearWaterMesh;
+    }
+    for (const group of this.lodGroups) {
+      group.traverse(object => {
+        if (object.isMesh && object.name.endsWith('_Water_LOD')) {
+          object.visible = this.waterEnabled && !this.debugNoLodWaterMesh;
+        }
+      });
+    }
   }
 
   update(timeSeconds) {
