@@ -767,6 +767,13 @@ export class SphericalTerrainGenerator {
         return ((bx - centerX) ** 2 + (bz - centerZ) ** 2)
           - ((ax - centerX) ** 2 + (az - centerZ) ** 2);
       });
+    // Outgoing terrain remains visible until replacement chunks are ready, but
+    // its water is not needed for coverage. Hide it immediately to avoid
+    // drawing a second water window during streaming. Re-enable meshes if a
+    // previously outgoing chunk becomes required again before removal.
+    for (const [key, chunk] of this.chunks) {
+      if (chunk.waterMesh) chunk.waterMesh.visible = this.requiredChunkKeys.has(key);
+    }
     // Keep the current low-detail horizon in place while nearby chunks stream.
     // Recenter it only after travelling well beyond its current coverage.
     const horizonX = centerX * this.chunkWidth;
