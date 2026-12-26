@@ -68,7 +68,7 @@ if (($corrosive['world']['uwp'] ?? '') !== 'B9B40000'
     || ($corrosive['environment']['hydrographics_code'] ?? -1) !== 4
     || ($corrosive['terrain']['generator']['parameters']['atmosphere_code'] ?? -1) !== 11
     || abs((float)($corrosive['terrain']['generator']['parameters']['hydrographics_fraction'] ?? -1) - 0.4) > 0.000001
-    || ($corrosive['climate']['parameters']['mean_surface_temperature_c'] ?? null) !== 26.0
+    || abs((float)($corrosive['climate']['parameters']['mean_surface_temperature_c'] ?? -999) - 26.0) > 0.000001
 ) {
     throw new RuntimeException('Canonical environment sections do not agree on the corrosive UWP or climate override.');
 }
