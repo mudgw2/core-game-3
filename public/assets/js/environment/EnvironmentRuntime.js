@@ -744,6 +744,11 @@ export class EnvironmentRuntime {
     const oceanUniforms = this.terrain?.waterMaterial?.uniforms;
     if (oceanUniforms?.sunDirection) oceanUniforms.sunDirection.value.copy(starDirection);
     if (oceanUniforms?.sunColor) oceanUniforms.sunColor.value.copy(this.starColor);
+    for (const water of this.terrain?.lodWaterSurfaces ?? []) {
+      const uniforms = water.material?.uniforms;
+      if (uniforms?.sunDirection) uniforms.sunDirection.value.copy(starDirection);
+      if (uniforms?.sunColor) uniforms.sunColor.value.copy(this.starColor);
+    }
 
 
     this.companionGroup.position.copy(this.camera.position);
