@@ -67,6 +67,7 @@ export class SphericalTerrainGenerator {
     this.terrainMaterial = null;
     this.waterMaterial = null;
     this.lodWaterMaterial = null;
+    this.lodWaterSurfaces = new Set();
     this.waterMeshes = new Set();
     this.debugNoNearWaterMesh = false;
     this.debugNoLodWaterMesh = false;
@@ -327,8 +328,12 @@ export class SphericalTerrainGenerator {
   disposeDistantRings() {
     for (const group of this.lodGroups) {
       this.environmentGroup?.remove(group);
-      group.traverse(object => object.geometry?.dispose());
+      group.traverse(object => {
+        if (object.isWater) object.dispose();
+        else object.geometry?.dispose();
+      });
     }
+    this.lodWaterSurfaces.clear();
     this.lodGroups = [];
     this.lodCenterX = this.lodCenterZ = null;
   }
@@ -444,21 +449,31 @@ export class SphericalTerrainGenerator {
     waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
     waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
-    // Distant rings use a deliberately lightweight horizon material. The
-    // reflective Water addon is reserved for the nearby tangent-plane ocean:
-    // its mirror camera is planar and would be geometrically wrong at planetary
-    // distances where spherical curvature becomes significant.
-    if (!this.lodWaterMaterial) {
-      this.lodWaterMaterial = new THREE.MeshBasicMaterial({
-        color: 0x075071, side: THREE.DoubleSide, depthWrite: true
-      });
-    }
-    const waterMesh = new THREE.Mesh(waterGeometry, this.lodWaterMaterial);
-    waterMesh.name = name + '_Water_LOD';
+    // Every distant LOD ring gets the same Three.js Water shader as the
+    // nearby ocean. These meshes share the local tangent frame; their vertex
+    // heights retain planetary curvature, while the Water addon supplies the
+    // animated normal map, Fresnel, sun highlights and live scene reflection.
+    if (!this.nearWaterNormalTexture) this.nearWaterNormalTexture = createWaterNormalTexture();
+    const waterMesh = new Water(waterGeometry, {
+      textureWidth: 256,
+      textureHeight: 256,
+      waterNormals: this.nearWaterNormalTexture,
+      alpha: 1,
+      sunDirection: new THREE.Vector3(0.7, 0.7, 0),
+      sunColor: 0xffffff,
+      waterColor: 0x063b52,
+      distortionScale: 3.7,
+      size: 1,
+      fog: false,
+      side: THREE.DoubleSide
+    });
+    waterMesh.rotation.x = -Math.PI / 2;
+    waterMesh.name = name + '_Water_OceanShader';
     waterMesh.userData.coreWaterSurface = true;
     waterMesh.visible = this.waterEnabled && !this.debugNoLodWaterMesh;
     waterMesh.renderOrder = 2;
     waterMesh.frustumCulled = false;
+    this.lodWaterSurfaces.add(waterMesh);
     group.add(waterMesh);
     this.environmentGroup.add(group);
     this.lodGroups.push(group);
@@ -500,6 +515,7 @@ export class SphericalTerrainGenerator {
     this.nearWaterNormalTexture = null;
     this.lodWaterMaterial?.dispose();
     this.lodWaterMaterial = null;
+    this.lodWaterSurfaces.clear();
     if (this.environmentGroup) {
       this.scene.remove(this.environmentGroup);
       this.environmentGroup.traverse(object => object.geometry?.dispose());
@@ -522,6 +538,7 @@ export class SphericalTerrainGenerator {
     this.lodGroups = [];
     this.lodCenterX = this.lodCenterZ = null;
     this.mesh = this.environmentGroup = this.terrainGeometry = this.terrainMaterial = this.waterMaterial = this.referenceGroup = null;
+    this.lodWaterSurfaces.clear();
     this.centerChunkX = this.centerChunkZ = null;
   }
 
@@ -1591,7 +1608,7 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-v6-three-ocean-water-addon-tangent-plane','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-v7-three-ocean-water-addon-all-lod-rings','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // A deterministic, animated cloud-shadow field is evaluated in the terrain
     // shader, so streamed and cached chunks receive identical moving shadows.
@@ -1721,8 +1738,10 @@ export class SphericalTerrainGenerator {
     if (this.nearWaterSurface?.material?.uniforms?.time) {
       this.nearWaterSurface.material.uniforms.time.value = time;
     }
-    const lodTime = this.lodWaterMaterial?.userData?.coreLodWaterUniforms?.uCoreLodWaterTime;
-    if (lodTime) lodTime.value = time;
+    for (const water of this.lodWaterSurfaces) {
+      const uniform = water.material?.uniforms?.time;
+      if (uniform) uniform.value = time;
+    }
   }
 
   setWireframe(enabled) {
