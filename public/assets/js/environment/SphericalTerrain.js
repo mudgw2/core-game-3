@@ -974,7 +974,9 @@ export class SphericalTerrainGenerator {
         key,
         coastal: chunk.coastalChunk,
         terrainSegments: chunk.terrainSegments,
-        rawHeightRange: [Number(chunk.minRawHeight.toFixed(2)), Number(chunk.maxRawHeight.toFixed(2))]
+        rawHeightRange: Number.isFinite(chunk.minRawHeight) && Number.isFinite(chunk.maxRawHeight)
+          ? [Number(chunk.minRawHeight.toFixed(2)), Number(chunk.maxRawHeight.toFixed(2))]
+          : null
       }));
       const profileChunks = [...this.chunks.keys()].sort().map(key => {
         const [chunkX, chunkZ] = key.split(',').map(Number);
