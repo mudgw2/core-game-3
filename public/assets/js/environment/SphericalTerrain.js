@@ -444,6 +444,10 @@ export class SphericalTerrainGenerator {
     waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
     waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
+    // Distant rings use a deliberately lightweight horizon material. The
+    // reflective Water addon is reserved for the nearby tangent-plane ocean:
+    // its mirror camera is planar and would be geometrically wrong at planetary
+    // distances where spherical curvature becomes significant.
     if (!this.lodWaterMaterial) {
       this.lodWaterMaterial = new THREE.MeshBasicMaterial({
         color: 0x075071, side: THREE.DoubleSide, depthWrite: true
@@ -1644,7 +1648,8 @@ export class SphericalTerrainGenerator {
     };
     this.terrainMaterial.customProgramCacheKey = () => 'core-cloud-shadow-v1';
     // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
-    // All visible water is rendered by the built-in Three.js Water addon.
+    // The near-field ocean uses the official Water addon; distant spherical
+    // LOD rings retain a lightweight material because the addon reflector is planar.
     this.waterMaterial = null;
 ;
     const group = new THREE.Group();
@@ -1712,9 +1717,6 @@ export class SphericalTerrainGenerator {
   update(timeSeconds) {
     this.grass?.update(timeSeconds);
     const time = Number(timeSeconds) || 0;
-    if (this.waterMaterial?.uniforms?.uTime) {
-      this.waterMaterial.uniforms.uTime.value = time;
-    }
     // Three.js Water exposes its animation clock as a material uniform.
     if (this.nearWaterSurface?.material?.uniforms?.time) {
       this.nearWaterSurface.material.uniforms.time.value = time;
