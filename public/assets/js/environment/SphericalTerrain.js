@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Water } from 'three/addons/objects/Water.js';
 import { GrassSystem } from './GrassSystem.js';
 import { PlanetaryResourceGenerator } from './PlanetaryResourceGenerator.js';
 
@@ -437,6 +438,10 @@ export class SphericalTerrainGenerator {
     this.cacheReadyChunks.clear();
     this.grass?.dispose();
     this.grass = null;
+    if (this.nearWaterSurface?.material) this.nearWaterSurface.material.dispose();
+    this.nearWaterSurface = null;
+    this.nearWaterNormalTexture?.dispose();
+    this.nearWaterNormalTexture = null;
     if (this.environmentGroup) {
       this.scene.remove(this.environmentGroup);
       this.environmentGroup.traverse(object => object.geometry?.dispose());
@@ -683,7 +688,7 @@ export class SphericalTerrainGenerator {
     waterGeometry.computeVertexNormals();
     const waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
     waterMesh.name = 'CORE_Water_' + chunkX + '_' + chunkZ;
-    waterMesh.visible = !this.debugNoNearWaterMesh;
+    waterMesh.visible = false;
     waterMesh.position.set(chunkX * width, 0, chunkZ * width);
     waterMesh.renderOrder = 2;
     waterMesh.frustumCulled = false;
@@ -702,6 +707,104 @@ export class SphericalTerrainGenerator {
       this.grass?.setActiveChunk(chunkX, chunkZ);
     }
     if (!this.terrainGeometry) this.terrainGeometry = geometry;
+  }
+
+  rebuildNearWaterSurface() {
+    if (!this.environmentGroup) return;
+    const chunks = [...this.chunks.entries()]
+      .filter(([key, chunk]) => this.requiredChunkKeys.has(key) && chunk.waterGeometry?.attributes?.position?.count);
+    const totalVertices = chunks.reduce((sum, [, chunk]) => sum + chunk.waterGeometry.attributes.position.count, 0);
+    if (!totalVertices) {
+      if (this.nearWaterSurface) {
+        this.environmentGroup.remove(this.nearWaterSurface);
+        this.nearWaterSurface.geometry.dispose();
+        this.nearWaterSurface.material.dispose();
+        this.nearWaterSurface = null;
+      }
+      return;
+    }
+
+    const positions = new Float32Array(totalVertices * 3);
+    const indices = [];
+    let vertexOffset = 0;
+    for (const ([key, chunk]) of chunks) {
+      const source = chunk.waterGeometry;
+      const attribute = source.getAttribute('position');
+      const [chunkX, chunkZ] = key.split(',').map(Number);
+      const offset = vertexOffset * 3;
+      for (let i = 0; i < attribute.count; i++) {
+        const target = offset + i * 3;
+        positions[target] = attribute.getX(i) + chunkX * this.chunkWidth;
+        positions[target + 1] = attribute.getY(i);
+        positions[target + 2] = attribute.getZ(i) + chunkZ * this.chunkWidth;
+      }
+      if (source.index) {
+        for (const index of source.index.array) indices.push(index + vertexOffset);
+      } else {
+        for (let i = 0; i < attribute.count; i++) indices.push(vertexOffset + i);
+      }
+      vertexOffset += attribute.count;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+
+    // A single Water instance owns one reflection render target for the entire
+    // streamed near-water surface. Per-chunk Water instances would each render
+    // their own reflection pass and multiply the frame cost by the chunk count.
+    if (!this.nearWaterNormalTexture) {
+      const size = 64;
+      const pixels = new Uint8Array(size * size * 4);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const i = (y * size + x) * 4;
+          pixels[i] = Math.round(128 + Math.sin(x * 0.42 + Math.sin(y * 0.17)) * 26);
+          pixels[i + 1] = Math.round(128 + Math.cos(y * 0.39 + Math.cos(x * 0.13)) * 26);
+          pixels[i + 2] = 255;
+          pixels[i + 3] = 255;
+        }
+      }
+      this.nearWaterNormalTexture = new THREE.DataTexture(
+        pixels, size, size, THREE.RGBAFormat, THREE.UnsignedByteType
+      );
+      this.nearWaterNormalTexture.wrapS = this.nearWaterNormalTexture.wrapT = THREE.RepeatWrapping;
+      this.nearWaterNormalTexture.needsUpdate = true;
+    }
+
+    const water = new Water(geometry, {
+      textureWidth: 256,
+      textureHeight: 256,
+      waterNormals: this.nearWaterNormalTexture,
+      alpha: 0.9,
+      sunDirection: new THREE.Vector3(-0.42, 0.82, 0.38).normalize(),
+      sunColor: 0xffffff,
+      waterColor: 0x075071,
+      distortionScale: 3.2,
+      fog: false
+    });
+    water.name = 'CORE_ThreeJS_Water_Addon';
+    water.renderOrder = 2;
+    water.frustumCulled = false;
+    water.visible = !this.debugNoNearWaterMesh;
+
+    if (this.nearWaterSurface) {
+      this.environmentGroup.remove(this.nearWaterSurface);
+      this.nearWaterSurface.geometry.dispose();
+      this.nearWaterSurface.material.dispose();
+    }
+    this.nearWaterSurface = water;
+    this.environmentGroup.add(water);
+
+    // The merged addon surface now owns the render geometry. Retain the
+    // per-chunk water buffers only until this merge is complete; terrain and
+    // cache metadata remain untouched.
+    for (const [, chunk] of chunks) {
+      chunk.waterGeometry.dispose();
+      chunk.waterGeometry = null;
+      if (chunk.waterMesh) chunk.waterMesh.visible = false;
+    }
   }
 
   reportLoadingProgress() {
@@ -778,7 +881,7 @@ export class SphericalTerrainGenerator {
     // drawing a second water window during streaming. Re-enable meshes if a
     // previously outgoing chunk becomes required again before removal.
     for (const [key, chunk] of this.chunks) {
-      if (chunk.waterMesh) chunk.waterMesh.visible = this.requiredChunkKeys.has(key);
+      if (chunk.waterMesh) chunk.waterMesh.visible = false;
     }
     // Keep the current low-detail horizon in place while nearby chunks stream.
     // Recenter it only after travelling well beyond its current coverage.
@@ -838,7 +941,7 @@ export class SphericalTerrainGenerator {
     this.grass?.removeChunk(chunkX, chunkZ);
     this.waterMeshes.delete(chunk.waterMesh);
     chunk.geometry.dispose();
-    chunk.waterGeometry.dispose();
+    chunk.waterGeometry?.dispose();
     this.chunks.delete(key);
     return true;
   }
@@ -967,7 +1070,7 @@ export class SphericalTerrainGenerator {
     // This catches meshes created by every chunk path, including legacy and cached paths.
     for (const waterMesh of this.waterMeshes) {
       if (waterMesh.parent === this.environmentGroup) {
-        waterMesh.visible = !this.debugNoNearWaterMesh;
+        waterMesh.visible = false;
       }
     }
     for (const group of this.lodGroups) {
@@ -1049,6 +1152,7 @@ export class SphericalTerrainGenerator {
       + this.pendingDistantRings.length
       + (this.pendingDistantCenter ? 1 : 0)
       + (this.cacheLoadsInFlight.size + this.cacheReadyChunks.size);
+    if (this.pendingStreamTasks === 0 && (changed || !this.nearWaterSurface)) this.rebuildNearWaterSurface();
     this.reportLoadingProgress();
     if (this.shorelineDiagnosticPending && this.pendingStreamTasks === 0) {
       const chunks = [...this.chunks.entries()].map(([key, chunk]) => ({
