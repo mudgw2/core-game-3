@@ -358,17 +358,21 @@ export class SphericalTerrainGenerator {
     // Terrain grid resolution is unchanged; only submerged triangle portions
     // are emitted, with crossings solved against the procedural height field.
     const waterPositions = [], waterDepths = [], waterIndices = [];
+    // The distant terrain is already represented by triangles joining these
+    // sampled grid vertices. Intersect the waterline with that same linear
+    // triangle surface instead of re-sampling the procedural height field 14
+    // times per shoreline edge. This preserves the rendered shoreline contour
+    // of the LOD mesh while avoiding tens of thousands of expensive noise calls.
     const intersection = (a, b) => {
-      let low = a, high = b;
-      for (let iteration = 0; iteration < 14; iteration++) {
-        const x = (low.x + high.x) * 0.5, z = (low.z + high.z) * 0.5;
-        const h = this.sampleHeight(centerX + x, centerZ + z);
-        const mid = { x, z, height: h };
-        if ((h <= WATER_SHORE_OVERLAP_METRES) === (low.height <= WATER_SHORE_OVERLAP_METRES)) low = mid;
-        else high = mid;
-      }
-      const x = (low.x + high.x) * 0.5, z = (low.z + high.z) * 0.5;
-      return { x, z, height: this.sampleHeight(centerX + x, centerZ + z) };
+      const denominator = b.height - a.height;
+      const t = Math.abs(denominator) > 1e-9
+        ? THREE.MathUtils.clamp((WATER_SHORE_OVERLAP_METRES - a.height) / denominator, 0, 1)
+        : 0.5;
+      return {
+        x: THREE.MathUtils.lerp(a.x, b.x, t),
+        z: THREE.MathUtils.lerp(a.z, b.z, t),
+        height: WATER_SHORE_OVERLAP_METRES
+      };
     };
     const clipTriangle = triangle => {
       const clipped = [];
