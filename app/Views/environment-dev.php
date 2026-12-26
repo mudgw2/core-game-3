@@ -26,7 +26,7 @@ $bundleReady = is_file($bundlePath);
 @media(prefers-reduced-motion:reduce){#environment-loading-fill{animation:none;transition:none}}
 </style>
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261225-26"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261225-27"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
@@ -96,7 +96,7 @@ $bundleReady = is_file($bundlePath);
 <label>Wind speed <output id="wind-value">50 km/h</output><input id="wind-strength" type="range" min="0" max="1800" step="10" value="50"></label>
 </div></details><details class="control-group">
 <summary><span class="group-name">Water &amp; Surface</span><span class="group-meta">05 · MATERIAL</span></summary>
-<div class="control-section water-editor-section"><p class="control-hint">Tune the water shader live. Changes apply live. Save to Server to update the default water configuration.</p><label class="toggle-row"><span>Render water</span><input id="water-enabled" type="checkbox" checked></label><div id="water-editor-controls"></div></div>
+<div class="control-section water-editor-section"><p class="control-hint">Nearby water uses the built-in Three.js planar-reflection addon. Distant water uses a lightweight non-reflective LOD surface.</p><label class="toggle-row"><span>Render water</span><input id="water-enabled" type="checkbox" checked></label><div id="water-editor-controls"></div></div>
 </details><details class="control-group">
 <summary><span class="group-name">Development Cache</span><span class="group-meta">06 · LOCAL</span></summary>
 <div class="control-section">
