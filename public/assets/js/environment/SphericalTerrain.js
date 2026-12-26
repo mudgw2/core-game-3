@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
+import waterNormalsUrl from 'three/examples/textures/waternormals.jpg';
 
 const WATER_SHORE_OVERLAP_METRES = 0.35;
 import { GrassSystem } from './GrassSystem.js';
@@ -497,8 +498,7 @@ export class SphericalTerrainGenerator {
     this.nearWaterNormalTexture = null;
     this.lodWaterMaterial?.dispose();
     this.lodWaterMaterial = null;
-    if (this.environmentGroup) {
-      this.scene.remove(this.environmentGroup);
+    if (this.environmentGroup) {      this.scene.remove(this.environmentGroup);
       this.environmentGroup.traverse(object => object.geometry?.dispose());
     }
     this.terrainMaterial?.dispose();
@@ -763,13 +763,9 @@ export class SphericalTerrainGenerator {
   rebuildNearWaterSurface() {
     if (!this.environmentGroup) return;
 
-    // Follow the official Three.js ocean example: one continuous Water addon
-    // plane, not a collection of independently clipped shoreline polygons.
-    // The terrain itself is the shoreline mask: land meshes sit above sea level
-    // and naturally occlude this plane, while submerged terrain remains below it.
-    // Keep the plane bounded to the streamed terrain window so its flat local
-    // tangent surface is only used near the player; curved distant water remains
-    // the responsibility of the horizon rings.
+    // This is the Three.js Water addon setup used by the official webgl_water
+    // example. Keep the addon responsible for its reflection render target,
+    // normal-map animation, Fresnel response and water shading.
     const halfExtent = this.chunkWidth * (this.chunkRadius + 0.5);
     const centerX = this.centerChunkX * this.chunkWidth;
     const centerZ = this.centerChunkZ * this.chunkWidth;
@@ -784,47 +780,32 @@ export class SphericalTerrainGenerator {
       return;
     }
 
-    const geometry = new THREE.PlaneGeometry(halfExtent * 2, halfExtent * 2, 1, 1);
-    // Keep the geometry in XY; Water.js derives its reflection plane from the mesh transform.
-
+    const geometry = new THREE.PlaneGeometry(halfExtent * 2, halfExtent * 2);
     if (!this.nearWaterNormalTexture) {
-      const size = 64;
-      const pixels = new Uint8Array(size * size * 4);
-      for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-          const i = (y * size + x) * 4;
-          pixels[i] = Math.round(128 + Math.sin(x * 0.42 + Math.sin(y * 0.17)) * 26);
-          pixels[i + 1] = Math.round(128 + Math.cos(y * 0.39 + Math.cos(x * 0.13)) * 26);
-          pixels[i + 2] = 255;
-          pixels[i + 3] = 255;
-        }
-      }
-      this.nearWaterNormalTexture = new THREE.DataTexture(
-        pixels, size, size, THREE.RGBAFormat, THREE.UnsignedByteType
-      );
-      this.nearWaterNormalTexture.wrapS = this.nearWaterNormalTexture.wrapT = THREE.RepeatWrapping;
-      this.nearWaterNormalTexture.repeat.set(halfExtent / 180, halfExtent / 180);
-      this.nearWaterNormalTexture.needsUpdate = true;
+      this.nearWaterNormalTexture = new THREE.TextureLoader().load(waterNormalsUrl);
+      this.nearWaterNormalTexture.wrapS = THREE.RepeatWrapping;
+      this.nearWaterNormalTexture.wrapT = THREE.RepeatWrapping;
+      this.nearWaterNormalTexture.colorSpace = THREE.NoColorSpace;
     }
+    this.nearWaterNormalTexture.repeat.set(halfExtent / 180, halfExtent / 180);
 
     const water = new Water(geometry, {
       textureWidth: 512,
       textureHeight: 512,
       waterNormals: this.nearWaterNormalTexture,
-      alpha: 1,
       sunDirection: new THREE.Vector3(-0.42, 0.82, 0.38).normalize(),
       sunColor: 0xffffff,
       waterColor: 0x001e0f,
       distortionScale: 3.7,
-      fog: Boolean(this.scene.fog)
+      fog: this.scene.fog !== undefined
     });
-    water.name = 'CORE_ThreeJS_Water_Addon_Continuous';
+    water.name = 'CORE_ThreeJS_Water_Addon';
     water.userData.coreWaterSurface = true;
-    water.visible = this.waterEnabled;
     water.rotation.x = -Math.PI / 2;
     water.position.set(centerX, 0.12, centerZ);
     water.renderOrder = 2;
     water.frustumCulled = false;
+    water.visible = this.waterEnabled;
 
     if (this.nearWaterSurface) {
       this.environmentGroup.remove(this.nearWaterSurface);
@@ -997,8 +978,7 @@ export class SphericalTerrainGenerator {
     const streamStarted = performance.now();
     let createdChunks = 0;
     let removedChunks = 0;
-    let changed = false;
-    const generation = this.cacheGeneration;
+    let changed = false;    const generation = this.cacheGeneration;
 
     // Spend a bounded amount of each frame on nearby terrain. Cache reads
     // remain asynchronous; never wait for the whole window before progressing.
@@ -1497,8 +1477,7 @@ export class SphericalTerrainGenerator {
       // its planetary radius around (0, 0) made large values (for example
       // 960 km) classify the entire streamed environment as land, even when
       // canonical geography marks every sampled hex as water. Starter land
-      // must be represented in the canonical geography map; this renderer
-      // deliberately does not invent a second land mask.
+      // must be represented in the canonical geography map; this renderer      // deliberately does not invent a second land mask.
       // Build a continuous signed coastline. The previous binary ocean/land
       // branch put a fixed positive elevation on one side of the threshold and
       // a deep negative value on the other, creating cliff-like shorelines.
