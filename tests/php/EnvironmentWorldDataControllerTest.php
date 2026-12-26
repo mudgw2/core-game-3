@@ -76,5 +76,28 @@ if (($corrosive['environment_contract']['fingerprint'] ?? '') === ($first['envir
     throw new RuntimeException('Different UWP/climate inputs produced the same environment contract fingerprint.');
 }
 
+// A fully oceanic UWP keeps its global hydrographics value while receiving
+// a real starter island in the authoritative geography map.
+[$islandStatus, $island] = environmentWorldRequest([
+    'seed' => '1337', 'system' => '15', 'world' => '6', 'uwp' => 'DADA79A9'
+]);
+$islandHexes = $island['geography']['map']['hexes'] ?? [];
+$islandLand = array_values(array_filter($islandHexes, static fn(array $hex): bool => ($hex['water'] ?? true) === false));
+if ($islandStatus !== 200
+    || ($island['environment']['hydrographics_code'] ?? -1) !== 10
+    || abs((float)($island['geography']['global_surface']['hydrographics_fraction'] ?? 0) - 1.0) > 0.000001
+    || ($island['geography']['starting_region']['model'] ?? '') !== 'canonical_seeded_starter_island_v1'
+    || count($islandLand) === 0
+    || count($islandHexes) !== 320
+    || ($island['geography']['map']['water_hex_count'] ?? 320) >= 320
+) {
+    throw new RuntimeException('Fully oceanic world did not receive canonical starter-island geography while preserving global hydrographics.');
+}
+foreach ($islandLand as $hex) {
+    if (($hex['starter_island'] ?? false) !== true || !in_array('starter_island', $hex['features'] ?? [], true)) {
+        throw new RuntimeException('Starter island land hex is missing its canonical feature marker.');
+    }
+}
+
 http_response_code(200);
 echo "EnvironmentWorldDataControllerTest passed.\n";
