@@ -472,8 +472,6 @@ export class SphericalTerrainGenerator {
       { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_01_12_24KM' },
       { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_02_24_48KM' },
       { inner: 48000, outer: 96000, segments: 160, name: 'CORE_LOD_03_48_96KM' },
-      { inner: 96000, outer: 160000, segments: 192, name: 'CORE_LOD_04_96_160KM' },
-      
       { inner: 96000, outer: 160000, segments: 192, name: 'CORE_LOD_04_96_160KM' }
     ];
     let vertices = 0;
