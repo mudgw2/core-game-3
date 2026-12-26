@@ -997,6 +997,9 @@ export class EnvironmentRuntime {
       this.focusBeacon();
     });
     bind('wireframe-enabled', 'change', event => this.terrain.setWireframe(event.target.checked));
+    bind('water-enabled', 'change', event => {
+      if (this.terrain.waterMaterial) this.terrain.waterMaterial.visible = event.target.checked;
+    });
     bind('reset-view', 'click', () => this.focusBeacon());
     bind('zoom-distance', 'input', event => this.setZoom(Number(event.target.value)));
     bind('zoom-in', 'click', () => this.setZoom(this.distance * .82));
@@ -1636,6 +1639,7 @@ export class EnvironmentRuntime {
       'Frame time: ' + averageMs.toFixed(2) + ' ms avg / ' + p95Ms.toFixed(2) + ' ms p95',
       'Draw calls: ' + info.render.calls,
       'Triangles: ' + info.render.triangles,
+      'Water rendering: ' + (this.terrain.waterMaterial?.visible !== false ? 'on' : 'off'),
       'Terrain triangle breakdown: ' + JSON.stringify(this.terrain.metrics?.triangleBreakdown ?? null),
       'Terrain mesh visibility: ' + JSON.stringify(this.terrain.metrics?.streamVisibility ?? null),
       'Terrain stream state: ' + JSON.stringify({ center: [this.terrain.centerChunkX, this.terrain.centerChunkZ], pending: this.terrain.pendingStreamTasks, pendingDistantRings: this.terrain.pendingDistantRings?.length ?? 0 }),
