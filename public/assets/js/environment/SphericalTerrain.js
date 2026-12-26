@@ -755,7 +755,7 @@ export class SphericalTerrainGenerator {
 
   reportLoadingProgress() {
     const terrainTotal = (this.chunkRadius * 2 + 1) ** 2;
-    const ringTotal = 6;
+    const ringTotal = 5;
     const grassTotal = this.grass?.enabled ? 1 : 0;
     const total = terrainTotal + ringTotal + grassTotal;
     const grassProgress = this.grass?.enabled ? (this.grass.loadProgress ?? 0) : 1;
