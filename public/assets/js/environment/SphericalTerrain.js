@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
+
+const WATER_SHORE_OVERLAP_METRES = 0.35;
 import { GrassSystem } from './GrassSystem.js';
 import { PlanetaryResourceGenerator } from './PlanetaryResourceGenerator.js';
 
@@ -360,7 +362,7 @@ export class SphericalTerrainGenerator {
         const x = (low.x + high.x) * 0.5, z = (low.z + high.z) * 0.5;
         const h = this.sampleHeight(centerX + x, centerZ + z);
         const mid = { x, z, height: h };
-        if ((h < 0) === (low.height < 0)) low = mid;
+        if ((h <= WATER_SHORE_OVERLAP_METRES) === (low.height <= WATER_SHORE_OVERLAP_METRES)) low = mid;
         else high = mid;
       }
       const x = (low.x + high.x) * 0.5, z = (low.z + high.z) * 0.5;
@@ -370,7 +372,7 @@ export class SphericalTerrainGenerator {
       const clipped = [];
       for (let i = 0; i < 3; i++) {
         const current = triangle[i], next = triangle[(i + 1) % 3];
-        const currentWet = current.height < 0, nextWet = next.height < 0;
+        const currentWet = current.height <= WATER_SHORE_OVERLAP_METRES, nextWet = next.height <= WATER_SHORE_OVERLAP_METRES;
         if (currentWet) clipped.push(current);
         if (currentWet !== nextWet) clipped.push(intersection(current, next));
       }
@@ -687,7 +689,7 @@ export class SphericalTerrainGenerator {
     const addMarchingSquaresCell = (a, b, d, e) => {
       // Clockwise corner order: top-left, top-right, bottom-right, bottom-left.
       const corners = [a, b, d, e];
-      const wet = corners.map(vertex => vertex.height < 0);
+      const wet = corners.map(vertex => vertex.height <= WATER_SHORE_OVERLAP_METRES);
       const wetCount = wet.filter(Boolean).length;
       if (wetCount === 0) return;
       if (wetCount === 4) {
@@ -722,7 +724,7 @@ export class SphericalTerrainGenerator {
         const exitCrossing = crossings[last];
         const entryCrossing = crossings[(first + 3) % 4];
         if (exitCrossing) polygon.push(exitCrossing);
-        if (starts.length > 1 && center.height < 0) polygon.push(center);
+        if (starts.length > 1 && center.height <= WATER_SHORE_OVERLAP_METRES) polygon.push(center);
         if (entryCrossing) polygon.push(entryCrossing);
         addWaterPolygon(polygon);
       }
@@ -1604,7 +1606,7 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-v2-half-resolution','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-v3-shore-overlap','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // A deterministic, animated cloud-shadow field is evaluated in the terrain
     // shader, so streamed and cached chunks receive identical moving shadows.
