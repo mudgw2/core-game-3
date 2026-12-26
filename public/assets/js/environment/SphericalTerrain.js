@@ -1072,6 +1072,45 @@ export class SphericalTerrainGenerator {
     return changed;
   }
 
+  resolveGeographyField(geography) {
+    const map = geography?.map;
+    const columns = Number(map?.columns ?? 0), rows = Number(map?.rows ?? 0);
+    const scaleMetres = Number(map?.hex_scale_km ?? geography?.global_surface?.hex_scale_km ?? 50) * 1000;
+    if (!Number.isInteger(columns) || !Number.isInteger(rows) || columns < 2 || rows < 2
+        || !Number.isFinite(scaleMetres) || scaleMetres <= 0 || !Array.isArray(map?.hexes)
+        || map.hexes.length !== columns * rows) {
+      throw new Error('Canonical geography map is missing or has invalid dimensions.');
+    }
+    const cells = new Map();
+    for (const cell of map.hexes) {
+      const q = Number(cell.q), r = Number(cell.r);
+      if (!Number.isInteger(q) || !Number.isInteger(r) || q < 0 || q >= columns || r < 0 || r >= rows
+          || typeof cell.water !== 'boolean') {
+        throw new Error('Canonical geography contains an invalid hex cell.');
+      }
+      cells.set(q + ':' + r, cell.water ? 0 : 1);
+    }
+    if (cells.size !== columns * rows) throw new Error('Canonical geography contains duplicate or missing hex cells.');
+    return { columns, rows, scaleMetres, cells };
+  }
+
+  sampleGeographyLandFraction(xMetres, zMetres) {
+    const field = this.geographyField;
+    if (!field) throw new Error('Canonical geography field has not been initialized.');
+    const r = zMetres / (field.scaleMetres * Math.sqrt(3) / 2) + (field.rows - 1) / 2;
+    const q = xMetres / field.scaleMetres - (r - (field.rows - 1) / 2) / 2 + (field.columns - 1) / 2;
+    const q0 = Math.floor(q), r0 = Math.floor(r);
+    const q1 = q0 + 1, r1 = r0 + 1;
+    const fx = q - q0, fz = r - r0;
+    const sample = (column, row) => field.cells.get(
+      THREE.MathUtils.clamp(column, 0, field.columns - 1) + ':' +
+      THREE.MathUtils.clamp(row, 0, field.rows - 1)
+    ) ?? 0;
+    const top = THREE.MathUtils.lerp(sample(q0, r0), sample(q1, r0), fx);
+    const bottom = THREE.MathUtils.lerp(sample(q0, r1), sample(q1, r1), fx);
+    return THREE.MathUtils.clamp(THREE.MathUtils.lerp(top, bottom, fz), 0, 1);
+  }
+
   resolveParameters(definition, world) {
     const source = definition.generator?.parameters;
     if (!source || typeof source !== 'object') throw new Error('Authoritative terrain parameters are missing.');
@@ -1154,33 +1193,26 @@ export class SphericalTerrainGenerator {
     // key. The seed string itself is not re-derived or replaced.
     this.seed = this.hash(seedText);
     this.parameters = this.resolveParameters(definition, world);
+    this.geographyField = this.resolveGeographyField(geography);
     this.climateParameters = worldData?.climate?.parameters ?? {};
     this.resourceProfile = this.resourceGenerator.generate({ worldData, seed: seedText });
     this.wireframe = Boolean(wireframe);
     const p = this.parameters;
-    const waterThreshold = p.waterAllowed ? 1 - 2 * p.hydro : Infinity;
+    // Sea level is derived from the authoritative macro geography, not a second browser noise field.
+    const waterThreshold = 0;
     const frequency = value => value / 10; // frequency values are cycles per 10 km.
-    const coastSpan = Math.max(0.12, Math.min(0.45, (1 - waterThreshold) * 0.42));
+    const coastSpan = 0.34;
     let startingRegionWaterThreshold = waterThreshold;
     const startingRegionRadiusMetres = p.startingRegion ? p.startingRegion.radiusKm * 1000 : 0;
     const startingRegionTransitionMetres = p.startingRegion ? p.startingRegion.transitionRadiusKm * 1000 : 0;
-    const waterThresholdAt = (x, z) => {
-      if (!p.startingRegion || !p.waterAllowed) return waterThreshold;
-      const influence = 1 - THREE.MathUtils.smoothstep(Math.hypot(x, z), startingRegionRadiusMetres, startingRegionTransitionMetres);
-      return THREE.MathUtils.lerp(waterThreshold, startingRegionWaterThreshold, influence);
-    };
+    const waterThresholdAt = () => waterThreshold;
     this.waterThresholdAt = waterThresholdAt;
     this.globalWaterThreshold = waterThreshold;
     this.sampleContinental = (x, z) => {
-      const kmX = x / 1000, kmZ = z / 1000;
-      const warpX = this.noise(kmX * frequency(p.regionalFrequency), kmZ * frequency(p.regionalFrequency), 0x12a5) * p.warp;
-      const warpZ = this.noise(kmX * frequency(p.regionalFrequency) + 17.3, kmZ * frequency(p.regionalFrequency) - 9.1, 0x71c3) * p.warp;
-      const cx = kmX * frequency(p.continentalFrequency) + warpX;
-      const cz = kmZ * frequency(p.continentalFrequency) + warpZ;
-      const continental = this.noise(cx, cz, 0x1021) * 0.72
-        + this.noise(cx * 2.03, cz * 2.03, 0x2043) * 0.20
-        + this.noise(cx * 4.07, cz * 4.07, 0x4087) * 0.08;
-      return { continental, warpX, warpZ };
+      const landFraction = p.waterAllowed ? this.sampleGeographyLandFraction(x, z) : 1;
+      // Preserve the existing signed-coast convention: negative is ocean,
+      // positive is land. The underlying mask comes only from server geography.
+      return { continental: 1 - 2 * landFraction, warpX: 0, warpZ: 0 };
     };
     this.sampleHeight = (x, z) => {
       const kmX = x / 1000, kmZ = z / 1000;
@@ -1290,40 +1322,8 @@ export class SphericalTerrainGenerator {
       // snapping to a fixed-height land plateau.
       return Math.max(0, coastalBase + landRelief);
     };
-    // Calibrate the local sea-level threshold against actual sampled elevations,
-    // so the target applies to dry land rather than an intermediate noise signal.
-    if (p.startingRegion && p.waterAllowed) {
-      const points = [];
-      let minimum = Infinity, maximum = -Infinity;
-      for (let chunkZ = -3; chunkZ <= 3; chunkZ++) {
-        for (let chunkX = -3; chunkX <= 3; chunkX++) {
-          for (let row = 0; row < 5; row++) {
-            for (let col = 0; col < 5; col++) {
-              const x = chunkX * this.chunkWidth - this.chunkWidth / 2 + col * this.chunkWidth / 4;
-              const z = chunkZ * this.chunkWidth - this.chunkWidth / 2 + row * this.chunkWidth / 4;
-              const continental = this.sampleContinental(x, z).continental;
-              points.push([x, z]);
-              minimum = Math.min(minimum, continental);
-              maximum = Math.max(maximum, continental);
-            }
-          }
-        }
-      }
-      let low = minimum - 0.5;
-      let high = maximum + 0.5;
-      for (let iteration = 0; iteration < 22; iteration++) {
-        const candidate = (low + high) * 0.5;
-        startingRegionWaterThreshold = candidate;
-        let landCount = 0;
-        for (const [x, z] of points) {
-          if (this.sampleHeight(x, z) > 0.001) landCount++;
-        }
-        if (landCount / points.length < p.startingRegion.targetLandFraction) low = candidate;
-        else high = candidate;
-      }
-      startingRegionWaterThreshold = high;
-    }
-    this.startingRegionWaterThreshold = startingRegionWaterThreshold;
+    // No local land/ocean balancing: the canonical geography mask remains authoritative.
+
     this.sampleTerrainProfile = (x, z) => {
       const continental = this.sampleContinental(x, z).continental;
       const signedCoast = waterThresholdAt(x, z) - continental;
