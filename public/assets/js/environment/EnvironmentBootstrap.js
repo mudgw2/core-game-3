@@ -79,6 +79,8 @@ async function initialize() {
     if (waterDebug.get('waterNoFoam') === '1') waterConfig.debugNoFoam = true;
     if (waterDebug.get('waterNoDepthColor') === '1') waterConfig.debugNoDepthColor = true;
     if (waterDebug.get('waterNoSurfaceNoise') === '1') waterConfig.debugNoSurfaceNoise = true;
+    if (waterDebug.get('waterNoNearMesh') === '1') waterConfig.debugNoNearWaterMesh = true;
+    if (waterDebug.get('waterNoLodMesh') === '1') waterConfig.debugNoLodWaterMesh = true;
     status.textContent = 'CREATING BASIC 3D SCENE';
     let cacheEnabled=true;
     try{const saved=localStorage.getItem('core.environment.dev.chunk-cache.enabled');if(saved!==null)cacheEnabled=saved==='true';}catch{}
