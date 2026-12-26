@@ -1637,6 +1637,7 @@ export class EnvironmentRuntime {
       'Draw calls: ' + info.render.calls,
       'Triangles: ' + info.render.triangles,
       'Terrain triangle breakdown: ' + JSON.stringify(this.terrain.metrics?.triangleBreakdown ?? null),
+      'Terrain mesh visibility: ' + JSON.stringify(this.terrain.metrics?.streamVisibility ?? null),
       'Terrain stream state: ' + JSON.stringify({ center: [this.terrain.centerChunkX, this.terrain.centerChunkZ], pending: this.terrain.pendingStreamTasks, pendingDistantRings: this.terrain.pendingDistantRings?.length ?? 0 }),
       'Geometries: ' + info.memory.geometries,
       'Textures: ' + info.memory.textures,
