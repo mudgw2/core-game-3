@@ -55,6 +55,8 @@ export class SphericalTerrainGenerator {
     this.lodCenterX = null;
     this.lodCenterZ = null;
     this.wireframe = false;
+    this.streamDiagnostics = { last: null, maximum: {}, recent: [] };
+    if (typeof window !== 'undefined') window.coreTerrainStreamDiagnostics = this.streamDiagnostics;
     this.lastStreamBuildMs = 0;
     this.lastStreamChunksCreated = 0;
     this.lastStreamChunksRemoved = 0;
@@ -912,6 +914,7 @@ export class SphericalTerrainGenerator {
     this.grass?.setActiveChunk(centerX, centerZ);
 
     const streamStarted = performance.now();
+    const timing = { chunksMs: 0, ringMs: 0, waterMs: 0, ring: null, created: 0, removed: 0 };
     let createdChunks = 0;
     let removedChunks = 0;
     let changed = false;
@@ -944,11 +947,13 @@ export class SphericalTerrainGenerator {
       } else break;
       if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)) continue;
       const [x, z] = key.split(',').map(Number);
+      const chunkStarted = performance.now();
       if (!(payload && this.restoreChunk(x, z, payload))) {
         this.createChunk(x, z);
         this.saveChunkToCache(x, z);
         createdChunks++;
       }
+      timing.chunksMs += performance.now() - chunkStarted;
       this.removeCoverageChunk(key);
       this.nearWaterDirty = true;
       changed = true;
@@ -991,10 +996,13 @@ export class SphericalTerrainGenerator {
       }
       if (this.pendingDistantRings.length) {
         const ring = this.pendingDistantRings.shift();
+        const ringStarted = performance.now();
         const result = this.createDistantRing(
           this.lodCenterX, this.lodCenterZ,
           ring.inner, ring.outer, ring.segments, ring.name
         );
+        timing.ringMs = performance.now() - ringStarted;
+        timing.ring = ring.name;
         (this.lodMetrics.ringBreakdown ??= []).push(result);
         this.lodMetrics.rings++;
         this.lodMetrics.vertices += result.vertices;
@@ -1112,8 +1120,24 @@ export class SphericalTerrainGenerator {
       + (this.pendingDistantCenter ? 1 : 0)
       + (this.cacheLoadsInFlight.size + this.cacheReadyChunks.size);
     if (this.pendingStreamTasks === 0 && (this.nearWaterDirty || !this.nearWaterSurface)) {
+      const waterStarted = performance.now();
       this.rebuildNearWaterSurface();
+      timing.waterMs = performance.now() - waterStarted;
       this.nearWaterDirty = false;
+    }
+    if (changed || timing.waterMs > 0) {
+      timing.totalMs = performance.now() - streamStarted;
+      timing.created = createdChunks;
+      timing.removed = removedChunks;
+      timing.horizonPending = this.pendingDistantRings.length;
+      const d = this.streamDiagnostics;
+      d.last = timing;
+      for (const key of ['chunksMs', 'ringMs', 'waterMs', 'totalMs']) {
+        d.maximum[key] = Math.max(d.maximum[key] ?? 0, timing[key]);
+      }
+      d.recent.push(timing);
+      if (d.recent.length > 60) d.recent.shift();
+      if (this.metrics) this.metrics.streamDiagnostics = d;
     }
     this.reportLoadingProgress();
     if (this.shorelineDiagnosticPending && this.pendingStreamTasks === 0) {
