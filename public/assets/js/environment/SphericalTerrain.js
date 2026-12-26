@@ -960,8 +960,8 @@ export class SphericalTerrainGenerator {
         coverage: this.coverageChunks.size,
         activeNearWaterMeshes: chunks.filter(c => c.waterMesh?.visible && c.waterMesh.parent === this.environmentGroup).length,
         horizonStaging: Boolean(this.pendingDistantCenter),
-        activeHorizonGroups: (this.pendingDistantCenter ? this.pendingDistantPreviousGroups : this.lodGroups).filter(g => g.visible && g.parent === this.environmentGroup).length,
-        stagedHorizonGroups: this.pendingDistantCenter ? this.lodGroups.length : 0
+        activeHorizonGroups: (this.pendingDistantPreviousGroups.length ? this.pendingDistantPreviousGroups : this.lodGroups).filter(g => g.visible && g.parent === this.environmentGroup).length,
+        stagedHorizonGroups: this.pendingDistantPreviousGroups.length ? this.lodGroups.length : 0
       };
       this.metrics.triangleBreakdown = {
         nearTerrain: chunks.reduce((n, c) => n + c.geometry.index.count / 3, 0),
