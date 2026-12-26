@@ -1110,7 +1110,11 @@ export class SphericalTerrainGenerator {
         nearWaterAddon: {
           attached: Boolean(this.nearWaterSurface?.parent === this.environmentGroup),
           visible: Boolean(this.nearWaterSurface?.visible),
-          chunks: sources.length,
+          chunks: chunks.filter(chunk => {
+            const [x, z] = chunk.key.split(',').map(Number);
+            return Math.abs(x - this.centerChunkX) <= 1 && Math.abs(z - this.centerChunkZ) <= 1
+              && Boolean(chunk.waterGeometry?.attributes?.position?.count);
+          }).length,
           triangles: (this.nearWaterSurface?.geometry?.index?.count ?? 0) / 3,
           reflectionTarget: '256x256'
         },
