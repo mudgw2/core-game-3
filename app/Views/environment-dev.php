@@ -26,7 +26,7 @@ $bundleReady = is_file($bundlePath);
 @media(prefers-reduced-motion:reduce){#environment-loading-fill{animation:none;transition:none}}
 </style>
 <?php if ($bundleReady): ?>
-<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261225-33"></script>
+<script type="module" src="/core-game-3/public/assets/build/environment/environment.js?v=20261225-34"></script>
 <?php endif; ?>
 </head><body class="environment-workbench"><main class="environment-shell">
 <section class="environment-stage" aria-label="Procedural environment preview"><div id="environment-canvas"></div>
