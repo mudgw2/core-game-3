@@ -409,6 +409,7 @@ export class SphericalTerrainGenerator {
     }
     const waterMesh = new THREE.Mesh(waterGeometry, this.lodWaterMaterial);
     waterMesh.name = name + '_Water_LOD';
+    waterMesh.userData.coreWaterSurface = true;
     waterMesh.visible = this.waterEnabled && !this.debugNoLodWaterMesh;
     waterMesh.renderOrder = 2;
     waterMesh.frustumCulled = false;
@@ -808,6 +809,7 @@ export class SphericalTerrainGenerator {
       fog: Boolean(this.scene.fog)
     });
     water.name = 'CORE_ThreeJS_Water_Addon_Local';
+    water.userData.coreWaterSurface = true;
     water.visible = this.waterEnabled && !this.debugNoNearWaterMesh;
     water.rotation.x = -Math.PI / 2;
     water.position.y = 0.12;
@@ -821,6 +823,7 @@ export class SphericalTerrainGenerator {
     }
     this.nearWaterSurface = water;
     this.environmentGroup.add(water);
+    this.setWaterVisible(this.waterEnabled);
   }
 
   reportLoadingProgress() {
@@ -1668,17 +1671,16 @@ export class SphericalTerrainGenerator {
 
   setWaterVisible(enabled) {
     this.waterEnabled = Boolean(enabled);
-    if (this.nearWaterSurface) {
-      this.nearWaterSurface.visible = this.waterEnabled && !this.debugNoNearWaterMesh;
-    }
-    const lodGroups = new Set([...this.lodGroups, ...this.pendingDistantPreviousGroups]);
-    for (const group of lodGroups) {
-      group.traverse(object => {
-        if (object.isMesh && object.name.endsWith('_Water_LOD')) {
-          object.visible = this.waterEnabled && !this.debugNoLodWaterMesh;
-        }
-      });
-    }
+    // Apply visibility at the root scene graph, not just the current LOD list:
+    // streaming can temporarily keep previous horizon groups alive while new
+    // rings are staged, and all water surfaces carry the same explicit tag.
+    this.environmentGroup?.traverse(object => {
+      if (!object.isMesh || !object.userData?.coreWaterSurface) return;
+      const isNearAddon = object === this.nearWaterSurface;
+      object.visible = this.waterEnabled && (isNearAddon
+        ? !this.debugNoNearWaterMesh
+        : !this.debugNoLodWaterMesh);
+    });
   }
 
   update(timeSeconds) {
