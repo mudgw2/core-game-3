@@ -763,25 +763,18 @@ export class SphericalTerrainGenerator {
   rebuildNearWaterSurface() {
     if (!this.environmentGroup) return;
 
-    // The near-water surface must meet the first distant ring without a
-    // dry gap. Seven chunks span 8.4 km (±4.2 km), matching the first LOD
-    // ring's 4.2 km inner boundary. Keep the same 7x7 footprint as the
-    // required terrain window so shoreline water remains continuous.
-    const sources = [];
-    if (!this.debugNoNearWaterMesh) {
-      for (let z = this.centerChunkZ - this.chunkRadius; z <= this.centerChunkZ + this.chunkRadius; z++) {
-        for (let x = this.centerChunkX - this.chunkRadius; x <= this.centerChunkX + this.chunkRadius; x++) {
-          const key = x + ',' + z;
-          const chunk = this.chunks.get(key);
-          if (!this.requiredChunkKeys.has(key) || !chunk?.waterGeometry?.attributes?.position?.count) continue;
-          sources.push({ geometry: chunk.waterGeometry, offsetX: x * this.chunkWidth, offsetZ: z * this.chunkWidth });
-        }
-      }
-    }
+    // Follow the official Three.js ocean example: one continuous Water addon
+    // plane, not a collection of independently clipped shoreline polygons.
+    // The terrain itself is the shoreline mask: land meshes sit above sea level
+    // and naturally occlude this plane, while submerged terrain remains below it.
+    // Keep the plane bounded to the streamed terrain window so its flat local
+    // tangent surface is only used near the player; curved distant water remains
+    // the responsibility of the horizon rings.
+    const halfExtent = this.chunkWidth * (this.chunkRadius + 0.5);
+    const centerX = this.centerChunkX * this.chunkWidth;
+    const centerZ = this.centerChunkZ * this.chunkWidth;
 
-    const totalVertices = sources.reduce((sum, source) =>
-      sum + source.geometry.attributes.position.count, 0);
-    if (!totalVertices) {
+    if (!this.parameters?.waterAllowed || this.debugNoNearWaterMesh) {
       if (this.nearWaterSurface) {
         this.environmentGroup.remove(this.nearWaterSurface);
         this.nearWaterSurface.geometry.dispose();
@@ -791,37 +784,8 @@ export class SphericalTerrainGenerator {
       return;
     }
 
-    // Water.js expects local XY geometry with a +Z normal, rotated -PI/2
-    // into world +Y. Source shoreline geometry is XZ with downward winding:
-    // map world Z to local -Y and reverse each triangle. Flattening the
-    // curvature is safe over this tightly bounded 3x3 (3.6 km) patch.
-    const positions = new Float32Array(totalVertices * 3);
-    const indices = [];
-    let vertexOffset = 0;
-    for (const { geometry: source, offsetX, offsetZ } of sources) {
-      const attribute = source.getAttribute('position');
-      const base = vertexOffset * 3;
-      for (let i = 0; i < attribute.count; i++) {
-        const target = base + i * 3;
-        positions[target] = attribute.getX(i) + offsetX;
-        positions[target + 1] = -(attribute.getZ(i) + offsetZ);
-        positions[target + 2] = 0;
-      }
-      if (source.index) {
-        const sourceIndices = source.index.array;
-        for (let i = 0; i < sourceIndices.length; i += 3) {
-          indices.push(sourceIndices[i] + vertexOffset,
-            sourceIndices[i + 2] + vertexOffset,
-            sourceIndices[i + 1] + vertexOffset);
-        }
-      }
-      vertexOffset += attribute.count;
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
+    const geometry = new THREE.PlaneGeometry(halfExtent * 2, halfExtent * 2, 1, 1);
+    geometry.rotateX(-Math.PI / 2);
 
     if (!this.nearWaterNormalTexture) {
       const size = 64;
@@ -839,25 +803,25 @@ export class SphericalTerrainGenerator {
         pixels, size, size, THREE.RGBAFormat, THREE.UnsignedByteType
       );
       this.nearWaterNormalTexture.wrapS = this.nearWaterNormalTexture.wrapT = THREE.RepeatWrapping;
+      this.nearWaterNormalTexture.repeat.set(halfExtent / 180, halfExtent / 180);
       this.nearWaterNormalTexture.needsUpdate = true;
     }
 
     const water = new Water(geometry, {
-      textureWidth: 256,
-      textureHeight: 256,
+      textureWidth: 512,
+      textureHeight: 512,
       waterNormals: this.nearWaterNormalTexture,
-      alpha: 0.94,
+      alpha: 1,
       sunDirection: new THREE.Vector3(-0.42, 0.82, 0.38).normalize(),
       sunColor: 0xffffff,
-      waterColor: 0x075071,
-      distortionScale: 3.2,
+      waterColor: 0x001e0f,
+      distortionScale: 3.7,
       fog: Boolean(this.scene.fog)
     });
-    water.name = 'CORE_ThreeJS_Water_Addon_Local';
+    water.name = 'CORE_ThreeJS_Water_Addon_Continuous';
     water.userData.coreWaterSurface = true;
-    water.visible = this.waterEnabled && !this.debugNoNearWaterMesh;
-    water.rotation.x = -Math.PI / 2;
-    water.position.y = 0.12;
+    water.visible = this.waterEnabled;
+    water.position.set(centerX, 0.12, centerZ);
     water.renderOrder = 2;
     water.frustumCulled = false;
 
@@ -1606,7 +1570,7 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-v3-shore-overlap','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-v4-continuous-water-addon-plane','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // A deterministic, animated cloud-shadow field is evaluated in the terrain
     // shader, so streamed and cached chunks receive identical moving shadows.
