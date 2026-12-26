@@ -25,16 +25,9 @@ final class PlanetaryTerrainGenerator
         $environment = WorldEnvironmentProfile::fromWorld($world);
         $surfaceHydrographics = (float)$environment['surface_hydrographics_fraction'];
         $seed = hash('sha256', "CORE-PLANETARY-TERRAIN-V1\n" . $worldSeed . "\n" . $worldId);
-        // A fully oceanic world receives a deterministic starter island so the
-        // initial development landing area has solid ground. The profile remains
-        // oceanic; this is a localized generated exception, not a UWP rewrite.
+        // Starter land is authored in PlanetaryGeographyGenerator's canonical
+        // hex map. Do not emit a renderer-only spawn_land override here.
         $spawnLand = null;
-        if ($surfaceHydrographics >= 1.0) {
-            $radiusKm = max(500.0, min(1200.0, $radius * 0.12));
-            $latitude = (hexdec(substr(hash('sha256', $seed . ':spawn-lat'), 0, 4)) / 65535.0) * 50.0 - 25.0;
-            $longitude = (hexdec(substr(hash('sha256', $seed . ':spawn-lon'), 0, 4)) / 65535.0) * 360.0 - 180.0;
-            $spawnLand = ['model'=>'generated_starter_island','latitude'=>round($latitude,4),'longitude'=>round($longitude,4),'radius_km'=>round($radiusKm,2)];
-        }
 
         return [
             'schema_version' => 1,
