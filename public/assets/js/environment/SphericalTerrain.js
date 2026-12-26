@@ -1479,7 +1479,8 @@ export class SphericalTerrainGenerator {
       // its planetary radius around (0, 0) made large values (for example
       // 960 km) classify the entire streamed environment as land, even when
       // canonical geography marks every sampled hex as water. Starter land
-      // must be represented in the canonical geography map; this renderer      // deliberately does not invent a second land mask.
+      // must be represented in the canonical geography map; this renderer
+      // deliberately does not invent a second land mask.
       // Build a continuous signed coastline. The previous binary ocean/land
       // branch put a fixed positive elevation on one side of the threshold and
       // a deep negative value on the other, creating cliff-like shorelines.
