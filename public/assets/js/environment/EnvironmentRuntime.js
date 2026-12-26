@@ -1508,6 +1508,8 @@ export class EnvironmentRuntime {
     this.updateWeather(deltaSeconds);
     this.terrain.update(this.timer.getElapsed());
     const terrainShifted = this.terrain.updateStreaming(this.target.x, this.target.z);
+    const addonWaterTime = this.terrain.nearWaterSurface?.material?.uniforms?.time;
+    if (addonWaterTime) addonWaterTime.value += deltaSeconds * 0.5;
     if (terrainShifted && this.terrain.metrics) {
       const metrics = this.terrain.metrics;
       this.element('terrain-readout').textContent =
