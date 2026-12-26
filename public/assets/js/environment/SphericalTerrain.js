@@ -762,35 +762,67 @@ export class SphericalTerrainGenerator {
   rebuildNearWaterSurface() {
     if (!this.environmentGroup) return;
 
-    // This is the Three.js Water addon setup used by the official webgl_water
-    // example. Keep the addon responsible for its reflection render target,
-    // normal-map animation, Fresnel response and water shading.
-    // Extend the continuous Water addon to the 12 km LOD boundary. The old
-    // 4.2 km extent left the first horizon-water ring exposed as a white gap.
-    const halfExtent = Math.max(this.chunkWidth * (this.chunkRadius + 0.5), 12000);
-    const centerX = this.centerChunkX * this.chunkWidth;
-    const centerZ = this.centerChunkZ * this.chunkWidth;
+    // Build the Water addon from the same sea-level-clipped polygons used by
+    // terrain generation. The addon therefore has no surface over dry land.
+    // Source chunk vertices are local X/Y/Z where Y already includes planet
+    // curvature. Convert them to the XY plane expected by THREE.Water, storing
+    // curved world height in local Z before the object's -PI/2 X rotation.
+    const positions = [];
+    const indices = [];
+    for (const [key, chunk] of this.chunks) {
+      const source = chunk.waterGeometry;
+      const sourcePositions = source?.attributes?.position;
+      const sourceIndex = source?.index;
+      if (!sourcePositions?.count || !sourceIndex?.count) continue;
 
-    // Keep one Water instance for the lifetime of this environment. The
-    // addon allocates a WebGLRenderTarget for every instance; rebuilding it
-    // whenever terrain chunks stream creates orphaned reflection targets and
-    // steadily increases renderer texture memory.
-    if (this.nearWaterSurface) {
-      this.nearWaterSurface.position.set(centerX, 0.12, centerZ);
-      this.nearWaterSurface.visible = this.waterEnabled && !this.debugNoNearWaterMesh;
+      const [chunkX, chunkZ] = key.split(',').map(Number);
+      const vertexOffset = positions.length / 3;
+      const offsetX = chunkX * this.chunkWidth;
+      const offsetZ = chunkZ * this.chunkWidth;
+      for (let i = 0; i < sourcePositions.count; i++) {
+        positions.push(
+          sourcePositions.getX(i) + offsetX,
+          sourcePositions.getZ(i) + offsetZ,
+          -sourcePositions.getY(i)
+        );
+      }
+      for (let i = 0; i < sourceIndex.count; i++) {
+        indices.push(sourceIndex.getX(i) + vertexOffset);
+      }
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+
+    if (this.debugNoNearWaterMesh || !this.waterEnabled || !indices.length) {
+      if (this.nearWaterSurface) this.nearWaterSurface.visible = false;
+      geometry.dispose();
       return;
     }
 
-    if (this.debugNoNearWaterMesh) return;
-
-    const geometry = new THREE.PlaneGeometry(halfExtent * 2, halfExtent * 2);
     if (!this.nearWaterNormalTexture) {
-      this.nearWaterNormalTexture = new THREE.TextureLoader().load('https://threejs.org/examples/textures/waternormals.jpg');
+      this.nearWaterNormalTexture = new THREE.TextureLoader().load(
+        'https://threejs.org/examples/textures/waternormals.jpg'
+      );
       this.nearWaterNormalTexture.wrapS = THREE.RepeatWrapping;
       this.nearWaterNormalTexture.wrapT = THREE.RepeatWrapping;
       this.nearWaterNormalTexture.colorSpace = THREE.NoColorSpace;
     }
-    this.nearWaterNormalTexture.repeat.set(halfExtent / 180, halfExtent / 180);
+    this.nearWaterNormalTexture.repeat.set(
+      Math.max(1, this.chunkWidth * (this.chunkRadius * 2 + 1) / 180),
+      Math.max(1, this.chunkWidth * (this.chunkRadius * 2 + 1) / 180)
+    );
+
+    if (this.nearWaterSurface) {
+      const previousGeometry = this.nearWaterSurface.geometry;
+      this.nearWaterSurface.geometry = geometry;
+      this.nearWaterSurface.visible = true;
+      previousGeometry?.dispose();
+      return;
+    }
 
     const water = new Water(geometry, {
       textureWidth: 512,
@@ -805,16 +837,10 @@ export class SphericalTerrainGenerator {
     water.name = 'CORE_ThreeJS_Water_Addon';
     water.userData.coreWaterSurface = true;
     water.rotation.x = -Math.PI / 2;
-    water.position.set(centerX, 0.12, centerZ);
+    water.position.set(0, 0, 0);
     water.renderOrder = 2;
     water.frustumCulled = false;
-    water.visible = this.waterEnabled;
-
-    if (this.nearWaterSurface) {
-      this.environmentGroup.remove(this.nearWaterSurface);
-      this.nearWaterSurface.geometry.dispose();
-      this.nearWaterSurface.material.dispose();
-    }
+    water.visible = true;
     this.nearWaterSurface = water;
     this.environmentGroup.add(water);
     this.setWaterVisible(this.waterEnabled);
