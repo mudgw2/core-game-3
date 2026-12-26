@@ -1045,7 +1045,7 @@ export class SphericalTerrainGenerator {
         },
         landThreshold: Number(this.waterThresholdAt(0, 0).toFixed(3)),
         globalLandThreshold: Number((1 - 2 * this.parameters.hydro).toFixed(3)),
-        startingRegionWaterThreshold: Number(this.startingRegionWaterThreshold.toFixed(3)),
+        startingRegionWaterThreshold: Number((this.startingRegionWaterThreshold ?? this.globalWaterThreshold ?? 0).toFixed(3)),
         startingRegionTargetLandPercent: this.parameters.startingRegion
           ? this.parameters.startingRegion.targetLandFraction * 100 : null,
         startingRegionRadiusMetres: this.parameters.startingRegion
