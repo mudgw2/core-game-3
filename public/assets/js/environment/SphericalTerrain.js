@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Water } from 'three/addons/objects/Water.js';
 
 
 const WATER_SHORE_OVERLAP_METRES = 0.35;
@@ -405,52 +404,9 @@ export class SphericalTerrainGenerator {
     waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
     if (!this.lodWaterMaterial) {
-      // Distant water keeps the same deep-teal palette and moving wave
-      // character as the near Water addon, without a planar reflection pass.
-      // The old flat MeshBasicMaterial made a hard visual seam at the LOD edge.
-      this.lodWaterMaterial = new THREE.MeshStandardMaterial({
-        color: 0x075071,
-        roughness: 0.24,
-        metalness: 0.08,
-        side: THREE.DoubleSide,
-        depthWrite: true,
-        transparent: false,
-        toneMapped: true
+      this.lodWaterMaterial = new THREE.MeshBasicMaterial({
+        color: 0x075071, side: THREE.DoubleSide, depthWrite: true
       });
-      this.lodWaterMaterial.userData.coreLodWaterUniforms = {
-        uCoreLodWaterTime: { value: 0 }
-      };
-      this.lodWaterMaterial.onBeforeCompile = shader => {
-        shader.uniforms.uCoreLodWaterTime = this.lodWaterMaterial.userData.coreLodWaterUniforms.uCoreLodWaterTime;
-        shader.vertexShader = shader.vertexShader.replace(
-          '#include <common>',
-          '#include <common>\nvarying vec3 vCoreLodWaterWorldPosition;'
-        ).replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\nvCoreLodWaterWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-        );
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <common>',
-          '#include <common>\nvarying vec3 vCoreLodWaterWorldPosition;\nuniform float uCoreLodWaterTime;'
-        ).replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-          vec2 waterUv = vCoreLodWaterWorldPosition.xz * 0.00115;
-          float waveA = sin(dot(waterUv, vec2(0.82, 0.57)) + uCoreLodWaterTime * 0.72);
-          float waveB = sin(dot(waterUv, vec2(-0.31, 0.95)) - uCoreLodWaterTime * 0.48);
-          float waveC = sin(dot(waterUv, vec2(1.37, -0.22)) + uCoreLodWaterTime * 0.31);
-          float wave = waveA * 0.48 + waveB * 0.34 + waveC * 0.18;
-          float crest = smoothstep(0.48, 0.94, wave);
-          float trough = smoothstep(-0.95, -0.2, -wave);
-          vec3 deepWater = vec3(0.012, 0.105, 0.145);
-          vec3 litWater = vec3(0.035, 0.235, 0.285);
-          diffuseColor.rgb *= mix(0.82, 1.12, smoothstep(-0.9, 0.9, wave));
-          diffuseColor.rgb = mix(diffuseColor.rgb, litWater, crest * 0.22);
-          diffuseColor.rgb *= 1.0 - trough * 0.08;
-          diffuseColor.rgb = mix(deepWater, diffuseColor.rgb, 0.78);`
-        );
-      };
-      this.lodWaterMaterial.customProgramCacheKey = () => 'core-lod-water-waves-v1';
     }
     const waterMesh = new THREE.Mesh(waterGeometry, this.lodWaterMaterial);
     waterMesh.name = name + '_Water_LOD';
@@ -763,87 +719,37 @@ export class SphericalTerrainGenerator {
   rebuildNearWaterSurface() {
     if (!this.environmentGroup) return;
 
-    // Build the Water addon from the same sea-level-clipped polygons used by
-    // terrain generation. The addon therefore has no surface over dry land.
-    // Source chunk vertices are local X/Y/Z where Y already includes planet
-    // curvature. Convert them to the XY plane expected by THREE.Water, storing
-    // curved world height in local Z before the object's -PI/2 X rotation.
-    const positions = [];
-    const indices = [];
+    const positions = [], indices = [];
     for (const [key, chunk] of this.chunks) {
       const source = chunk.waterGeometry;
-      const sourcePositions = source?.attributes?.position;
-      const sourceIndex = source?.index;
-      if (!sourcePositions?.count || !sourceIndex?.count) continue;
-
-      const [chunkX, chunkZ] = key.split(',').map(Number);
-      const vertexOffset = positions.length / 3;
-      const offsetX = chunkX * this.chunkWidth;
-      const offsetZ = chunkZ * this.chunkWidth;
-      for (let i = 0; i < sourcePositions.count; i++) {
-        positions.push(
-          sourcePositions.getX(i) + offsetX,
-          -(sourcePositions.getZ(i) + offsetZ),
-          sourcePositions.getY(i)
-        );
+      const p = source?.attributes?.position, idx = source?.index;
+      if (!p?.count || !idx?.count) continue;
+      const [x, z] = key.split(',').map(Number);
+      const offset = positions.length / 3;
+      for (let i = 0; i < p.count; i++) {
+        positions.push(p.getX(i) + x * this.chunkWidth, p.getY(i), p.getZ(i) + z * this.chunkWidth);
       }
-      for (let i = 0; i < sourceIndex.count; i += 3) {
-        indices.push(sourceIndex.getX(i) + vertexOffset, sourceIndex.getX(i + 2) + vertexOffset, sourceIndex.getX(i + 1) + vertexOffset);
-      }
+      for (let i = 0; i < idx.count; i++) indices.push(idx.getX(i) + offset);
     }
-
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setIndex(indices);
-    geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
-
-    if (this.debugNoNearWaterMesh || !indices.length) {
-      if (this.nearWaterSurface) this.nearWaterSurface.visible = false;
-      geometry.dispose();
-      return;
+    if (!this.lodWaterMaterial) {
+      this.lodWaterMaterial = new THREE.MeshBasicMaterial({
+        color: 0x075071, side: THREE.DoubleSide, depthWrite: true
+      });
     }
-
-    if (!this.nearWaterNormalTexture) {
-      this.nearWaterNormalTexture = new THREE.TextureLoader().load(
-        'https://threejs.org/examples/textures/waternormals.jpg'
-      );
-      this.nearWaterNormalTexture.wrapS = THREE.RepeatWrapping;
-      this.nearWaterNormalTexture.wrapT = THREE.RepeatWrapping;
-      this.nearWaterNormalTexture.colorSpace = THREE.NoColorSpace;
-    }
-    this.nearWaterNormalTexture.repeat.set(
-      Math.max(1, this.chunkWidth * (this.chunkRadius * 2 + 1) / 180),
-      Math.max(1, this.chunkWidth * (this.chunkRadius * 2 + 1) / 180)
-    );
-
-    if (this.nearWaterSurface) {
-      const previousGeometry = this.nearWaterSurface.geometry;
+    if (!this.nearWaterSurface) {
+      this.nearWaterSurface = new THREE.Mesh(geometry, this.lodWaterMaterial);
+      this.nearWaterSurface.name = 'CORE_NearWater';
+      this.nearWaterSurface.userData.coreWaterSurface = true;
+      this.environmentGroup.add(this.nearWaterSurface);
+    } else {
+      const previous = this.nearWaterSurface.geometry;
       this.nearWaterSurface.geometry = geometry;
-      this.nearWaterSurface.visible = this.waterEnabled;
-      previousGeometry?.dispose();
-      return;
+      previous.dispose();
     }
-
-    const water = new Water(geometry, {
-      textureWidth: 512,
-      textureHeight: 512,
-      waterNormals: this.nearWaterNormalTexture,
-      sunDirection: new THREE.Vector3(-0.42, 0.82, 0.38).normalize(),
-      sunColor: 0xffffff,
-      waterColor: 0x001e0f,
-      distortionScale: 3.7,
-      fog: this.scene.fog !== undefined
-    });
-    water.name = 'CORE_ThreeJS_Water_Addon';
-    water.userData.coreWaterSurface = true;
-    water.rotation.x = -Math.PI / 2;
-    water.position.set(0, 0, 0);
-    water.renderOrder = 2;
-    water.frustumCulled = false;
-    water.visible = this.waterEnabled;
-    this.nearWaterSurface = water;
-    this.environmentGroup.add(water);
     this.setWaterVisible(this.waterEnabled);
   }
 
