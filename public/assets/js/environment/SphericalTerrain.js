@@ -771,15 +771,17 @@ export class SphericalTerrainGenerator {
     const centerX = this.centerChunkX * this.chunkWidth;
     const centerZ = this.centerChunkZ * this.chunkWidth;
 
-    if (this.debugNoNearWaterMesh) {
-      if (this.nearWaterSurface) {
-        this.environmentGroup.remove(this.nearWaterSurface);
-        this.nearWaterSurface.geometry.dispose();
-        this.nearWaterSurface.material.dispose();
-        this.nearWaterSurface = null;
-      }
+    // Keep one Water instance for the lifetime of this environment. The
+    // addon allocates a WebGLRenderTarget for every instance; rebuilding it
+    // whenever terrain chunks stream creates orphaned reflection targets and
+    // steadily increases renderer texture memory.
+    if (this.nearWaterSurface) {
+      this.nearWaterSurface.position.set(centerX, 0.12, centerZ);
+      this.nearWaterSurface.visible = this.waterEnabled && !this.debugNoNearWaterMesh;
       return;
     }
+
+    if (this.debugNoNearWaterMesh) return;
 
     const geometry = new THREE.PlaneGeometry(halfExtent * 2, halfExtent * 2);
     if (!this.nearWaterNormalTexture) {
