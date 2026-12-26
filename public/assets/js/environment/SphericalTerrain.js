@@ -655,7 +655,7 @@ export class SphericalTerrainGenerator {
         const midX = (low.x + high.x) * 0.5;
         const midZ = (low.z + high.z) * 0.5;
         const mid = sampleWaterVertex(midX, midZ);
-        if ((mid.height < 0) === (low.height < 0)) low = mid;
+        if ((mid.height <= WATER_SHORE_OVERLAP_METRES) === (low.height <= WATER_SHORE_OVERLAP_METRES)) low = mid;
         else high = mid;
       }
       const x = (low.x + high.x) * 0.5;
