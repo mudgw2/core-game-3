@@ -716,7 +716,7 @@ export class SphericalTerrainGenerator {
     // into one surface. A single Water instance means one planar-reflection
     // pass rather than one reflection pass per chunk or horizon ring.
     const sources = [];
-    for (const [key, chunk] of this.chunks) {
+    if (!this.debugNoNearWaterMesh) for (const [key, chunk] of this.chunks) {
       if (!this.requiredChunkKeys.has(key) || !chunk.waterGeometry?.attributes?.position?.count) continue;
       const [x, z] = key.split(',').map(Number);
       sources.push({ geometry: chunk.waterGeometry, offsetX: x * this.chunkWidth, offsetZ: z * this.chunkWidth });
@@ -725,7 +725,7 @@ export class SphericalTerrainGenerator {
     const activeLodGroups = this.pendingDistantPreviousGroups.length
       ? this.pendingDistantPreviousGroups
       : this.lodGroups;
-    for (const group of activeLodGroups) {
+    if (!this.debugNoLodWaterMesh) for (const group of activeLodGroups) {
       if (!group?.visible || group.parent !== this.environmentGroup) continue;
       group.traverse(object => {
         if (!object.isMesh || !object.name.endsWith('_Water_LegacyGeometry')) return;
