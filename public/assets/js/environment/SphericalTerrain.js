@@ -950,6 +950,7 @@ export class SphericalTerrainGenerator {
         createdChunks++;
       }
       this.removeCoverageChunk(key);
+      this.nearWaterDirty = true;
       changed = true;
       workItems++;
     }
@@ -962,6 +963,7 @@ export class SphericalTerrainGenerator {
         const key = this.pendingRemovalKeys.shift();
         if (!this.requiredChunkKeys.has(key) && this.removeChunk(key)) {
           removedChunks++;
+          this.nearWaterDirty = true;
           changed = true;
           break;
         }
@@ -970,7 +972,7 @@ export class SphericalTerrainGenerator {
 
     // Rebuild the distant horizon only after nearby chunk work has settled.
     // Each LOD ring is also generated on its own frame to avoid a large rebuild spike.
-    if ((!changed || performance.now() < streamDeadline) && !this.pendingRemovalKeys.length) {
+    if (!changed && requiredReady && performance.now() < streamDeadline && !this.pendingRemovalKeys.length) {
       if (this.pendingDistantCenter && !this.pendingDistantRings.length) {
         // Build replacement horizon rings alongside the old set. The old
         // horizon remains visible until every replacement ring is ready.
@@ -1047,7 +1049,8 @@ export class SphericalTerrainGenerator {
               && Boolean(chunk.waterGeometry?.attributes?.position?.count);
           }).length,
           triangles: (this.nearWaterSurface?.geometry?.index?.count ?? 0) / 3,
-          reflectionTarget: '256x256'
+          materialType: this.nearWaterSurface?.material?.type ?? null,
+          reflectionTarget: null
         },
         nearWaterMeshAudit: (() => {
           const count = mesh => {
@@ -1108,7 +1111,10 @@ export class SphericalTerrainGenerator {
       + this.pendingDistantRings.length
       + (this.pendingDistantCenter ? 1 : 0)
       + (this.cacheLoadsInFlight.size + this.cacheReadyChunks.size);
-    if (this.pendingStreamTasks === 0 && (changed || !this.nearWaterSurface)) this.rebuildNearWaterSurface();
+    if (this.pendingStreamTasks === 0 && (this.nearWaterDirty || !this.nearWaterSurface)) {
+      this.rebuildNearWaterSurface();
+      this.nearWaterDirty = false;
+    }
     this.reportLoadingProgress();
     if (this.shorelineDiagnosticPending && this.pendingStreamTasks === 0) {
       const chunks = [...this.chunks.entries()].map(([key, chunk]) => ({
