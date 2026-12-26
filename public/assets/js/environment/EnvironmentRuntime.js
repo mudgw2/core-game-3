@@ -997,9 +997,7 @@ export class EnvironmentRuntime {
       this.focusBeacon();
     });
     bind('wireframe-enabled', 'change', event => this.terrain.setWireframe(event.target.checked));
-    bind('water-enabled', 'change', event => {
-      if (this.terrain.waterMaterial) this.terrain.waterMaterial.visible = event.target.checked;
-    });
+    bind('water-enabled', 'change', event => this.terrain.setWaterVisible(event.target.checked));
     bind('reset-view', 'click', () => this.focusBeacon());
     bind('zoom-distance', 'input', event => this.setZoom(Number(event.target.value)));
     bind('zoom-in', 'click', () => this.setZoom(this.distance * .82));
@@ -1632,8 +1630,8 @@ export class EnvironmentRuntime {
     const cloudField = this.measureCloudField();
     const report = [
       'CORE Environment Performance',
-      'Environment build: CORE-WATER-20261224-02',
-      'Water shader: depth-foam-v1',
+      'Environment build: CORE-WATER-ADDON-LOCAL-03',
+      'Water implementation: THREE.Water local planar addon + basic distant LOD',
       'Page: ' + window.location.href,
       'Environment module: ' + import.meta.url,
       'Report time (UTC): ' + new Date().toISOString(),
@@ -1641,7 +1639,7 @@ export class EnvironmentRuntime {
       'Frame time: ' + averageMs.toFixed(2) + ' ms avg / ' + p95Ms.toFixed(2) + ' ms p95',
       'Draw calls: ' + info.render.calls,
       'Triangles: ' + info.render.triangles,
-      'Water rendering: ' + (this.terrain.waterMaterial?.visible !== false ? 'on' : 'off'),
+      'Water rendering: ' + (this.terrain.waterEnabled ? 'on' : 'off'),
       'Terrain triangle breakdown: ' + JSON.stringify(this.terrain.metrics?.triangleBreakdown ?? null),
       'Terrain mesh visibility: ' + JSON.stringify(this.terrain.metrics?.streamVisibility ?? null),
       'Terrain stream state: ' + JSON.stringify({ center: [this.terrain.centerChunkX, this.terrain.centerChunkZ], pending: this.terrain.pendingStreamTasks, pendingDistantRings: this.terrain.pendingDistantRings?.length ?? 0 }),
