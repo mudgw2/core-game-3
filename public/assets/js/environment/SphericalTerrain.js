@@ -774,7 +774,7 @@ export class SphericalTerrainGenerator {
     const centerX = this.centerChunkX * this.chunkWidth;
     const centerZ = this.centerChunkZ * this.chunkWidth;
 
-    if (!this.parameters?.waterAllowed || this.debugNoNearWaterMesh) {
+    if (this.debugNoNearWaterMesh) {
       if (this.nearWaterSurface) {
         this.environmentGroup.remove(this.nearWaterSurface);
         this.nearWaterSurface.geometry.dispose();
