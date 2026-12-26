@@ -1358,10 +1358,10 @@ export class SphericalTerrainGenerator {
       Object.assign(shader.uniforms, this.terrainMaterial.userData.cloudShadowUniforms);
       shader.vertexShader = shader.vertexShader.replace(
         '#include <common>',
-        '#include <common>\\nvarying vec3 vCoreCloudWorldPosition;'
+        '#include <common>\nvarying vec3 vCoreCloudWorldPosition;'
       ).replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\\nvCoreCloudWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+        '#include <begin_vertex>\nvCoreCloudWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;'
       );
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <common>',
