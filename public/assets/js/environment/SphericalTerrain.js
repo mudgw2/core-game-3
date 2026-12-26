@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import waterNormalsUrl from 'three/examples/textures/waternormals.jpg';
+import waterNormalsUrl from '../../../../node_modules/three/examples/textures/waternormals.jpg';
 
 const WATER_SHORE_OVERLAP_METRES = 0.35;
 import { GrassSystem } from './GrassSystem.js';
