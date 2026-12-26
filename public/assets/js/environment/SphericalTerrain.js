@@ -498,7 +498,8 @@ export class SphericalTerrainGenerator {
     this.nearWaterNormalTexture = null;
     this.lodWaterMaterial?.dispose();
     this.lodWaterMaterial = null;
-    if (this.environmentGroup) {      this.scene.remove(this.environmentGroup);
+    if (this.environmentGroup) {
+      this.scene.remove(this.environmentGroup);
       this.environmentGroup.traverse(object => object.geometry?.dispose());
     }
     this.terrainMaterial?.dispose();
@@ -978,7 +979,8 @@ export class SphericalTerrainGenerator {
     const streamStarted = performance.now();
     let createdChunks = 0;
     let removedChunks = 0;
-    let changed = false;    const generation = this.cacheGeneration;
+    let changed = false;
+    const generation = this.cacheGeneration;
 
     // Spend a bounded amount of each frame on nearby terrain. Cache reads
     // remain asynchronous; never wait for the whole window before progressing.
