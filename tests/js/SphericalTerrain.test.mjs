@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { SphericalTerrainGenerator } from '../../public/assets/js/environment/SphericalTerrain.js';
 
+// Grass generation is browser-scheduled; terrain geometry tests do not need
+// to execute its animation-frame work queue under Node.
+globalThis.requestAnimationFrame ??= () => 1;
+globalThis.cancelAnimationFrame ??= () => {};
+
 function settleStreaming(generator, worldX = 0, worldZ = 0) {
   // Streaming deliberately builds one chunk or distant ring per call.
   for (let i = 0; i < 64; i++) generator.updateStreaming(worldX, worldZ);
