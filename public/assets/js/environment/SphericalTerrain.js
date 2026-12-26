@@ -727,7 +727,7 @@ export class SphericalTerrainGenerator {
     const positions = new Float32Array(totalVertices * 3);
     const indices = [];
     let vertexOffset = 0;
-    for (const ([key, chunk]) of chunks) {
+    for (const [key, chunk] of chunks) {
       const source = chunk.waterGeometry;
       const attribute = source.getAttribute('position');
       const [chunkX, chunkZ] = key.split(',').map(Number);
