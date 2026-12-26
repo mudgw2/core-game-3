@@ -11,7 +11,7 @@ namespace Core\Modules\Universe;
  */
 final class PlanetaryGeographyGenerator
 {
-    public const GENERATOR_VERSION = 2;
+    public const GENERATOR_VERSION = 3;
     public const HEX_SCALE_KM = 50;
     public const DEFAULT_COLUMNS = 20;
     public const DEFAULT_ROWS = 16;
@@ -75,6 +75,33 @@ final class PlanetaryGeographyGenerator
         asort($waterRanks, SORT_NUMERIC);
         $waterKeys = array_fill_keys(array_slice(array_keys($waterRanks), 0, $waterTarget), true);
 
+        // A 100%-hydrographics world still needs a canonical, generated
+        // landing island for the development environment. Encode it in the
+        // geography map itself so terrain, resources and future systems all
+        // consume the same land/water classification. This is a local island
+        // exception; it does not rewrite the world's UWP or global hydrographics.
+        $starterIsland = null;
+        if ($surfaceHydro >= 1.0 && $environment['surface_water_allowed']) {
+            $centerQ = ($columns - 1) / 2;
+            $centerR = ($rows - 1) / 2;
+            $islandRadiusKm = 180.0;
+            foreach (array_keys($waterKeys) as $key) {
+                [$q, $r] = array_map('intval', explode(':', $key));
+                $xKm = ($q - $centerQ + ($r - $centerR) / 2) * self::HEX_SCALE_KM;
+                $zKm = ($r - $centerR) * self::HEX_SCALE_KM * sqrt(3) / 2;
+                if (hypot($xKm, $zKm) <= $islandRadiusKm) {
+                    unset($waterKeys[$key]);
+                }
+            }
+            $starterIsland = [
+                'model' => 'canonical_seeded_starter_island_v1',
+                'center_q' => $centerQ,
+                'center_r' => $centerR,
+                'radius_km' => $islandRadiusKm,
+                'global_hydrographics_preserved' => true,
+            ];
+        }
+
         for ($r = 0; $r < $rows; $r++) {
             for ($q = 0; $q < $columns; $q++) {
                 $key = $q . ':' . $r;
@@ -103,6 +130,7 @@ final class PlanetaryGeographyGenerator
                     'terrain' => $terrain,
                     'features' => $features,
                     'water' => $isWater,
+                    'starter_island' => $starterIsland !== null && !$isWater,
                     'elevation_index' => round($elevation, 3),
                     'seed_fingerprint' => substr(hash('sha256', $rootSeed . ':hex:' . $key), 0, 12),
                 ];
@@ -171,10 +199,11 @@ final class PlanetaryGeographyGenerator
                 'columns' => $columns, 'rows' => $rows,
                 'hex_scale_km' => self::HEX_SCALE_KM,
                 'hex_count' => $total,
-                'water_hex_count' => $waterTarget,
+                'water_hex_count' => count($waterKeys),
                 'hexes' => array_values($cells),
             ],
             'locations' => ['spaceports' => $spaceports, 'population_centers' => $populationCenters],
+            'starting_region' => $starterIsland,
             'generation_fingerprint' => substr(hash('sha256', json_encode(array_values($cells), JSON_THROW_ON_ERROR)), 0, 24),
         ];
     }
