@@ -421,14 +421,14 @@ export class SphericalTerrainGenerator {
         shader.uniforms.uCoreLodWaterTime = this.lodWaterMaterial.userData.coreLodWaterUniforms.uCoreLodWaterTime;
         shader.vertexShader = shader.vertexShader.replace(
           '#include <common>',
-          '#include <common>\\nvarying vec3 vCoreLodWaterWorldPosition;'
+          '#include <common>\nvarying vec3 vCoreLodWaterWorldPosition;'
         ).replace(
-          '#include <worldpos_vertex>',
-          '#include <worldpos_vertex>\\nvCoreLodWaterWorldPosition = worldPosition.xyz;'
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvCoreLodWaterWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;'
         );
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <common>',
-          '#include <common>\\nvarying vec3 vCoreLodWaterWorldPosition;\\nuniform float uCoreLodWaterTime;'
+          '#include <common>\nvarying vec3 vCoreLodWaterWorldPosition;\nuniform float uCoreLodWaterTime;'
         ).replace(
           '#include <color_fragment>',
           `#include <color_fragment>
