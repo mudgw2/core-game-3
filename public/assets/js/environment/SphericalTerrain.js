@@ -469,12 +469,12 @@ export class SphericalTerrainGenerator {
     this.lodCenterX = centerX;
     this.lodCenterZ = centerZ;
     const rings = [
-      { inner: 4200, outer: 6000, segments: 120, name: 'CORE_LOD_01_0_6KM' },
-      { inner: 6000, outer: 12000, segments: 120, name: 'CORE_LOD_02_6_12KM' },
-      { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_03_12_24KM' },
-      { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' },
-      { inner: 48000, outer: 96000, segments: 160, name: 'CORE_LOD_05_48_96KM' },
-      { inner: 96000, outer: 160000, segments: 192, name: 'CORE_LOD_06_96_160KM' }
+      { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_01_12_24KM' },
+      { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_02_24_48KM' },
+      { inner: 48000, outer: 96000, segments: 160, name: 'CORE_LOD_03_48_96KM' },
+      { inner: 96000, outer: 160000, segments: 192, name: 'CORE_LOD_04_96_160KM' },
+      
+      { inner: 96000, outer: 160000, segments: 192, name: 'CORE_LOD_04_96_160KM' }
     ];
     let vertices = 0;
     let triangles = 0;
@@ -767,7 +767,9 @@ export class SphericalTerrainGenerator {
     // This is the Three.js Water addon setup used by the official webgl_water
     // example. Keep the addon responsible for its reflection render target,
     // normal-map animation, Fresnel response and water shading.
-    const halfExtent = this.chunkWidth * (this.chunkRadius + 0.5);
+    // Extend the continuous Water addon to the 12 km LOD boundary. The old
+    // 4.2 km extent left the first horizon-water ring exposed as a white gap.
+    const halfExtent = Math.max(this.chunkWidth * (this.chunkRadius + 0.5), 12000);
     const centerX = this.centerChunkX * this.chunkWidth;
     const centerZ = this.centerChunkZ * this.chunkWidth;
 
@@ -1553,7 +1555,7 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-v4-continuous-water-addon-plane','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-v5-12km-continuous-water-addon-plane','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // A deterministic, animated cloud-shadow field is evaluated in the terrain
     // shader, so streamed and cached chunks receive identical moving shadows.
