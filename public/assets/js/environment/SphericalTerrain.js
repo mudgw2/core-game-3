@@ -1045,12 +1045,10 @@ export class SphericalTerrainGenerator {
         this.lodCenterX = this.pendingDistantCenter.x;
         this.lodCenterZ = this.pendingDistantCenter.z;
         this.pendingDistantRings = [
-          { inner: 4200, outer: 6000, segments: 120, name: 'CORE_LOD_01_0_6KM' },
-          { inner: 6000, outer: 12000, segments: 120, name: 'CORE_LOD_02_6_12KM' },
-          { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_03_12_24KM' },
-          { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_04_24_48KM' },
-          { inner: 48000, outer: 96000, segments: 160, name: 'CORE_LOD_05_48_96KM' },
-          { inner: 96000, outer: 160000, segments: 192, name: 'CORE_LOD_06_96_160KM' }
+          { inner: 12000, outer: 24000, segments: 120, name: 'CORE_LOD_01_12_24KM' },
+          { inner: 24000, outer: 48000, segments: 120, name: 'CORE_LOD_02_24_48KM' },
+          { inner: 48000, outer: 96000, segments: 160, name: 'CORE_LOD_03_48_96KM' },
+          { inner: 96000, outer: 160000, segments: 192, name: 'CORE_LOD_04_96_160KM' }
         ];
       }
       if (this.pendingDistantRings.length) {
