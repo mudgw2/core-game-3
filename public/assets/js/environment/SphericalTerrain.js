@@ -323,6 +323,8 @@ export class SphericalTerrainGenerator {
     }
     const group = new THREE.Group();
     group.name = name;
+    // Keep the replacement set hidden until all rings are ready.
+    group.visible = !this.pendingDistantCenter;
     group.position.set(centerX, 0, centerZ);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -401,7 +403,7 @@ export class SphericalTerrainGenerator {
     group.add(waterMesh);
     this.environmentGroup.add(group);
     this.lodGroups.push(group);
-    return { vertices: count, triangles: indices.length / 3 };
+    return { vertices: count, triangles: indices.length / 3, waterTriangles: waterIndices.length / 3, waterVertices: waterDepths.length, name };
   }
   updateDistantRings(centerX, centerZ) {
     if (centerX === this.lodCenterX && centerZ === this.lodCenterZ) return;
@@ -927,6 +929,7 @@ export class SphericalTerrainGenerator {
           this.lodCenterX, this.lodCenterZ,
           ring.inner, ring.outer, ring.segments, ring.name
         );
+        (this.lodMetrics.ringBreakdown ??= []).push(result);
         this.lodMetrics.rings++;
         this.lodMetrics.vertices += result.vertices;
         this.lodMetrics.triangles += result.triangles;
@@ -938,6 +941,7 @@ export class SphericalTerrainGenerator {
           this.environmentGroup?.remove(group);
           group.traverse(object => object.geometry?.dispose());
         }
+        for (const group of this.lodGroups) group.visible = true;
         this.pendingDistantPreviousGroups = [];
         this.pendingDistantCenter = null;
       }
@@ -946,6 +950,11 @@ export class SphericalTerrainGenerator {
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
     if (this.metrics) {
       const chunks = [...this.chunks.values()];
+      this.metrics.triangleBreakdown = {
+        nearTerrain: chunks.reduce((n, c) => n + c.geometry.index.count / 3, 0),
+        nearWater: chunks.reduce((n, c) => n + c.waterTriangles, 0),
+        distantRings: this.lodMetrics?.ringBreakdown ?? []
+      };
       this.metrics.loadedChunks = chunks.length;
       this.metrics.loadedWidthMetres = (this.chunkRadius * 2 + 1) * this.chunkWidth;
       this.metrics.vertices = chunks.reduce((total, chunk) => total
