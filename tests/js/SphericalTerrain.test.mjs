@@ -179,14 +179,14 @@ test('streamed neighbouring chunks have exactly matching shared edges', () => {
   const rightRecord = generator.chunks.get('1,0');
   const leftChunk = leftRecord.geometry.getAttribute('position');
   const rightChunk = rightRecord.geometry.getAttribute('position');
-  const commonSegments = Math.max(leftRecord.terrainSegments, rightRecord.terrainSegments);
-  assert.equal(commonSegments % leftRecord.terrainSegments, 0);
-  assert.equal(commonSegments % rightRecord.terrainSegments, 0);
-  for (let row = 0; row <= commonSegments; row++) {
-    const leftRow = row * (leftRecord.terrainSegments / commonSegments);
-    const rightRow = row * (rightRecord.terrainSegments / commonSegments);
-    const leftEdgeIndex = leftRow * (leftRecord.terrainSegments + 1) + leftRecord.terrainSegments;
-    const rightEdgeIndex = rightRow * (rightRecord.terrainSegments + 1);
+  assert.equal(leftRecord.terrainSegments, rightRecord.terrainSegments,
+    'neighbouring chunks must use identical terrain edge resolution to prevent T-junctions');
+  assert.equal(leftRecord.waterGeometry.attributes.position.count > 0, true);
+  assert.equal(rightRecord.waterGeometry.attributes.position.count > 0, true);
+  const sharedSegments = leftRecord.terrainSegments;
+  for (let row = 0; row <= sharedSegments; row++) {
+    const leftEdgeIndex = row * (leftRecord.terrainSegments + 1) + leftRecord.terrainSegments;
+    const rightEdgeIndex = row * (rightRecord.terrainSegments + 1);
     assert.equal(leftChunk.getY(leftEdgeIndex), rightChunk.getY(rightEdgeIndex));
   }
   generator.dispose();
