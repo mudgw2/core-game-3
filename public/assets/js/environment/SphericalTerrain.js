@@ -1671,7 +1671,8 @@ export class SphericalTerrainGenerator {
     if (this.nearWaterSurface) {
       this.nearWaterSurface.visible = this.waterEnabled && !this.debugNoNearWaterMesh;
     }
-    for (const group of this.lodGroups) {
+    const lodGroups = new Set([...this.lodGroups, ...this.pendingDistantPreviousGroups]);
+    for (const group of lodGroups) {
       group.traverse(object => {
         if (object.isMesh && object.name.endsWith('_Water_LOD')) {
           object.visible = this.waterEnabled && !this.debugNoLodWaterMesh;
