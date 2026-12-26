@@ -42,8 +42,17 @@ if ($geographyA !== $geographyB) {
 if (($geographyA['map']['hex_count'] ?? 0) !== 320 || count($geographyA['map']['hexes'] ?? []) !== 320) {
     throw new RuntimeException('Default planetary geography dimensions are incorrect.');
 }
-if (($geographyA['map']['water_hex_count'] ?? 0) !== 320) {
-    throw new RuntimeException('A 10/10 hydrographics world did not receive a fully water-covered geography baseline.');
+$islandLand = array_values(array_filter($geographyA['map']['hexes'], static fn(array $hex): bool => ($hex['water'] ?? true) === false));
+if (($geographyA['starting_region']['model'] ?? '') !== 'canonical_seeded_starter_island_v1'
+    || (float)($geographyA['global_surface']['hydrographics_fraction'] ?? 0) !== 1.0
+    || count($islandLand) === 0
+    || ($geographyA['map']['water_hex_count'] ?? 320) >= 320) {
+    throw new RuntimeException('Ocean world did not preserve global hydrographics and generate a canonical starter island.');
+}
+foreach ($islandLand as $hex) {
+    if (($hex['starter_island'] ?? false) !== true || !in_array('starter_island', $hex['features'] ?? [], true)) {
+        throw new RuntimeException('Ocean world land is missing its canonical starter-island marker.');
+    }
 }
 if (($geographyA['world']['seed'] ?? '') !== $world['seed']) {
     throw new RuntimeException('Geography did not preserve the authoritative world seed.');
@@ -58,8 +67,8 @@ if ($terrainA !== $terrainB) {
 if (($terrainA['world']['terrain_seed'] ?? '') !== hash('sha256', "CORE-PLANETARY-TERRAIN-V1\n" . $world['seed'] . "\n" . $world['id'])) {
     throw new RuntimeException('Terrain seed does not match the established CORE derivation.');
 }
-if (($terrainA['generator']['parameters']['spawn_land']['model'] ?? '') !== 'generated_starter_island') {
-    throw new RuntimeException('Fully hydrographic world is missing the legacy deterministic starter-island definition.');
+if (!empty($terrainA['generator']['parameters']['spawn_land'])) {
+    throw new RuntimeException('Terrain must not override canonical geography with a renderer-only starter island.');
 }
 
 $climateGenerator = new PlanetaryClimateGenerator();
