@@ -517,7 +517,10 @@ export class SphericalTerrainGenerator {
       }
     }
     const coastalChunk = minRawHeight < -0.25 && maxRawHeight > 0.25;
-    const terrainSegments = segments * (coastalChunk ? 3 : 1);
+    // Every streamed chunk must use the same edge vertex spacing. Mixing
+    // 108- and 324-segment chunks creates T-junctions along shared borders.
+    // Keep the terrain grid uniform; shoreline clipping refines water only.
+    const terrainSegments = segments;
     const positions = new Float32Array((terrainSegments + 1) * (terrainSegments + 1) * 3);
     const colors = new Float32Array(positions.length);
     const indices = [];
@@ -561,7 +564,8 @@ export class SphericalTerrainGenerator {
     geometry.computeVertexNormals();
     const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
     // Coastal land and water now share the same 3x sampling resolution.
-    const waterSegments = segments * (coastalChunk ? 3 : 2);
+    // Water grids also need identical boundary spacing between chunks.
+    const waterSegments = segments * 2;
     // Clip each water-grid triangle against the actual generated sea-level
     // contour. Edge crossings are located by bisection against sampleHeight,
     // rather than linearly interpolating a coarse signed-depth attribute.
@@ -1347,7 +1351,7 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v3','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // A deterministic, animated cloud-shadow field is evaluated in the terrain
     // shader, so streamed and cached chunks receive identical moving shadows.
