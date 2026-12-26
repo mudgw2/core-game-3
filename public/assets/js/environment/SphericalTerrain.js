@@ -29,6 +29,7 @@ export class SphericalTerrainGenerator {
     this.terrainGeometry = null;
     this.terrainMaterial = null;
     this.waterMaterial = null;
+    this.lodWaterMaterial = null;
     this.waterMeshes = new Set();
     this.debugNoNearWaterMesh = false;
     this.debugNoLodWaterMesh = false;
@@ -399,9 +400,15 @@ export class SphericalTerrainGenerator {
     waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
     waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
-    const waterMesh = new THREE.Mesh(waterGeometry, null);
-    waterMesh.name = name + '_Water_LegacyGeometry';
-    waterMesh.visible = false;
+    if (!this.lodWaterMaterial) {
+      this.lodWaterMaterial = new THREE.MeshBasicMaterial({
+        color: 0x075071, side: THREE.DoubleSide, depthWrite: true,
+        transparent: false, toneMapped: true
+      });
+    }
+    const waterMesh = new THREE.Mesh(waterGeometry, this.lodWaterMaterial);
+    waterMesh.name = name + '_Water_LOD';
+    waterMesh.visible = !this.debugNoLodWaterMesh;
     waterMesh.renderOrder = 2;
     waterMesh.frustumCulled = false;
     group.add(waterMesh);
@@ -442,6 +449,8 @@ export class SphericalTerrainGenerator {
     this.nearWaterSurface = null;
     this.nearWaterNormalTexture?.dispose();
     this.nearWaterNormalTexture = null;
+    this.lodWaterMaterial?.dispose();
+    this.lodWaterMaterial = null;
     if (this.environmentGroup) {
       this.scene.remove(this.environmentGroup);
       this.environmentGroup.traverse(object => object.geometry?.dispose());
@@ -479,8 +488,8 @@ export class SphericalTerrainGenerator {
     const make=d=>{const g=new THREE.BufferGeometry();for(const n of ['position','color','alpha','depth','normal'])if(d[n])g.setAttribute(n,new THREE.BufferAttribute(d[n],['position','color','normal'].includes(n)?3:1));if(d.index)g.setIndex(new THREE.BufferAttribute(d.index,1));g.computeBoundingSphere();return g;};
     const geometry=make(p.terrain),waterGeometry=make(p.water);
     const mesh=new THREE.Mesh(geometry,this.terrainMaterial);mesh.name=x===0&&z===0?'CORE_Terrain':'CORE_Terrain_'+x+'_'+z;mesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);mesh.receiveShadow=mesh.castShadow=true;
-    const waterMesh=new THREE.Mesh(waterGeometry,null);waterMesh.name='CORE_Water_LegacyGeometry_'+x+'_'+z;waterMesh.visible=false;waterMesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);waterMesh.renderOrder=2;waterMesh.frustumCulled=false;
-    this.environmentGroup.add(waterMesh,mesh);this.waterMeshes.add(waterMesh);
+    const waterMesh = null;
+    this.environmentGroup.add(mesh);
     this.chunks.set(x+','+z,{mesh,geometry,waterMesh,waterGeometry,...p.m});
     if(x===this.centerChunkX&&z===this.centerChunkZ)this.grass?.setActiveChunk(x,z);if(!this.terrainGeometry)this.terrainGeometry=geometry;return true;
   }
@@ -577,7 +586,9 @@ export class SphericalTerrainGenerator {
     // quadrupled shoreline-cell and triangle counts without improving visible
     // coverage at the normal camera distance. Shared chunk-edge spacing remains
     // deterministic because every chunk uses the same segment count.
-    const waterSegments = segments;
+    // Water needs less detail than terrain. Shoreline intersections still
+    // use bisection against the same height field, retaining a precise coast.
+    const waterSegments = Math.max(36, Math.floor(segments / 2));
     // Clip each water-grid triangle against the actual generated sea-level
     // contour. Edge crossings are located by bisection against sampleHeight,
     // rather than linearly interpolating a coarse signed-depth attribute.
@@ -686,14 +697,8 @@ export class SphericalTerrainGenerator {
     waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
     waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
-    const waterMesh = new THREE.Mesh(waterGeometry, null);
-    waterMesh.name = 'CORE_Water_LegacyGeometry_' + chunkX + '_' + chunkZ;
-    waterMesh.visible = false;
-    waterMesh.position.set(chunkX * width, 0, chunkZ * width);
-    waterMesh.renderOrder = 2;
-    waterMesh.frustumCulled = false;
-    this.environmentGroup.add(waterMesh);
-    this.waterMeshes.add(waterMesh);
+    // Clipped water geometry is retained as chunk data, not a separate scene mesh.
+    const waterMesh = null;
     terrain.name = chunkX === 0 && chunkZ === 0 ? 'CORE_Terrain' : 'CORE_Terrain_' + chunkX + '_' + chunkZ;
     terrain.position.set(chunkX * width, 0, chunkZ * width);
     terrain.receiveShadow = terrain.castShadow = true;
@@ -712,30 +717,19 @@ export class SphericalTerrainGenerator {
   rebuildNearWaterSurface() {
     if (!this.environmentGroup) return;
 
-    // Assemble every active water region (streamed terrain and distant LOD)
-    // into one surface. A single Water instance means one planar-reflection
-    // pass rather than one reflection pass per chunk or horizon ring.
+    // Planar reflections are valid only over a local patch. Limit the addon to
+    // the 3x3 chunk area around the player; distant rings use a cheap opaque
+    // material and do not enter the planar-reflection pass.
     const sources = [];
-    if (!this.debugNoNearWaterMesh) for (const [key, chunk] of this.chunks) {
-      if (!this.requiredChunkKeys.has(key) || !chunk.waterGeometry?.attributes?.position?.count) continue;
-      const [x, z] = key.split(',').map(Number);
-      sources.push({ geometry: chunk.waterGeometry, offsetX: x * this.chunkWidth, offsetZ: z * this.chunkWidth });
-    }
-
-    const activeLodGroups = this.pendingDistantPreviousGroups.length
-      ? this.pendingDistantPreviousGroups
-      : this.lodGroups;
-    if (!this.debugNoLodWaterMesh) for (const group of activeLodGroups) {
-      if (!group?.visible || group.parent !== this.environmentGroup) continue;
-      group.traverse(object => {
-        if (!object.isMesh || !object.name.endsWith('_Water_LegacyGeometry')) return;
-        if (!object.geometry?.attributes?.position?.count) return;
-        sources.push({
-          geometry: object.geometry,
-          offsetX: group.position.x,
-          offsetZ: group.position.z
-        });
-      });
+    if (!this.debugNoNearWaterMesh) {
+      for (let z = this.centerChunkZ - 1; z <= this.centerChunkZ + 1; z++) {
+        for (let x = this.centerChunkX - 1; x <= this.centerChunkX + 1; x++) {
+          const key = x + ',' + z;
+          const chunk = this.chunks.get(key);
+          if (!this.requiredChunkKeys.has(key) || !chunk?.waterGeometry?.attributes?.position?.count) continue;
+          sources.push({ geometry: chunk.waterGeometry, offsetX: x * this.chunkWidth, offsetZ: z * this.chunkWidth });
+        }
+      }
     }
 
     const totalVertices = sources.reduce((sum, source) =>
@@ -750,6 +744,10 @@ export class SphericalTerrainGenerator {
       return;
     }
 
+    // Water.js expects local XY geometry with a +Z normal, rotated -PI/2
+    // into world +Y. Source shoreline geometry is XZ with downward winding:
+    // map world Z to local -Y and reverse each triangle. Flattening the
+    // curvature is safe over this tightly bounded 3x3 (3.6 km) patch.
     const positions = new Float32Array(totalVertices * 3);
     const indices = [];
     let vertexOffset = 0;
@@ -759,13 +757,16 @@ export class SphericalTerrainGenerator {
       for (let i = 0; i < attribute.count; i++) {
         const target = base + i * 3;
         positions[target] = attribute.getX(i) + offsetX;
-        positions[target + 1] = attribute.getY(i);
-        positions[target + 2] = attribute.getZ(i) + offsetZ;
+        positions[target + 1] = -(attribute.getZ(i) + offsetZ);
+        positions[target + 2] = 0;
       }
       if (source.index) {
-        for (const index of source.index.array) indices.push(index + vertexOffset);
-      } else {
-        for (let i = 0; i < attribute.count; i++) indices.push(vertexOffset + i);
+        const sourceIndices = source.index.array;
+        for (let i = 0; i < sourceIndices.length; i += 3) {
+          indices.push(sourceIndices[i] + vertexOffset,
+            sourceIndices[i + 2] + vertexOffset,
+            sourceIndices[i + 1] + vertexOffset);
+        }
       }
       vertexOffset += attribute.count;
     }
@@ -805,10 +806,11 @@ export class SphericalTerrainGenerator {
       distortionScale: 3.2,
       fog: Boolean(this.scene.fog)
     });
-    water.name = 'CORE_ThreeJS_Water_Addon_AllRegions';
+    water.name = 'CORE_ThreeJS_Water_Addon_Local';
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 0.12;
     water.renderOrder = 2;
     water.frustumCulled = false;
-    water.visible = true;
 
     if (this.nearWaterSurface) {
       this.environmentGroup.remove(this.nearWaterSurface);
@@ -948,10 +950,10 @@ export class SphericalTerrainGenerator {
     const chunk = this.chunks.get(key);
     if (!chunk) return false;
     this.environmentGroup.remove(chunk.mesh);
-    this.environmentGroup.remove(chunk.waterMesh);
+    if (chunk.waterMesh) this.environmentGroup.remove(chunk.waterMesh);
     const [chunkX, chunkZ] = key.split(',').map(Number);
     this.grass?.removeChunk(chunkX, chunkZ);
-    this.waterMeshes.delete(chunk.waterMesh);
+    if (chunk.waterMesh) this.waterMeshes.delete(chunk.waterMesh);
     chunk.geometry.dispose();
     chunk.waterGeometry?.dispose();
     this.chunks.delete(key);
@@ -1083,7 +1085,7 @@ export class SphericalTerrainGenerator {
     for (const waterMesh of this.waterMeshes) {
       if (waterMesh.parent === this.environmentGroup) waterMesh.visible = false;
     }
-    if (this.nearWaterSurface) this.nearWaterSurface.visible = true;
+    if (this.nearWaterSurface) this.nearWaterSurface.visible = !this.debugNoNearWaterMesh;
     // Legacy per-ring water meshes are retained only as source geometry for the merged addon surface.
 
     this.terrainGeometry = this.chunks.values().next().value?.geometry ?? null;
@@ -1107,7 +1109,9 @@ export class SphericalTerrainGenerator {
         nearWaterAddon: {
           attached: Boolean(this.nearWaterSurface?.parent === this.environmentGroup),
           visible: Boolean(this.nearWaterSurface?.visible),
-          triangles: (this.nearWaterSurface?.geometry?.index?.count ?? 0) / 3
+          chunks: Math.min(9, this.requiredChunkKeys.size),
+          triangles: (this.nearWaterSurface?.geometry?.index?.count ?? 0) / 3,
+          reflectionTarget: '256x256'
         },
         nearWaterMeshAudit: (() => {
           const count = mesh => {
@@ -1541,7 +1545,7 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-v2-half-resolution','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
     // A deterministic, animated cloud-shadow field is evaluated in the terrain
     // shader, so streamed and cached chunks receive identical moving shadows.
