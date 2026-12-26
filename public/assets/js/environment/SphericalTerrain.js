@@ -782,8 +782,8 @@ export class SphericalTerrainGenerator {
       for (let i = 0; i < sourcePositions.count; i++) {
         positions.push(
           sourcePositions.getX(i) + offsetX,
-          sourcePositions.getZ(i) + offsetZ,
-          -sourcePositions.getY(i)
+          -(sourcePositions.getZ(i) + offsetZ),
+          sourcePositions.getY(i)
         );
       }
       for (let i = 0; i < sourceIndex.count; i++) {
