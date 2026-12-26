@@ -72,6 +72,13 @@ async function initialize() {
     });
     if (!waterResponse.ok) throw new Error('Water configuration could not be loaded (HTTP ' + waterResponse.status + ').');
     const waterConfig = await waterResponse.json();
+    // Temporary visual-isolation switches. They only affect this dev page URL
+    // and never modify the saved water.json configuration.
+    const waterDebug = new URLSearchParams(window.location.search);
+    if (waterDebug.get('waterNoReflection') === '1') waterConfig.debugNoReflection = true;
+    if (waterDebug.get('waterNoFoam') === '1') waterConfig.debugNoFoam = true;
+    if (waterDebug.get('waterNoDepthColor') === '1') waterConfig.debugNoDepthColor = true;
+    if (waterDebug.get('waterNoSurfaceNoise') === '1') waterConfig.debugNoSurfaceNoise = true;
     status.textContent = 'CREATING BASIC 3D SCENE';
     let cacheEnabled=true;
     try{const saved=localStorage.getItem('core.environment.dev.chunk-cache.enabled');if(saved!==null)cacheEnabled=saved==='true';}catch{}
