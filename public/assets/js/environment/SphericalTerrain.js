@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import waterNormalsUrl from '../../../../node_modules/three/examples/textures/waternormals.jpg';
+
 
 const WATER_SHORE_OVERLAP_METRES = 0.35;
 import { GrassSystem } from './GrassSystem.js';
@@ -783,7 +783,7 @@ export class SphericalTerrainGenerator {
 
     const geometry = new THREE.PlaneGeometry(halfExtent * 2, halfExtent * 2);
     if (!this.nearWaterNormalTexture) {
-      this.nearWaterNormalTexture = new THREE.TextureLoader().load(waterNormalsUrl);
+      this.nearWaterNormalTexture = new THREE.TextureLoader().load('https://threejs.org/examples/textures/waternormals.jpg');
       this.nearWaterNormalTexture.wrapS = THREE.RepeatWrapping;
       this.nearWaterNormalTexture.wrapT = THREE.RepeatWrapping;
       this.nearWaterNormalTexture.colorSpace = THREE.NoColorSpace;
