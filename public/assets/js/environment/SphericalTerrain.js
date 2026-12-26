@@ -518,7 +518,10 @@ export class SphericalTerrainGenerator {
     this.lodWaterSurfaces.clear();
     if (this.environmentGroup) {
       this.scene.remove(this.environmentGroup);
-      this.environmentGroup.traverse(object => object.geometry?.dispose());
+      this.environmentGroup.traverse(object => {
+        if (object.isWater) object.dispose();
+        else object.geometry?.dispose();
+      });
     }
     this.terrainMaterial?.dispose();
     this.waterMeshes.clear();
@@ -1104,7 +1107,10 @@ export class SphericalTerrainGenerator {
       if (!this.pendingDistantRings.length && this.pendingDistantCenter) {
         for (const group of this.pendingDistantPreviousGroups) {
           this.environmentGroup?.remove(group);
-          group.traverse(object => object.geometry?.dispose());
+          group.traverse(object => {
+            if (object.isWater) object.dispose();
+            else object.geometry?.dispose();
+          });
         }
         for (const group of this.lodGroups) group.visible = true;
         this.pendingDistantPreviousGroups = [];
