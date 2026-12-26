@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 $moduleRoot = dirname(__DIR__, 2) . '/app/Modules/Universe/';
 require_once $moduleRoot . 'UniverseGenerator.php';
+require_once $moduleRoot . 'WorldGenerator.php';
 require_once $moduleRoot . 'CelestialSystemGenerator.php';
 
 use Core\Modules\Universe\CelestialSystemGenerator;
