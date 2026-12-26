@@ -115,6 +115,8 @@ final class PlanetaryGeographyGenerator
                 elseif ($terrain === 'mountains') $features[] = 'mountains';
                 elseif ($terrain === 'hills') $features[] = 'hills';
                 else $features[] = 'plains';
+                $isStarterIsland = $starterIsland !== null && !$isWater;
+                if ($isStarterIsland) $features[] = 'starter_island';
 
                 $elevation = match ($terrain) {
                     'water' => -0.15,
@@ -130,7 +132,7 @@ final class PlanetaryGeographyGenerator
                     'terrain' => $terrain,
                     'features' => $features,
                     'water' => $isWater,
-                    'starter_island' => $starterIsland !== null && !$isWater,
+                    'starter_island' => $isStarterIsland,
                     'elevation_index' => round($elevation, 3),
                     'seed_fingerprint' => substr(hash('sha256', $rootSeed . ':hex:' . $key), 0, 12),
                 ];
