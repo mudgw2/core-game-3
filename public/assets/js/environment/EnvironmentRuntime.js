@@ -1636,6 +1636,8 @@ export class EnvironmentRuntime {
       'Frame time: ' + averageMs.toFixed(2) + ' ms avg / ' + p95Ms.toFixed(2) + ' ms p95',
       'Draw calls: ' + info.render.calls,
       'Triangles: ' + info.render.triangles,
+      'Terrain triangle breakdown: ' + JSON.stringify(this.terrain.metrics?.triangleBreakdown ?? null),
+      'Terrain stream state: ' + JSON.stringify({ center: [this.terrain.centerChunkX, this.terrain.centerChunkZ], pending: this.terrain.pendingStreamTasks, pendingDistantRings: this.terrain.pendingDistantRings?.length ?? 0 }),
       'Geometries: ' + info.memory.geometries,
       'Textures: ' + info.memory.textures,
       'Last chunk stream: ' + this.terrain.lastStreamBuildMs.toFixed(2) + ' ms',
