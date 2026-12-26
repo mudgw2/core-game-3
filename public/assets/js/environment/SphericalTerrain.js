@@ -402,10 +402,52 @@ export class SphericalTerrainGenerator {
     waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
     if (!this.lodWaterMaterial) {
-      this.lodWaterMaterial = new THREE.MeshBasicMaterial({
-        color: 0x075071, side: THREE.DoubleSide, depthWrite: true,
-        transparent: false, toneMapped: true
+      // Distant water keeps the same deep-teal palette and moving wave
+      // character as the near Water addon, without a planar reflection pass.
+      // The old flat MeshBasicMaterial made a hard visual seam at the LOD edge.
+      this.lodWaterMaterial = new THREE.MeshStandardMaterial({
+        color: 0x075071,
+        roughness: 0.24,
+        metalness: 0.08,
+        side: THREE.DoubleSide,
+        depthWrite: true,
+        transparent: false,
+        toneMapped: true
       });
+      this.lodWaterMaterial.userData.coreLodWaterUniforms = {
+        uCoreLodWaterTime: { value: 0 }
+      };
+      this.lodWaterMaterial.onBeforeCompile = shader => {
+        shader.uniforms.uCoreLodWaterTime = this.lodWaterMaterial.userData.coreLodWaterUniforms.uCoreLodWaterTime;
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <common>',
+          '#include <common>\\nvarying vec3 vCoreLodWaterWorldPosition;'
+        ).replace(
+          '#include <worldpos_vertex>',
+          '#include <worldpos_vertex>\\nvCoreLodWaterWorldPosition = worldPosition.xyz;'
+        );
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <common>',
+          '#include <common>\\nvarying vec3 vCoreLodWaterWorldPosition;\\nuniform float uCoreLodWaterTime;'
+        ).replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          vec2 waterUv = vCoreLodWaterWorldPosition.xz * 0.00115;
+          float waveA = sin(dot(waterUv, vec2(0.82, 0.57)) + uCoreLodWaterTime * 0.72);
+          float waveB = sin(dot(waterUv, vec2(-0.31, 0.95)) - uCoreLodWaterTime * 0.48);
+          float waveC = sin(dot(waterUv, vec2(1.37, -0.22)) + uCoreLodWaterTime * 0.31);
+          float wave = waveA * 0.48 + waveB * 0.34 + waveC * 0.18;
+          float crest = smoothstep(0.48, 0.94, wave);
+          float trough = smoothstep(-0.95, -0.2, -wave);
+          vec3 deepWater = vec3(0.012, 0.105, 0.145);
+          vec3 litWater = vec3(0.035, 0.235, 0.285);
+          diffuseColor.rgb *= mix(0.82, 1.12, smoothstep(-0.9, 0.9, wave));
+          diffuseColor.rgb = mix(diffuseColor.rgb, litWater, crest * 0.22);
+          diffuseColor.rgb *= 1.0 - trough * 0.08;
+          diffuseColor.rgb = mix(deepWater, diffuseColor.rgb, 0.78);`
+        );
+      };
+      this.lodWaterMaterial.customProgramCacheKey = () => 'core-lod-water-waves-v1';
     }
     const waterMesh = new THREE.Mesh(waterGeometry, this.lodWaterMaterial);
     waterMesh.name = name + '_Water_LOD';
@@ -1686,9 +1728,16 @@ export class SphericalTerrainGenerator {
 
   update(timeSeconds) {
     this.grass?.update(timeSeconds);
+    const time = Number(timeSeconds) || 0;
     if (this.waterMaterial?.uniforms?.uTime) {
-      this.waterMaterial.uniforms.uTime.value = Number(timeSeconds) || 0;
+      this.waterMaterial.uniforms.uTime.value = time;
     }
+    // Three.js Water exposes its animation clock as a material uniform.
+    if (this.nearWaterSurface?.material?.uniforms?.time) {
+      this.nearWaterSurface.material.uniforms.time.value = time;
+    }
+    const lodTime = this.lodWaterMaterial?.userData?.coreLodWaterUniforms?.uCoreLodWaterTime;
+    if (lodTime) lodTime.value = time;
   }
 
   setWireframe(enabled) {
