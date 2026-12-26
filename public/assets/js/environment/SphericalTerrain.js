@@ -966,6 +966,27 @@ export class SphericalTerrainGenerator {
       this.metrics.triangleBreakdown = {
         nearTerrain: chunks.reduce((n, c) => n + c.geometry.index.count / 3, 0),
         nearWater: chunks.reduce((n, c) => n + c.waterTriangles, 0),
+        nearWaterMeshAudit: (() => {
+          const count = mesh => {
+            const g = mesh?.geometry;
+            return g ? (g.index?.count ?? g.attributes.position?.count ?? 0) / 3 : 0;
+          };
+          const meshes = [...this.waterMeshes].filter(m => m.parent === this.environmentGroup);
+          const required = new Set(chunks.filter(c => this.requiredChunkKeys.has(c.key)).map(c => c.waterMesh));
+          const rows = meshes.map(m => ({
+            name: m.name, triangles: count(m), required: required.has(m),
+            visible: m.visible && m.material?.visible !== false
+          }));
+          return {
+            attached: rows.length,
+            required: rows.filter(r => r.required).length,
+            extra: rows.filter(r => !r.required).length,
+            attachedTriangles: rows.reduce((n, r) => n + r.triangles, 0),
+            visibleTriangles: rows.filter(r => r.visible).reduce((n, r) => n + r.triangles, 0),
+            cachedTriangles: chunks.reduce((n, c) => n + c.waterTriangles, 0),
+            largest: rows.sort((a, b) => b.triangles - a.triangles).slice(0, 5)
+          };
+        })(),
         distantRings: this.lodMetrics?.ringBreakdown ?? []
       };
       this.metrics.loadedChunks = chunks.length;
