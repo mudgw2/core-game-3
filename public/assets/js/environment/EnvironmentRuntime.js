@@ -1650,6 +1650,12 @@ export class EnvironmentRuntime {
       'Terrain triangle breakdown: ' + JSON.stringify(this.terrain.metrics?.triangleBreakdown ?? null),
       'Terrain mesh visibility: ' + JSON.stringify(this.terrain.metrics?.streamVisibility ?? null),
       'Terrain stream state: ' + JSON.stringify({ center: [this.terrain.centerChunkX, this.terrain.centerChunkZ], pending: this.terrain.pendingStreamTasks, pendingDistantRings: this.terrain.pendingDistantRings?.length ?? 0 }),
+      'Terrain stream diagnostics: ' + JSON.stringify((() => {
+        const diagnostics = this.terrain.streamDiagnostics ?? {};
+        const recent = Array.isArray(diagnostics.recent) ? diagnostics.recent : [];
+        const slowest = [...recent].sort((a, b) => (Number(b.totalMs) || 0) - (Number(a.totalMs) || 0)).slice(0, 12);
+        return { last: diagnostics.last ?? null, maximum: diagnostics.maximum ?? {}, recentCount: recent.length, slowest };
+      })()),
       'Geometries: ' + info.memory.geometries,
       'Textures: ' + info.memory.textures,
       'Last chunk stream: ' + this.terrain.lastStreamBuildMs.toFixed(2) + ' ms',
