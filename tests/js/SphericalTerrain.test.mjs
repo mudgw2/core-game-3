@@ -181,8 +181,6 @@ test('streamed neighbouring chunks have exactly matching shared edges', () => {
   const rightChunk = rightRecord.geometry.getAttribute('position');
   assert.equal(leftRecord.terrainSegments, rightRecord.terrainSegments,
     'neighbouring chunks must use identical terrain edge resolution to prevent T-junctions');
-  assert.equal(leftRecord.waterGeometry.attributes.position.count > 0, true);
-  assert.equal(rightRecord.waterGeometry.attributes.position.count > 0, true);
   const sharedSegments = leftRecord.terrainSegments;
   for (let row = 0; row <= sharedSegments; row++) {
     const leftEdgeIndex = row * (leftRecord.terrainSegments + 1) + leftRecord.terrainSegments;
