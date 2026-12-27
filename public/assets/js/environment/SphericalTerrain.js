@@ -359,34 +359,8 @@ export class SphericalTerrainGenerator {
     // Keep the replacement set hidden until all rings are ready.
     group.visible = !this.pendingDistantCenter;
     group.position.set(centerX, 0, centerZ);
-    // Extend each perimeter edge downward so tiny precision/LOD gaps cannot
-    // expose the background between neighboring terrain surfaces. Internal
-    // chunk skirts remain beneath the shared surface and do not alter its shape.
-    const edgeIndices = [];
-    for (let i = 0; i <= terrainSegments; i++) edgeIndices.push(i);
-    for (let i = 0; i <= terrainSegments; i++) edgeIndices.push(i * (terrainSegments + 1) + terrainSegments);
-    for (let i = terrainSegments; i >= 0; i--) edgeIndices.push(terrainSegments * (terrainSegments + 1) + i);
-    for (let i = terrainSegments; i >= 0; i--) edgeIndices.push(i * (terrainSegments + 1));
-    let skirtOffset = gridVertexCount;
-    for (const edge of edgeIndices) {
-      const source = edge * 3;
-      const target = skirtOffset * 3;
-      positions[target] = positions[source];
-      positions[target + 1] = positions[source + 1] - 80;
-      positions[target + 2] = positions[source + 2];
-      colors[target] = colors[source];
-      colors[target + 1] = colors[source + 1];
-      colors[target + 2] = colors[source + 2];
-      skirtOffset++;
-    }
-    for (let edge = 0; edge < edgeIndices.length; edge++) {
-      const next = (edge + 1) % edgeIndices.length;
-      const topA = edgeIndices[edge];
-      const topB = edgeIndices[next];
-      const bottomA = gridVertexCount + edge;
-      const bottomB = gridVertexCount + next;
-      indices.push(topA, topB, bottomA, topB, bottomB, bottomA);
-    }
+    // Distant rings remain a simple terrain grid; chunk skirts are generated
+    // only by buildChunk, where the chunk grid dimensions are in scope.
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -1012,9 +986,9 @@ export class SphericalTerrainGenerator {
       const addonWaterTriangles = this.nearWaterSurface?.geometry?.index?.count
         ? this.nearWaterSurface.geometry.index.count / 3 : 0;
       const lodWaterVertices = (this.lodMetrics?.ringBreakdown ?? [])
-        .reduce((n, ring) => n + ring.waterVertices, 0);
+        .reduce((n, ring) => n + (ring?.waterVertices ?? 0), 0);
       const lodWaterTriangles = (this.lodMetrics?.ringBreakdown ?? [])
-        .reduce((n, ring) => n + ring.waterTriangles, 0);
+        .reduce((n, ring) => n + (ring?.waterTriangles ?? 0), 0);
       this.metrics.vertices = chunks.reduce((total, chunk) =>
         total + chunk.geometry.attributes.position.count, 0)
         + addonWaterVertices + (this.lodMetrics?.vertices ?? 0) + lodWaterVertices;
