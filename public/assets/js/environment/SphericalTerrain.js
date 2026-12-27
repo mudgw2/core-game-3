@@ -105,6 +105,7 @@ export class SphericalTerrainGenerator {
     this.coverageChunks = new Map();
     this.pendingDistantCenter = null;
     this.pendingDistantRings = [];
+    this.distantRingJob = null;
     this.pendingDistantPreviousGroups = [];
   }
 
@@ -340,7 +341,14 @@ export class SphericalTerrainGenerator {
     this.lodCenterX = this.lodCenterZ = null;
   }
 
-  createDistantRing(centerX, centerZ, innerExtent, outerExtent, segments, name) {
+  createDistantRing(...args) {
+    const job = this.buildDistantRing(...args);
+    let step;
+    do { step = job.next(); } while (!step.done);
+    return step.value;
+  }
+
+  *buildDistantRing(centerX, centerZ, innerExtent, outerExtent, segments, name) {
     const width = outerExtent * 2;
     const step = width / segments;
     const count = (segments + 1) * (segments + 1);
@@ -353,6 +361,7 @@ export class SphericalTerrainGenerator {
     const half = outerExtent;
     const grid = Array.from({ length: segments + 1 }, () => new Array(segments + 1));
     for (let row = 0; row <= segments; row++) {
+      if (row % 4 === 0) yield;
       const localZ = -half + row * step;
       const worldZ = centerZ + localZ;
       for (let col = 0; col <= segments; col++) {
@@ -381,6 +390,7 @@ export class SphericalTerrainGenerator {
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     for (let row = 0; row < segments; row++) {
+      if (row % 4 === 0) yield;
       const localZ = -half + (row + 0.5) * step;
       for (let col = 0; col < segments; col++) {
         const localX = -half + (col + 0.5) * step;
@@ -435,6 +445,7 @@ export class SphericalTerrainGenerator {
       for (let i = 1; i < clipped.length - 1; i++) waterIndices.push(base, base + i, base + i + 1);
     };
     for (let row = 0; row < segments; row++) {
+      if (row % 4 === 0) yield;
       const localZ = -half + (row + 0.5) * step;
       for (let col = 0; col < segments; col++) {
         const localX = -half + (col + 0.5) * step;
@@ -529,6 +540,8 @@ export class SphericalTerrainGenerator {
     this.requiredChunkKeys.clear();
     this.pendingDistantCenter = null;
     this.pendingDistantRings = [];
+    this.distantRingJob = null;
+    this.pendingDistantPreviousGroups = [];
     this.lodGroups = [];
     this.lodCenterX = this.lodCenterZ = null;
     this.mesh = this.environmentGroup = this.terrainGeometry = this.terrainMaterial = this.waterMaterial = this.referenceGroup = null;
@@ -1063,7 +1076,7 @@ export class SphericalTerrainGenerator {
     // Rebuild the distant horizon only after nearby chunk work has settled.
     // Each LOD ring is also generated on its own frame to avoid a large rebuild spike.
     if (!changed && requiredReady && performance.now() < streamDeadline && !this.pendingRemovalKeys.length) {
-      if (this.pendingDistantCenter && !this.pendingDistantRings.length) {
+      if (this.pendingDistantCenter && !this.pendingDistantRings.length && !this.distantRingJob && !this.pendingDistantPreviousGroups.length) {
         // Build replacement horizon rings alongside the old set. The old
         // horizon remains visible until every replacement ring is ready.
         this.pendingDistantPreviousGroups = this.lodGroups;
@@ -1079,23 +1092,35 @@ export class SphericalTerrainGenerator {
           { inner: 96000, outer: 160000, segments: 192, name: 'CORE_LOD_04_96_160KM' }
         ];
       }
-      if (this.pendingDistantRings.length) {
+      if (!this.distantRingJob && this.pendingDistantRings.length) {
         const ring = this.pendingDistantRings.shift();
+        this.distantRingJob = {
+          ring,
+          iterator: this.buildDistantRing(this.lodCenterX, this.lodCenterZ,
+            ring.inner, ring.outer, ring.segments, ring.name)
+        };
+      }
+      if (this.distantRingJob) {
+        const { ring, iterator } = this.distantRingJob;
         const ringStarted = performance.now();
-        const result = this.createDistantRing(
-          this.lodCenterX, this.lodCenterZ,
-          ring.inner, ring.outer, ring.segments, ring.name
-        );
+        const deadline = Math.min(streamDeadline, ringStarted + 4);
+        let step;
+        do { step = iterator.next(); }
+        while (!step.done && performance.now() < deadline);
         timing.ringMs = performance.now() - ringStarted;
         timing.ring = ring.name;
-        (this.lodMetrics.ringBreakdown ??= []).push(result);
-        this.lodMetrics.rings++;
-        this.lodMetrics.vertices += result.vertices;
-        this.lodMetrics.triangles += result.triangles;
-        this.lodMetrics.maximumDistanceMetres = ring.outer;
         changed = true;
+        if (step.done) {
+          const result = step.value;
+          this.distantRingJob = null;
+          (this.lodMetrics.ringBreakdown ??= []).push(result);
+          this.lodMetrics.rings++;
+          this.lodMetrics.vertices += result.vertices;
+          this.lodMetrics.triangles += result.triangles;
+          this.lodMetrics.maximumDistanceMetres = ring.outer;
+        }
       }
-      if (!this.pendingDistantRings.length && this.pendingDistantCenter) {
+      if (!this.pendingDistantRings.length && !this.distantRingJob && this.pendingDistantCenter) {
         for (const group of this.pendingDistantPreviousGroups) {
           this.environmentGroup?.remove(group);
           group.traverse(object => {
