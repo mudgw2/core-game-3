@@ -566,7 +566,7 @@ export class SphericalTerrainGenerator {
     this.environmentGroup.add(terrain);
     this.chunks.set(chunkX + ',' + chunkZ, {
       mesh: terrain, geometry, waterMesh, waterGeometry, minElevation, maxElevation,
-      waterVertices: waterVertexCount, waterTriangles: waterIndices.length / 3, coastalChunk,
+      waterVertices: waterVertexCount, waterTriangles: 0, coastalChunk,
       terrainSegments, minRawHeight, maxRawHeight
     });
     if (chunkX === this.centerChunkX && chunkZ === this.centerChunkZ) {
