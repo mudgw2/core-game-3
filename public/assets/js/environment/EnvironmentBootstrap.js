@@ -85,7 +85,7 @@ function displayWorld(data) {
   engine.textContent = 'RENDERER: CESIUMJS · GLOBE ACTIVE';
   byId('renderer-status').textContent =
     'CesiumJS globe initialized. ' + rendererStatus.radiusKm.toLocaleString()
-    + ' km spherical ellipsoid. Tiled geography preview active; elevation, atmosphere and water geometry are not enabled.';
+    + ' km spherical ellipsoid. CORE seeded fractal terrain and authored elevation features active; atmosphere and water geometry remain deferred.';
   errorPanel.hidden = true;
 
   window.CORE_PLANETARY_PROTOTYPE = {
