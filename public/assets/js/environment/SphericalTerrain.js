@@ -327,9 +327,11 @@ export class SphericalTerrainGenerator {
     const hazeColor = new THREE.Color(0xaec7d2);
     const color = new THREE.Color();
     const half = outerExtent;
-    const grid = Array.from({ length: segments + 1 }, () => new Array(segments + 1));
+    // No per-vertex object grid is needed: ring vertices are written directly
+    // into typed arrays, avoiding tens of thousands of short-lived allocations.
     for (let row = 0; row <= segments; row++) {
-      if (row % 4 === 0) yield;
+      // Yield one row at a time so the 4 ms ring budget is checked frequently.
+      if (row > 0) yield;
       const localZ = -half + row * step;
       const worldZ = centerZ + localZ;
       for (let col = 0; col <= segments; col++) {
@@ -346,7 +348,7 @@ export class SphericalTerrainGenerator {
         colors[index * 3] = color.r;
         colors[index * 3 + 1] = color.g;
         colors[index * 3 + 2] = color.b;
-        grid[row][col] = { x: localX, z: localZ, height: rawHeight };
+
       }
     }
     const group = new THREE.Group();
@@ -358,7 +360,8 @@ export class SphericalTerrainGenerator {
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     for (let row = 0; row < segments; row++) {
-      if (row % 4 === 0) yield;
+      // Yield one row at a time so the 4 ms ring budget is checked frequently.
+      if (row > 0) yield;
       const localZ = -half + (row + 0.5) * step;
       for (let col = 0; col < segments; col++) {
         const localX = -half + (col + 0.5) * step;
