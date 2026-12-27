@@ -37,7 +37,8 @@ export class SphericalTerrainGenerator {
     this.waterMeshes = new Set();
     this.debugNoNearWaterMesh = false;
     this.debugNoLodWaterMesh = false;
-    this.waterEnabled = true;
+    this.waterEnabled = false;
+    this.waterDisabledForDiagnostic = true;
     this.grass = null;
     this.resourceGenerator = new PlanetaryResourceGenerator();
     this.resourceProfile = null;
@@ -197,8 +198,7 @@ export class SphericalTerrainGenerator {
       // Worlds without a supported ordinary-vegetation profile remain
       // mineral: moisture changes soil/salt tones, never generic green cover.
       const code = atmosphere;
-      const mineralNoise = this.noise(worldX / 18000, worldZ / 18000, 0x71a9);
-      const strataNoise = this.noise(worldX / 5200, worldZ / 5200, 0x29d3);
+      const mineralNoise = this.noise(worldX / 18000, worldZ / 18000, 0x71a9);      const strataNoise = this.noise(worldX / 5200, worldZ / 5200, 0x29d3);
       // Mineral worlds get distinct seeded geological palettes rather than a
       // single grey-brown fallback. These are surface lithologies, not biomes.
       // Atmosphere classes now select visibly different surface lithologies.
@@ -373,80 +373,11 @@ export class SphericalTerrainGenerator {
     mesh.receiveShadow = false;
     group.add(mesh);
 
-    // Clip each distant-ring water triangle to the sampled sea-level contour.
-    // Terrain grid resolution is unchanged; only submerged triangle portions
-    // are emitted, with crossings solved against the procedural height field.
-    const waterPositions = [], waterDepths = [], waterIndices = [];
-    // The distant terrain is already represented by triangles joining these
-    // sampled grid vertices. Intersect the waterline with that same linear
-    // triangle surface instead of re-sampling the procedural height field 14
-    // times per shoreline edge. This preserves the rendered shoreline contour
-    // of the LOD mesh while avoiding tens of thousands of expensive noise calls.
-    const intersection = (a, b) => {
-      const denominator = b.height - a.height;
-      const t = Math.abs(denominator) > 1e-9
-        ? THREE.MathUtils.clamp((WATER_SHORE_OVERLAP_METRES - a.height) / denominator, 0, 1)
-        : 0.5;
-      return {
-        x: THREE.MathUtils.lerp(a.x, b.x, t),
-        z: THREE.MathUtils.lerp(a.z, b.z, t),
-        height: WATER_SHORE_OVERLAP_METRES
-      };
-    };
-    const clipTriangle = triangle => {
-      const clipped = [];
-      for (let i = 0; i < 3; i++) {
-        const current = triangle[i], next = triangle[(i + 1) % 3];
-        const currentWet = current.height <= WATER_SHORE_OVERLAP_METRES, nextWet = next.height <= WATER_SHORE_OVERLAP_METRES;
-        if (currentWet) clipped.push(current);
-        if (currentWet !== nextWet) clipped.push(intersection(current, next));
-      }
-      if (clipped.length < 3) return;
-      const base = waterDepths.length;
-      for (const v of clipped) {
-        const wx = centerX + v.x, wz = centerZ + v.z;
-        const curvature = (wx * wx + wz * wz) / (2 * this.planetRadiusMetres);
-        waterPositions.push(v.x, -curvature + 0.12, v.z);
-        waterDepths.push(Math.max(0, -v.height));
-      }
-      for (let i = 1; i < clipped.length - 1; i++) waterIndices.push(base, base + i, base + i + 1);
-    };
-    for (let row = 0; row < segments; row++) {
-      if (row % 4 === 0) yield;
-      const localZ = -half + (row + 0.5) * step;
-      for (let col = 0; col < segments; col++) {
-        const localX = -half + (col + 0.5) * step;
-        if (Math.abs(localX) < innerExtent && Math.abs(localZ) < innerExtent) continue;
-        const a = grid[row][col], b = grid[row][col + 1];
-        const c = grid[row + 1][col], d = grid[row + 1][col + 1];
-        clipTriangle([a, c, b]);
-        clipTriangle([b, c, d]);
-      }
-    }
-    const waterGeometry = new THREE.BufferGeometry();
-    waterGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(waterPositions), 3));
-    waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(waterDepths.length).fill(1), 1));
-    waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
-    waterGeometry.setIndex(waterIndices);
-    waterGeometry.computeVertexNormals();
-    // Distant water is a single inexpensive shared material. The planar
-    // reflector is reserved for the near-field surface, not each curved ring.
-    if (!this.lodWaterMaterial) {
-      this.lodWaterMaterial = new THREE.MeshBasicMaterial({
-        color: 0x075071, side: THREE.DoubleSide, depthWrite: true
-      });
-    }
-    const waterMesh = new THREE.Mesh(waterGeometry, this.lodWaterMaterial);
-    waterMesh.name = name + '_Water_Distant';
-    waterMesh.userData.coreWaterSurface = true;
-    waterMesh.visible = this.waterEnabled && !this.debugNoLodWaterMesh;
-    waterMesh.renderOrder = 2;
-    waterMesh.frustumCulled = false;
-    this.lodWaterSurfaces.add(waterMesh);
-    group.add(waterMesh);
+    // Diagnostic mode: distant rings contain terrain only; no water grid,
+    // shoreline clipping, water buffers, or water draw calls are created.
     this.environmentGroup.add(group);
     this.lodGroups.push(group);
-    return { vertices: count, triangles: indices.length / 3, waterTriangles: waterIndices.length / 3, waterVertices: waterDepths.length, name };
+    return { vertices: count, triangles: indices.length / 3, waterTriangles: 0, waterVertices: 0, name };
   }
   updateDistantRings(centerX, centerZ) {
     if (centerX === this.lodCenterX && centerZ === this.lodCenterZ) return;
@@ -520,12 +451,12 @@ export class SphericalTerrainGenerator {
     const c=this.chunks.get(x+','+z);if(!c)return null;
     const attr=a=>a?new a.array.constructor(a.array):null;
     const geom=g=>({position:attr(g.getAttribute('position')),color:attr(g.getAttribute('color')),alpha:attr(g.getAttribute('alpha')),depth:attr(g.getAttribute('depth')),normal:attr(g.getAttribute('normal')),index:g.index?new g.index.array.constructor(g.index.array):null});
-    return {terrain:geom(c.geometry),water:geom(c.waterGeometry),m:{minElevation:c.minElevation,maxElevation:c.maxElevation,waterVertices:c.waterVertices,waterTriangles:c.waterTriangles,coastalChunk:c.coastalChunk,terrainSegments:c.terrainSegments,minRawHeight:c.minRawHeight,maxRawHeight:c.maxRawHeight}};
+    return {terrain:geom(c.geometry),water:null,m:{minElevation:c.minElevation,maxElevation:c.maxElevation,waterVertices:c.waterVertices,waterTriangles:c.waterTriangles,coastalChunk:c.coastalChunk,terrainSegments:c.terrainSegments,minRawHeight:c.minRawHeight,maxRawHeight:c.maxRawHeight}};
   }
   restoreChunk(x,z,p){
-    if(!p?.terrain?.position||!p?.water?.position||!p.m)return false;
+    if(!p?.terrain?.position||!p.m)return false;
     const make=d=>{const g=new THREE.BufferGeometry();for(const n of ['position','color','alpha','depth','normal'])if(d[n])g.setAttribute(n,new THREE.BufferAttribute(d[n],['position','color','normal'].includes(n)?3:1));if(d.index)g.setIndex(new THREE.BufferAttribute(d.index,1));g.computeBoundingSphere();return g;};
-    const geometry=make(p.terrain),waterGeometry=make(p.water);
+    const geometry=make(p.terrain),waterGeometry=null;
     const mesh=new THREE.Mesh(geometry,this.terrainMaterial);mesh.name=x===0&&z===0?'CORE_Terrain':'CORE_Terrain_'+x+'_'+z;mesh.position.set(x*this.chunkWidth,0,z*this.chunkWidth);mesh.receiveShadow=mesh.castShadow=true;
     const waterMesh = null;
     this.environmentGroup.add(mesh);
@@ -597,8 +528,7 @@ export class SphericalTerrainGenerator {
         const rawHeight = this.sampleHeight(worldX, worldZ);
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
         const y = rawHeight - curvature;
-        positions[index * 3] = localX;
-        positions[index * 3 + 1] = y;
+        positions[index * 3] = localX;        positions[index * 3 + 1] = y;
         positions[index * 3 + 2] = localZ;
         this.setTerrainColor(rawHeight, color, palette, worldX, worldZ);
         colors[index * 3] = color.r;
@@ -624,123 +554,9 @@ export class SphericalTerrainGenerator {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
-    // Match water sampling to the terrain grid. The previous 2x water grid
-    // quadrupled shoreline-cell and triangle counts without improving visible
-    // coverage at the normal camera distance. Shared chunk-edge spacing remains
-    // deterministic because every chunk uses the same segment count.
-    // Water needs less detail than terrain. Shoreline intersections still
-    // use bisection against the same height field, retaining a precise coast.
-    const waterSegments = Math.max(36, Math.floor(segments / 2));
-    // Clip each water-grid triangle against the actual generated sea-level
-    // contour. Edge crossings are located by bisection against sampleHeight,
-    // rather than linearly interpolating a coarse signed-depth attribute.
-    // This makes the visible shoreline follow the terrain height field instead
-    // of the straight edges of the water grid.
-    const waterSide = waterSegments + 1;
-    const waterPositions = [];
-    const waterDepths = [];
-    const waterIndices = [];
-    const sampleWaterVertex = (localX, localZ) => ({
-      x: localX,
-      z: localZ,
-      height: this.sampleHeight(chunkX * width + localX, chunkZ * width + localZ)
-    });
-    const shorelineIntersection = (a, b) => {
-      let low = a, high = b;
-      for (let iteration = 0; iteration < 14; iteration++) {
-        const midX = (low.x + high.x) * 0.5;
-        const midZ = (low.z + high.z) * 0.5;
-        const mid = sampleWaterVertex(midX, midZ);
-        if ((mid.height <= WATER_SHORE_OVERLAP_METRES) === (low.height <= WATER_SHORE_OVERLAP_METRES)) low = mid;
-        else high = mid;
-      }
-      const x = (low.x + high.x) * 0.5;
-      const z = (low.z + high.z) * 0.5;
-      return { x, z, height: this.sampleHeight(chunkX * width + x, chunkZ * width + z) };
-    };
-    // Marching-squares water fill: classify each grid cell by its four
-    // corners, solve sea-level crossings on the cell edges, and triangulate
-    // wet polygons without imposing a fixed diagonal across the cell.
-
-    const grid = [];
-    for (let row = 0; row < waterSide; row++) {
-      grid.push(Array.from({ length: waterSide }, (_, col) => sampleWaterVertex(-half + col / waterSegments * width, -half + row / waterSegments * width)));
-      yield 'water';
-    }
-    const addWaterPolygon = polygon => {
-      if (polygon.length < 3) return;
-      const base = waterPositions.length / 3;
-      for (const vertex of polygon) {
-        const worldX = chunkX * width + vertex.x;
-        const worldZ = chunkZ * width + vertex.z;
-        const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
-        waterPositions.push(vertex.x, -curvature + 0.12, vertex.z);
-        waterDepths.push(Math.max(0, -vertex.height));
-      }
-      for (let i = 1; i < polygon.length - 1; i++) {
-        waterIndices.push(base, base + i, base + i + 1);
-      }
-    };
-    const cellEdgeIntersection = (a, b) => shorelineIntersection(a, b);
-    const addMarchingSquaresCell = (a, b, d, e) => {
-      // Clockwise corner order: top-left, top-right, bottom-right, bottom-left.
-      const corners = [a, b, d, e];
-      const wet = corners.map(vertex => vertex.height <= WATER_SHORE_OVERLAP_METRES);
-      const wetCount = wet.filter(Boolean).length;
-      if (wetCount === 0) return;
-      if (wetCount === 4) {
-        addWaterPolygon(corners);
-        return;
-      }
-      const crossings = corners.map((corner, index) => {
-        const next = (index + 1) % 4;
-        return wet[index] !== wet[next] ? cellEdgeIntersection(corner, corners[next]) : null;
-      });
-      const center = sampleWaterVertex(
-        (a.x + d.x) * 0.5,
-        (a.z + d.z) * 0.5
-      );
-      // Walk each contiguous run of wet corners. Opposite-corner cases are
-      // disambiguated by the sampled cell centre, producing two regions that
-      // either remain separate or meet at the centre instead of a fixed
-      // triangle diagonal.
-      const starts = [];
-      for (let i = 0; i < 4; i++) {
-        if (wet[i] && !wet[(i + 3) % 4]) starts.push(i);
-      }
-      for (const first of starts) {
-        const run = [];
-        let index = first;
-        while (wet[index] && run.length < 4) {
-          run.push(corners[index]);
-          index = (index + 1) % 4;
-        }
-        const last = (first + run.length - 1) % 4;
-        const polygon = [...run];
-        const exitCrossing = crossings[last];
-        const entryCrossing = crossings[(first + 3) % 4];
-        if (exitCrossing) polygon.push(exitCrossing);
-        if (starts.length > 1 && center.height <= WATER_SHORE_OVERLAP_METRES) polygon.push(center);
-        if (entryCrossing) polygon.push(entryCrossing);
-        addWaterPolygon(polygon);
-      }
-    };
-    for (let row = 0; row < waterSegments; row++) {
-      for (let col = 0; col < waterSegments; col++) {
-        const a = grid[row][col], b = grid[row][col + 1];
-        const d = grid[row + 1][col + 1], e = grid[row + 1][col];
-        addMarchingSquaresCell(a, b, d, e);
-      }
-      yield 'water';
-    }
-    const waterVertexCount = waterDepths.length;
-    const waterGeometry = new THREE.BufferGeometry();
-    waterGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(waterPositions), 3));
-    waterGeometry.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(waterDepths.length).fill(1), 1));
-    waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
-    waterGeometry.setIndex(waterIndices);
-    waterGeometry.computeVertexNormals();
-    // Clipped water geometry is retained as chunk data, not a separate scene mesh.
+    // Diagnostic mode: do not sample, clip, allocate, or cache near-water geometry.
+    const waterGeometry = null;
+    const waterVertexCount = 0;
     const waterMesh = null;
     terrain.name = chunkX === 0 && chunkZ === 0 ? 'CORE_Terrain' : 'CORE_Terrain_' + chunkX + '_' + chunkZ;
     terrain.position.set(chunkX * width, 0, chunkZ * width);
@@ -758,47 +574,25 @@ export class SphericalTerrainGenerator {
   }
 
   rebuildNearWaterSurface() {
-    if (!this.environmentGroup) return;
-
-    const positions = [], indices = [];
-    for (const [key, chunk] of this.chunks) {
-      const source = chunk.waterGeometry;
-      const p = source?.attributes?.position, idx = source?.index;
-      if (!p?.count || !idx?.count) continue;
-      const [x, z] = key.split(',').map(Number);
-      const offset = positions.length / 3;
-      for (let i = 0; i < p.count; i++) {
-        positions.push(p.getX(i) + x * this.chunkWidth, p.getY(i), p.getZ(i) + z * this.chunkWidth);
-      }
-      for (let i = 0; i < idx.count; i++) indices.push(idx.getX(i) + offset);
+    // Water is intentionally absent during the performance isolation test.
+    if (this.nearWaterSurface) {
+      this.environmentGroup?.remove(this.nearWaterSurface);
+      this.nearWaterSurface.geometry?.dispose();
+      this.nearWaterSurface = null;
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
-    geometry.computeBoundingSphere();
-    if (!this.lodWaterMaterial) {
-      this.lodWaterMaterial = new THREE.MeshBasicMaterial({
-        color: 0x075071, side: THREE.DoubleSide, depthWrite: true
-      });
-    }
-    // Solid opaque water: no reflector, normal map, animation or extra render pass.
-    if (!this.nearWaterSurface) {
-      this.nearWaterSurface = new THREE.Mesh(geometry, this.lodWaterMaterial);
-      this.nearWaterSurface.name = 'CORE_NearWater_Solid';
-      this.nearWaterSurface.userData.coreWaterSurface = true;
-      this.waterMaterial = this.lodWaterMaterial;
-      this.environmentGroup.add(this.nearWaterSurface);
-    } else {
-      const previous = this.nearWaterSurface.geometry;
-      this.nearWaterSurface.geometry = geometry;
-      previous.dispose();
-    }
-    this.setWaterVisible(this.waterEnabled);
+    this.waterMeshes.clear();
+    this.waterDiagnostic = {
+      enabled: false,
+      generationDisabled: true,
+      nearWaterMeshes: 0,
+      nearWaterTriangles: 0,
+      distantWaterMeshes: 0,
+      distantWaterTriangles: 0
+    };
   }
 
   reportLoadingProgress() {
-    const terrainTotal = (this.chunkRadius * 2 + 1) ** 2;
-    const ringTotal = 5;
+    const terrainTotal = (this.chunkRadius * 2 + 1) ** 2;    const ringTotal = 5;
     const grassTotal = this.grass?.enabled ? 1 : 0;
     const total = terrainTotal + ringTotal + grassTotal;
     const grassProgress = this.grass?.enabled ? (this.grass.loadProgress ?? 0) : 1;
@@ -997,8 +791,7 @@ export class SphericalTerrainGenerator {
         if (payload && this.restoreChunk(x,z,payload)) {
           this.removeCoverageChunk(key);
           this.nearWaterDirty = true;
-          changed = true;
-          workItems++;
+          changed = true;          workItems++;
           continue;
         }
         this.chunkBuildJob = { key, x, z, steps: this.buildChunkSteps(x,z) };
@@ -1162,6 +955,15 @@ export class SphericalTerrainGenerator {
         })(),
         distantRings: this.lodMetrics?.ringBreakdown ?? []
       };
+      this.metrics.waterDiagnostic = {
+        enabled: false,
+        generationDisabled: true,
+        nearWaterMeshes: 0,
+        nearWaterTriangles: 0,
+        distantWaterMeshes: 0,
+        distantWaterTriangles: 0,
+        cachedWaterGeometry: false
+      };
       this.metrics.loadedChunks = chunks.length;
       this.metrics.loadedWidthMetres = (this.chunkRadius * 2 + 1) * this.chunkWidth;
       const addonWaterVertices = this.nearWaterSurface?.geometry?.attributes?.position?.count ?? 0;
@@ -1197,8 +999,7 @@ export class SphericalTerrainGenerator {
       + this.pendingRemovalKeys.length
       + this.pendingDistantRings.length
       + (this.pendingDistantCenter ? 1 : 0)
-      + (this.cacheLoadsInFlight.size + this.cacheReadyChunks.size);
-    if (this.pendingStreamTasks === 0 && (this.nearWaterDirty || !this.nearWaterSurface)) {
+      + (this.cacheLoadsInFlight.size + this.cacheReadyChunks.size);    if (this.pendingStreamTasks === 0 && (this.nearWaterDirty || !this.nearWaterSurface)) {
       const waterStarted = performance.now();
       this.rebuildNearWaterSurface();
       timing.waterMs = performance.now() - waterStarted;
@@ -1397,8 +1198,7 @@ export class SphericalTerrainGenerator {
     const hillThreshold = number('hill_threshold', 0.58, 0, 1);
     const spawnLand = source.spawn_land && typeof source.spawn_land === 'object' ? source.spawn_land : null;
     const startingRegionSource = source.starting_region && typeof source.starting_region === 'object' ? source.starting_region : null;
-    let startingRegion = null;
-    if (startingRegionSource) {
+    let startingRegion = null;    if (startingRegionSource) {
       if (startingRegionSource.model !== 'balanced_land_ocean_v1') throw new Error('Unsupported starting-region terrain model.');
       const targetLandFraction = Number(startingRegionSource.target_land_fraction);
       const radiusKm = Number(startingRegionSource.radius_km);
@@ -1596,9 +1396,8 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-v7-three-ocean-water-addon-all-lod-rings','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
-    this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });
-    // A deterministic, animated cloud-shadow field is evaluated in the terrain
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-disabled-diagnostic-v1','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
+    this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });    // A deterministic, animated cloud-shadow field is evaluated in the terrain
     // shader, so streamed and cached chunks receive identical moving shadows.
     this.terrainMaterial.userData.cloudShadowUniforms = {
       uCloudShadowCoverage: { value: 0 },
@@ -1704,18 +1503,10 @@ export class SphericalTerrainGenerator {
     return this.metrics;
   }
 
-  setWaterVisible(enabled) {
-    this.waterEnabled = Boolean(enabled);
-    // Apply visibility at the root scene graph, not just the current LOD list:
-    // streaming can temporarily keep previous horizon groups alive while new
-    // rings are staged, and all water surfaces carry the same explicit tag.
-    this.environmentGroup?.traverse(object => {
-      if (!object.isMesh || !object.userData?.coreWaterSurface) return;
-      const isNearAddon = object === this.nearWaterSurface;
-      object.visible = this.waterEnabled && (isNearAddon
-        ? !this.debugNoNearWaterMesh
-        : !this.debugNoLodWaterMesh);
-    });
+  setWaterVisible(_enabled) {
+    // This diagnostic build deliberately ignores attempts to re-enable water.
+    this.waterEnabled = false;
+    this.rebuildNearWaterSurface();
   }
 
   update(timeSeconds) {
