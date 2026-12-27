@@ -1,0 +1,89 @@
+import {
+  Cartesian3,
+  Color,
+  Ellipsoid,
+  Globe,
+  Math as CesiumMath,
+  Viewer
+} from 'cesium';
+import 'cesium/Build/Cesium/Widgets/widgets.css';
+
+const DEFAULT_RADIUS_KM = 4000;
+
+function readRadiusKm(worldData) {
+  const world = worldData?.world ?? {};
+  const candidates = [
+    world.physical?.radius_km,
+    world.radius_km,
+    worldData?.geography?.planet?.radius_km,
+    worldData?.terrain?.world?.radius_km
+  ];
+
+  for (const value of candidates) {
+    const radius = Number(value);
+    if (Number.isFinite(radius) && radius > 0) return radius;
+  }
+
+  return DEFAULT_RADIUS_KM;
+}
+
+export function createPlanetaryCesiumRenderer(host, worldData) {
+  if (!host) throw new Error('Cesium renderer host element was not found.');
+
+  host.replaceChildren();
+  host.classList.add('cesium-render-host');
+
+  const radiusKm = readRadiusKm(worldData);
+  const radiusMeters = radiusKm * 1000;
+  const ellipsoid = new Ellipsoid(radiusMeters, radiusMeters, radiusMeters);
+
+  const viewer = new Viewer(host, {
+    animation: false,
+    baseLayer: false,
+    baseLayerPicker: false,
+    geocoder: false,
+    homeButton: false,
+    infoBox: false,
+    navigationHelpButton: false,
+    sceneModePicker: false,
+    selectionIndicator: false,
+    timeline: false,
+    fullscreenButton: false,
+    scene3DOnly: true,
+    globe: new Globe(ellipsoid),
+    skyAtmosphere: false,
+    shouldAnimate: false
+  });
+
+  viewer.scene.backgroundColor = Color.fromCssColorString('#050b10');
+  viewer.scene.globe.baseColor = Color.fromCssColorString('#273b42');
+  viewer.scene.globe.enableLighting = false;
+  viewer.scene.globe.showGroundAtmosphere = false;
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance = radiusMeters * 1.08;
+  viewer.scene.screenSpaceCameraController.maximumZoomDistance = radiusMeters * 80;
+
+  viewer.camera.setView({
+    destination: Cartesian3.fromDegrees(18, 12, radiusMeters * 3.2),
+    orientation: {
+      heading: CesiumMath.toRadians(0),
+      pitch: CesiumMath.toRadians(-18),
+      roll: 0
+    }
+  });
+
+  const state = {
+    engine: 'CesiumJS',
+    status: 'initialized',
+    radiusKm,
+    worldId: worldData?.world?.id ?? null
+  };
+
+  return {
+    viewer,
+    getStatus: () => ({ ...state }),
+    destroy() {
+      if (!viewer.isDestroyed()) viewer.destroy();
+      host.classList.remove('cesium-render-host');
+    }
+  };
+}
