@@ -11,7 +11,7 @@ $bundleReady = is_file($bundlePath);
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
   <title>CORE 3.0 — Planetary Renderer Prototype</title>
   <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css?v=20261227-02">
-  <?php if ($bundleReady): ?><script type="module" src="/core-game-3/public/assets/build/environment/planetary-prototype.js?v=20261227-01"></script><?php endif; ?>
+  <?php if ($bundleReady): ?><script type="module" src="/core-game-3/public/assets/build/environment/planetary-prototype.js?v=20261227-02"></script><?php endif; ?>
 </head>
 <body class="environment-workbench">
 <main class="prototype-shell">
