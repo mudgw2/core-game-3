@@ -83,10 +83,10 @@ export class CoreSurfaceImageryProvider {
     const mountainFrequency = Number(p.mountain_frequency ?? 7.5);
     const mountainSource = this.fractal(warped, mountainFrequency, 4, 0.48);
     const ridges = 1 - Math.abs(mountainSource);
-    const detail = this.fractal(warped, Number(p.detail_frequency ?? 48), 5, 0.48);
+    const detail = this.fractal(warped, Number(p.detail_frequency ?? 48), 7, 0.48);
 
     const hydro = Math.max(0, Math.min(1, Number(p.hydrographics_fraction ?? 0.5)));
-    const seaThreshold = (0.5 - hydro) * 1.35;
+    const seaThreshold = (hydro - 0.5) * 1.35;
     const landSignal = continental * 0.72 + regional * 0.20 + detail * 0.08;
     const land = p.surface_water_allowed === false || landSignal > seaThreshold;
 
