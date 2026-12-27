@@ -50,8 +50,8 @@ export class CoreSurfaceImageryProvider {
       mix(val(cell(q,r+1)),val(cell(q+1,r+1)),u),v);
     const cl=Math.cos(lat), x=cl*Math.cos(lon), y=Math.sin(lat), z=cl*Math.sin(lon);
     // Fixed continuous field at every tile level: zoom must not move coastlines.
-    let detail=0, amp=0.085, freq=55;
-    const octaves=8;
+    let detail=0, amp=0.085, freq=180;
+    const octaves=10;
     for(let i=0;i<octaves;i++) {
       detail+=(this.noise(x*freq+13,y*freq+7,z*freq+19)-0.5)*amp;
       freq*=2; amp*=0.52;
