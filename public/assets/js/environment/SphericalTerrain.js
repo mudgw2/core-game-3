@@ -335,6 +335,9 @@ export class SphericalTerrainGenerator {
       const localZ = -half + row * step;
       const worldZ = centerZ + localZ;
       for (let col = 0; col <= segments; col++) {
+        // Height sampling is the expensive part of ring generation. Yield
+        // within wide rows as well, so one row cannot overrun the frame budget.
+        if (col > 0 && col % 16 === 0) yield;
         const localX = -half + col * step;
         const worldX = centerX + localX;
         const index = row * (segments + 1) + col;
