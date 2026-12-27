@@ -39,7 +39,7 @@ export class CoreSurfaceImageryProvider {
     return mix(plane(iz),plane(iz+1),w);
   }
 
-  sample(lon, lat, level) {
+  field(lon, lat) {
     const gx=(lon/(2*Math.PI)+0.5)*this.columns-0.5;
     const gy=Math.max(0,Math.min(this.rows-1,(0.5-lat/Math.PI)*this.rows-0.5));
     const q=Math.floor(gx), r=Math.floor(gy), u=gx-q, v=gy-r;
@@ -56,7 +56,17 @@ export class CoreSurfaceImageryProvider {
       detail+=(this.noise(x*freq+13,y*freq+7,z*freq+19)-0.5)*amp;
       freq*=2; amp*=0.52;
     }
-    const h=base+detail;
+    return { h: base+detail, detail };
+  }
+
+  heightMeters(lon, lat, radiusMeters) {
+    const { h, detail } = this.field(lon, lat);
+    const polar = Math.max(0, Math.min(1, (Math.abs(lat) - 1.40 - detail * 0.4) / 0.04));
+    return Math.max(0, h) * radiusMeters * 0.002 + polar * radiusMeters * 0.00015;
+  }
+
+  sample(lon, lat, level) {
+    const { h, detail } = this.field(lon, lat);
     if(Math.abs(lat)>1.40+detail*0.4) return [195,207,207];
     if(h<0) return [35,77,104];
     if(h<0.025) return [133,132,104];
