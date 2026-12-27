@@ -456,6 +456,9 @@ export class SphericalTerrainGenerator {
     // heights retain planetary curvature, while the Water addon supplies the
     // animated normal map, Fresnel, sun highlights and live scene reflection.
     if (!this.nearWaterNormalTexture) this.nearWaterNormalTexture = createWaterNormalTexture();
+    // Water's local plane is XY with +Z normal. Convert the world-space
+    // XZ geometry before rotating the mesh, as for the near-water surface.
+    waterGeometry.rotateX(Math.PI / 2);
     const waterMesh = new Water(waterGeometry, {
       textureWidth: 256,
       textureHeight: 256,
