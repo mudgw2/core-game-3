@@ -72,6 +72,9 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   viewer.scene.globe.baseColor = Color.fromCssColorString('#273b42');
   viewer.scene.globe.enableLighting = false;
   viewer.scene.globe.showGroundAtmosphere = false;
+  // Allow close inspection on this custom-radius globe. Terrain collision
+  // can otherwise force the camera outward before the zoom limit is reached.
+  viewer.scene.screenSpaceCameraController.enableCollisionDetection = false;
   viewer.scene.screenSpaceCameraController.minimumZoomDistance = 10;
   viewer.scene.screenSpaceCameraController.maximumZoomDistance = radiusMeters * 80;
 
