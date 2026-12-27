@@ -1,6 +1,5 @@
 import {
   Cartesian3,
-  CameraEventType,
   CustomHeightmapTerrainProvider,
   BoundingSphere,
   HeadingPitchRange,
@@ -80,10 +79,8 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   const cameraController = viewer.scene.screenSpaceCameraController;
   cameraController.maximumZoomDistance = radiusMeters * 80;
 
-  // Left drag pans across the globe; right drag orbits; middle drag tilts.
-  cameraController.rotateEventTypes = [CameraEventType.LEFT_DRAG];
-  cameraController.lookEventTypes = [CameraEventType.RIGHT_DRAG];
-  cameraController.tiltEventTypes = [CameraEventType.MIDDLE_DRAG];
+  // Keep Cesium's native globe navigation mappings. The previous custom
+  // left/right drag overrides disabled normal globe rotation and free-look.
   cameraController.inertiaTranslate = 0.0;
   cameraController.inertiaSpin = 0.0;
   cameraController.inertiaZoom = 0.0;
