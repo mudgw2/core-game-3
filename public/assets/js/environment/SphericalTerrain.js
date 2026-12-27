@@ -99,6 +99,7 @@ export class SphericalTerrainGenerator {
     this.maxStreamBuildMs = 0;
     this.lastStreamTimestamp = 0;
     this.pendingStreamTasks = 0;
+    this.chunkBuildJob = null;
     this.pendingChunkKeys = [];
     this.pendingRemovalKeys = [];
     this.requiredChunkKeys = new Set();
@@ -592,7 +593,7 @@ export class SphericalTerrainGenerator {
       .catch(error => console.warn('Terrain cache write failed; continuing normally.', error));
   }
 
-  createChunk(chunkX, chunkZ) {
+  *buildChunkSteps(chunkX, chunkZ) {
     const segments = this.segments, width = this.chunkWidth, half = width / 2;
     let minRawHeight = Infinity, maxRawHeight = -Infinity;
     // Classify with the existing grid first, then refine the actual land mesh
@@ -606,6 +607,7 @@ export class SphericalTerrainGenerator {
         minRawHeight = Math.min(minRawHeight, rawHeight);
         maxRawHeight = Math.max(maxRawHeight, rawHeight);
       }
+      yield 'sampling';
     }
     const coastalChunk = minRawHeight < -0.25 && maxRawHeight > 0.25;
     // Every streamed chunk must use the same edge vertex spacing. Mixing
@@ -639,6 +641,7 @@ export class SphericalTerrainGenerator {
         minElevation = Math.min(minElevation, y);
         maxElevation = Math.max(maxElevation, y);
       }
+      yield 'terrain';
     }
 
     for (let row = 0; row < terrainSegments; row++) {
@@ -646,6 +649,7 @@ export class SphericalTerrainGenerator {
         const a = row * (terrainSegments + 1) + col, b = a + 1, c = a + terrainSegments + 1, d = c + 1;
         indices.push(a, c, b, b, c, d);
       }
+      yield 'indices';
     }
 
     const geometry = new THREE.BufferGeometry();
@@ -692,11 +696,11 @@ export class SphericalTerrainGenerator {
     // corners, solve sea-level crossings on the cell edges, and triangulate
     // wet polygons without imposing a fixed diagonal across the cell.
 
-    const grid = Array.from({ length: waterSide }, (_, row) =>
-      Array.from({ length: waterSide }, (_, col) =>
-        sampleWaterVertex(-half + col / waterSegments * width, -half + row / waterSegments * width)
-      )
-    );
+    const grid = [];
+    for (let row = 0; row < waterSide; row++) {
+      grid.push(Array.from({ length: waterSide }, (_, col) => sampleWaterVertex(-half + col / waterSegments * width, -half + row / waterSegments * width)));
+      yield 'water';
+    }
     const addWaterPolygon = polygon => {
       if (polygon.length < 3) return;
       const base = waterPositions.length / 3;
@@ -761,6 +765,7 @@ export class SphericalTerrainGenerator {
         const d = grid[row + 1][col + 1], e = grid[row + 1][col];
         addMarchingSquaresCell(a, b, d, e);
       }
+      yield 'water';
     }
     const waterVertexCount = waterDepths.length;
     const waterGeometry = new THREE.BufferGeometry();
@@ -1032,30 +1037,51 @@ export class SphericalTerrainGenerator {
       }
     }
     let workItems = 0;
-    while (workItems < 4 && (workItems === 0 || performance.now() < streamDeadline)) {
-      let key, payload = null;
-      if (cacheActive && this.cacheReadyChunks.size) {
-        [key, payload] = [...this.cacheReadyChunks.entries()].sort(([a], [b]) => {
-          const [ax, az] = a.split(',').map(Number), [bx, bz] = b.split(',').map(Number);
-          return (ax - centerX) ** 2 + (az - centerZ) ** 2 - (bx - centerX) ** 2 - (bz - centerZ) ** 2;
-        })[0];
-        this.cacheReadyChunks.delete(key);
-      } else if (!cacheActive && this.pendingChunkKeys.length) {
-        key = this.pendingChunkKeys.shift();
-      } else break;
-      if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)) continue;
-      const [x, z] = key.split(',').map(Number);
+    // A single resumable job keeps partial geometry off-scene until complete.
+    // Cache hits still restore synchronously; generated chunks yield by row.
+    while (workItems < 4 && performance.now() < streamDeadline) {
+      if (this.chunkBuildJob && (!this.requiredChunkKeys.has(this.chunkBuildJob.key) || this.chunks.has(this.chunkBuildJob.key))) {
+        this.chunkBuildJob = null;
+      }
+      if (!this.chunkBuildJob) {
+        let key, payload = null;
+        if (cacheActive && this.cacheReadyChunks.size) {
+          [key, payload] = [...this.cacheReadyChunks.entries()].sort(([a], [b]) => {
+            const [ax, az] = a.split(',').map(Number), [bx, bz] = b.split(',').map(Number);
+            return (ax-centerX)**2+(az-centerZ)**2-(bx-centerX)**2-(bz-centerZ)**2;
+          })[0];
+          this.cacheReadyChunks.delete(key);
+        } else if (!cacheActive && this.pendingChunkKeys.length) {
+          key = this.pendingChunkKeys.shift();
+        } else break;
+        if (!this.requiredChunkKeys.has(key) || this.chunks.has(key)) continue;
+        const [x,z] = key.split(',').map(Number);
+        if (payload && this.restoreChunk(x,z,payload)) {
+          this.removeCoverageChunk(key);
+          this.nearWaterDirty = true;
+          changed = true;
+          workItems++;
+          continue;
+        }
+        this.chunkBuildJob = { key, x, z, steps: this.buildChunkSteps(x,z) };
+      }
+      const job = this.chunkBuildJob;
       const chunkStarted = performance.now();
-      if (!(payload && this.restoreChunk(x, z, payload))) {
-        this.createChunk(x, z);
-        this.saveChunkToCache(x, z);
-        createdChunks++;
+      while (performance.now() < streamDeadline) {
+        const step = job.steps.next();
+        if (step.done) {
+          this.chunkBuildJob = null;
+          this.saveChunkToCache(job.x, job.z);
+          this.removeCoverageChunk(job.key);
+          this.nearWaterDirty = true;
+          createdChunks++;
+          changed = true;
+          workItems++;
+          break;
+        }
       }
       timing.chunksMs += performance.now() - chunkStarted;
-      this.removeCoverageChunk(key);
-      this.nearWaterDirty = true;
-      changed = true;
-      workItems++;
+      if (this.chunkBuildJob) break;
     }
 
     // Retain outgoing detailed chunks (including their water) until the
@@ -1229,7 +1255,7 @@ export class SphericalTerrainGenerator {
       this.maxStreamBuildMs = Math.max(this.maxStreamBuildMs, this.lastStreamBuildMs);
       this.lastStreamTimestamp = performance.now();
     }
-    this.pendingStreamTasks = this.pendingChunkKeys.length
+    this.pendingStreamTasks = (this.chunkBuildJob ? 1 : 0) + this.pendingChunkKeys.length
       + this.pendingRemovalKeys.length
       + this.pendingDistantRings.length
       + (this.pendingDistantCenter ? 1 : 0)
