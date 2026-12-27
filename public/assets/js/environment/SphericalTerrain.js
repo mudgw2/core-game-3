@@ -451,29 +451,15 @@ export class SphericalTerrainGenerator {
     waterGeometry.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(waterDepths), 1));
     waterGeometry.setIndex(waterIndices);
     waterGeometry.computeVertexNormals();
-    // Every distant LOD ring gets the same Three.js Water shader as the
-    // nearby ocean. These meshes share the local tangent frame; their vertex
-    // heights retain planetary curvature, while the Water addon supplies the
-    // animated normal map, Fresnel, sun highlights and live scene reflection.
-    if (!this.nearWaterNormalTexture) this.nearWaterNormalTexture = createWaterNormalTexture();
-    // Water's local plane is XY with +Z normal. Convert the world-space
-    // XZ geometry before rotating the mesh, as for the near-water surface.
-    waterGeometry.rotateX(Math.PI / 2);
-    const waterMesh = new Water(waterGeometry, {
-      textureWidth: 256,
-      textureHeight: 256,
-      waterNormals: this.nearWaterNormalTexture,
-      alpha: 1,
-      sunDirection: new THREE.Vector3(0.7, 0.7, 0),
-      sunColor: 0xffffff,
-      waterColor: 0x063b52,
-      distortionScale: 3.7,
-      size: 1,
-      fog: false,
-      side: THREE.DoubleSide
-    });
-    waterMesh.rotation.x = -Math.PI / 2;
-    waterMesh.name = name + '_Water_OceanShader';
+    // Distant water is a single inexpensive shared material. The planar
+    // reflector is reserved for the near-field surface, not each curved ring.
+    if (!this.lodWaterMaterial) {
+      this.lodWaterMaterial = new THREE.MeshBasicMaterial({
+        color: 0x075071, side: THREE.DoubleSide, depthWrite: true
+      });
+    }
+    const waterMesh = new THREE.Mesh(waterGeometry, this.lodWaterMaterial);
+    waterMesh.name = name + '_Water_Distant';
     waterMesh.userData.coreWaterSurface = true;
     waterMesh.visible = this.waterEnabled && !this.debugNoLodWaterMesh;
     waterMesh.renderOrder = 2;
