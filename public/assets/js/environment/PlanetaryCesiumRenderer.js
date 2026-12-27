@@ -81,13 +81,13 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   cameraController.maximumZoomDistance = radiusMeters * 80;
 
   // Left drag pans across the globe; right drag orbits; middle drag tilts.
-  cameraController.translateEventTypes = [CameraEventType.LEFT_DRAG];
-  cameraController.rotateEventTypes = [CameraEventType.RIGHT_DRAG];
+  cameraController.rotateEventTypes = [CameraEventType.LEFT_DRAG];
+  cameraController.lookEventTypes = [CameraEventType.RIGHT_DRAG];
   cameraController.tiltEventTypes = [CameraEventType.MIDDLE_DRAG];
-  cameraController.inertiaTranslate = 0.35;
-  cameraController.inertiaSpin = 0.75;
-  cameraController.inertiaZoom = 0.15;
-  cameraController.maximumMovementRatio = 0.08;
+  cameraController.inertiaTranslate = 0.0;
+  cameraController.inertiaSpin = 0.0;
+  cameraController.inertiaZoom = 0.0;
+  cameraController.maximumMovementRatio = 0.05;
 
   // Fit the sphere to the narrower viewport dimension, with a margin.
   const frustum = viewer.camera.frustum;
