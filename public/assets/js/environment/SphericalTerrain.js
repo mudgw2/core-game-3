@@ -522,8 +522,6 @@ export class SphericalTerrainGenerator {
     // Keep the terrain grid uniform; shoreline clipping refines water only.
     const terrainSegments = segments;
     const gridVertexCount = (terrainSegments + 1) * (terrainSegments + 1);
-    // Add downward edge skirts to close sub-pixel cracks at streamed chunk and
-    // near-LOD boundaries. The skirts reuse the exact sampled boundary vertices.
     const skirtVertexCount = (terrainSegments + 1) * 4;
     const positions = new Float32Array((gridVertexCount + skirtVertexCount) * 3);
     const colors = new Float32Array(positions.length);
@@ -561,6 +559,37 @@ export class SphericalTerrainGenerator {
         indices.push(a, c, b, b, c, d);
       }
       yield 'indices';
+    }
+
+    // Close the four chunk borders with downward skirts. Boundary samples are
+    // duplicated verbatim, so the skirt cannot alter the visible terrain top.
+    const skirtDepth = Math.max(30, this.parameters.hillHeightMetres * 0.35);
+    const edgeVertex = (edge, step) => {
+      if (edge === 0) return step;
+      if (edge === 1) return step * (terrainSegments + 1) + terrainSegments;
+      if (edge === 2) return terrainSegments * (terrainSegments + 1) + (terrainSegments - step);
+      return (terrainSegments - step) * (terrainSegments + 1);
+    };
+    let nextSkirtVertex = gridVertexCount;
+    for (let edge = 0; edge < 4; edge++) {
+      let previousTop = -1, previousLower = -1;
+      for (let step = 0; step <= terrainSegments; step++) {
+        const top = edgeVertex(edge, step);
+        const lower = nextSkirtVertex++;
+        positions[lower * 3] = positions[top * 3];
+        positions[lower * 3 + 1] = positions[top * 3 + 1] - skirtDepth;
+        positions[lower * 3 + 2] = positions[top * 3 + 2];
+        colors[lower * 3] = colors[top * 3];
+        colors[lower * 3 + 1] = colors[top * 3 + 1];
+        colors[lower * 3 + 2] = colors[top * 3 + 2];
+        if (step > 0) {
+          // Edge order follows the perimeter; this winding faces outward.
+          indices.push(previousTop, previousLower, top, top, previousLower, lower);
+        }
+        previousTop = top;
+        previousLower = lower;
+      }
+      yield 'skirts';
     }
 
     const geometry = new THREE.BufferGeometry();
@@ -1412,7 +1441,7 @@ export class SphericalTerrainGenerator {
 
     this.disposeCurrent();
     this.cachePlanetId=[String(world.id??''),String(world.seed??''),seedText,String(worldData?.universe?.seed??'')].join(':');
-    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-disabled-diagnostic-v1','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
+    this.cacheVariant=['v'+Number(definition.generator?.version??0),'canonical-geography-v4-uniform-chunk-edges','water-geometry-disabled-diagnostic-v1-chunk-skirts-v2','geography-'+this.hash(JSON.stringify(geography?.map ?? {})),'terrain-parameters-'+this.hash(JSON.stringify(definition.generator?.parameters ?? {})),'uwp-'+String(world.uwp??''),'detail-'+detailLevel,'segments-'+this.segments,'width-'+this.chunkWidth,'biome-v3-climate-drying','climate-'+String(worldData?.climate?.parameters?.mean_surface_temperature_c??'default')].join('|');
     this.terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, wireframe: this.wireframe });    // A deterministic, animated cloud-shadow field is evaluated in the terrain
     // shader, so streamed and cached chunks receive identical moving shadows.
     this.terrainMaterial.userData.cloudShadowUniforms = {
