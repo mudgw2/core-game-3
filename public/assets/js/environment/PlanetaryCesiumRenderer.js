@@ -6,7 +6,14 @@ import {
   Math as CesiumMath,
   Viewer
 } from 'cesium';
-import 'cesium/Build/Cesium/Widgets/widgets.css';
+import cesiumWidgetsCss from 'cesium/Build/Cesium/Widgets/widgets.css?inline';
+
+if (!document.getElementById('core-cesium-widget-styles')) {
+  const style = document.createElement('style');
+  style.id = 'core-cesium-widget-styles';
+  style.textContent = cesiumWidgetsCss;
+  document.head.append(style);
+}
 
 const DEFAULT_RADIUS_KM = 4000;
 
