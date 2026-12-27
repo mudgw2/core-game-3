@@ -1,41 +1,7 @@
 import * as THREE from 'three';
-import { Water } from 'three/addons/objects/Water.js';
 
 
 const WATER_SHORE_OVERLAP_METRES = 0.35;
-
-function createWaterNormalTexture() {
-  const size = 256;
-  const data = new Uint8Array(size * size * 3);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = x / size, v = y / size;
-      const tau = Math.PI * 2;
-      const a = Math.sin(tau * (3 * u + 2 * v));
-      const b = Math.sin(tau * (5 * u - 3 * v) + 1.7);
-      const c = Math.sin(tau * (2 * u - 7 * v) + 0.8);
-      const dx = 0.34 * Math.cos(tau * (3 * u + 2 * v)) * 3
-        + 0.22 * Math.cos(tau * (5 * u - 3 * v) + 1.7) * 5
-        + 0.12 * Math.cos(tau * (2 * u - 7 * v) + 0.8) * 2;
-      const dy = 0.34 * Math.cos(tau * (3 * u + 2 * v)) * 2
-        - 0.22 * Math.cos(tau * (5 * u - 3 * v) + 1.7) * 3
-        - 0.12 * Math.cos(tau * (2 * u - 7 * v) + 0.8) * 7;
-      const length = Math.hypot(dx, dy, 1);
-      const i = (y * size + x) * 3;
-      data[i] = Math.round(((-dx / length) * 0.5 + 0.5) * 255);
-      data[i + 1] = Math.round(((-dy / length) * 0.5 + 0.5) * 255);
-      data[i + 2] = Math.round(((1 / length) * 0.5 + 0.5) * 255);
-    }
-  }
-  const texture = new THREE.DataTexture(data, size, size, THREE.RGBFormat);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  texture.name = 'CORE_Procedural_Water_Normals';
-  return texture;
-}
 
 import { GrassSystem } from './GrassSystem.js';
 import { PlanetaryResourceGenerator } from './PlanetaryResourceGenerator.js';
@@ -815,40 +781,12 @@ export class SphericalTerrainGenerator {
         color: 0x075071, side: THREE.DoubleSide, depthWrite: true
       });
     }
-    // Use the official Three.js Ocean example Water addon for the complete
-    // near-field surface: animated normal distortion, Fresnel reflection,
-    // reflected scene rendering, and directional sunlight highlights.
-    // Water's reflector is planar, so this single merged local surface uses
-    // the planet's tangent plane; the small spherical curvature offset remains
-    // in the geometry and the distant LOD meshes handle the horizon.
-    const localPositions = geometry.getAttribute('position');
-    for (let i = 0; i < localPositions.count; i++) {
-      const x = localPositions.getX(i);
-      const y = localPositions.getY(i);
-      const z = localPositions.getZ(i);
-      localPositions.setXYZ(i, x, -z, y);
-    }
-    localPositions.needsUpdate = true;
-    geometry.computeVertexNormals();
+    // Solid opaque water: no reflector, normal map, animation or extra render pass.
     if (!this.nearWaterSurface) {
-      this.nearWaterNormalTexture = createWaterNormalTexture();
-      this.nearWaterSurface = new Water(geometry, {
-        textureWidth: 512,
-        textureHeight: 512,
-        waterNormals: this.nearWaterNormalTexture,
-        alpha: 1,
-        sunDirection: new THREE.Vector3(0.7, 0.7, 0),
-        sunColor: 0xffffff,
-        waterColor: 0x063b52,
-        distortionScale: 3.7,
-        size: 1,
-        fog: false,
-        side: THREE.DoubleSide
-      });
-      this.nearWaterSurface.name = 'CORE_NearWater_OceanShader';
-      this.nearWaterSurface.rotation.x = -Math.PI / 2;
+      this.nearWaterSurface = new THREE.Mesh(geometry, this.lodWaterMaterial);
+      this.nearWaterSurface.name = 'CORE_NearWater_Solid';
       this.nearWaterSurface.userData.coreWaterSurface = true;
-      this.waterMaterial = this.nearWaterSurface.material;
+      this.waterMaterial = this.lodWaterMaterial;
       this.environmentGroup.add(this.nearWaterSurface);
     } else {
       const previous = this.nearWaterSurface.geometry;
@@ -1715,8 +1653,7 @@ export class SphericalTerrainGenerator {
     };
     this.terrainMaterial.customProgramCacheKey = () => 'core-cloud-shadow-v1';
     // Rendering logic stays in GLSL; visual tuning is supplied by external JSON.
-    // The near-field ocean uses the official Water addon; distant spherical
-    // LOD rings retain a lightweight material because the addon reflector is planar.
+    // Near and distant water share an opaque, non-reflective material.
     this.waterMaterial = null;
 ;
     const group = new THREE.Group();
@@ -1783,15 +1720,6 @@ export class SphericalTerrainGenerator {
 
   update(timeSeconds) {
     this.grass?.update(timeSeconds);
-    const time = Number(timeSeconds) || 0;
-    // Three.js Water exposes its animation clock as a material uniform.
-    if (this.nearWaterSurface?.material?.uniforms?.time) {
-      this.nearWaterSurface.material.uniforms.time.value = time;
-    }
-    for (const water of this.lodWaterSurfaces) {
-      const uniform = water.material?.uniforms?.time;
-      if (uniform) uniform.value = time;
-    }
   }
 
   setWireframe(enabled) {
