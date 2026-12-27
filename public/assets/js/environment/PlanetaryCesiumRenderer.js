@@ -1,13 +1,10 @@
 import {
   Cartesian3,
   CustomHeightmapTerrainProvider,
-  BoundingSphere,
-  HeadingPitchRange,
   Matrix4,
   Color,
   Ellipsoid,
   Globe,
-  Math as CesiumMath,
   Viewer
 } from 'cesium';
 import { CoreSurfaceImageryProvider } from './CoreSurfaceImageryProvider.js';
@@ -86,17 +83,23 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   cameraController.inertiaZoom = 0.0;
   cameraController.maximumMovementRatio = 0.05;
 
-  // Fit the sphere to the narrower viewport dimension, with a margin.
+  // Position the camera in world coordinates, looking directly at the globe's
+  // center. Do not use viewBoundingSphere with a sphere centered at ZERO:
+  // Cesium builds a local frame from that center, but the planet center has no
+  // geodetic up direction. That singular frame causes asymmetric vertical pan.
+  viewer.camera.lookAtTransform(Matrix4.IDENTITY);
   const frustum = viewer.camera.frustum;
   const verticalFov = frustum.fovy;
   const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * frustum.aspectRatio);
   const halfFov = Math.min(verticalFov, horizontalFov) / 2;
   const distance = 1.18 * radiusMeters / Math.sin(halfFov);
-  viewer.camera.viewBoundingSphere(
-    new BoundingSphere(Cartesian3.ZERO, radiusMeters),
-    new HeadingPitchRange(0, CesiumMath.toRadians(-25), distance)
-  );
-  viewer.camera.lookAtTransform(Matrix4.IDENTITY);
+  viewer.camera.setView({
+    destination: new Cartesian3(0, -distance, 0),
+    orientation: {
+      direction: Cartesian3.UNIT_Y,
+      up: Cartesian3.UNIT_Z
+    }
+  });
 
   const state = {
     engine: 'CesiumJS',
