@@ -1,5 +1,6 @@
 import {
   Cartesian3,
+  CustomHeightmapTerrainProvider,
   BoundingSphere,
   HeadingPitchRange,
   Matrix4,
@@ -71,7 +72,7 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   viewer.scene.globe.baseColor = Color.fromCssColorString('#273b42');
   viewer.scene.globe.enableLighting = false;
   viewer.scene.globe.showGroundAtmosphere = false;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance = Math.max(100, radiusMeters * 0.00005);
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance = 10;
   viewer.scene.screenSpaceCameraController.maximumZoomDistance = radiusMeters * 80;
 
   // Fit the sphere to the narrower viewport dimension, with a margin.
@@ -94,8 +95,26 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   };
 
   const surface = new CoreSurfaceImageryProvider(worldData, ellipsoid);
+  viewer.terrainProvider = new CustomHeightmapTerrainProvider({
+    width: 33,
+    height: 33,
+    tilingScheme: surface.tilingScheme,
+    callback(x, y, level) {
+      if (level > 18) return undefined;
+      const rect = surface.tilingScheme.tileXYToRectangle(x, y, level);
+      const heights = new Float32Array(33 * 33);
+      for (let j = 0; j < 33; j++) {
+        const lat = rect.north - (rect.north - rect.south) * j / 32;
+        for (let i = 0; i < 33; i++) {
+          const lon = rect.west + (rect.east - rect.west) * i / 32;
+          heights[j * 33 + i] = surface.heightMeters(lon, lat, radiusMeters);
+        }
+      }
+      return heights;
+    }
+  });
   viewer.imageryLayers.addImageryProvider(surface);
-  state.status = 'tiled-surface-preview';
+  state.status = 'tiled-terrain-preview';
 
   return {
     viewer,
