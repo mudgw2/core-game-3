@@ -1,5 +1,8 @@
 import {
   Cartesian3,
+  BoundingSphere,
+  HeadingPitchRange,
+  Matrix4,
   Color,
   Ellipsoid,
   Globe,
@@ -59,6 +62,7 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
     scene3DOnly: true,
     globe: new Globe(ellipsoid),
     skyAtmosphere: false,
+    skyBox: false,
     shouldAnimate: false
   });
 
@@ -66,17 +70,20 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   viewer.scene.globe.baseColor = Color.fromCssColorString('#273b42');
   viewer.scene.globe.enableLighting = false;
   viewer.scene.globe.showGroundAtmosphere = false;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance = radiusMeters * 1.08;
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance = radiusMeters * 0.02;
   viewer.scene.screenSpaceCameraController.maximumZoomDistance = radiusMeters * 80;
 
-  viewer.camera.setView({
-    destination: Cartesian3.fromDegrees(18, 12, radiusMeters * 3.2),
-    orientation: {
-      heading: CesiumMath.toRadians(0),
-      pitch: CesiumMath.toRadians(-18),
-      roll: 0
-    }
-  });
+  // Fit the sphere to the narrower viewport dimension, with a margin.
+  const frustum = viewer.camera.frustum;
+  const verticalFov = frustum.fovy;
+  const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * frustum.aspectRatio);
+  const halfFov = Math.min(verticalFov, horizontalFov) / 2;
+  const distance = 1.18 * radiusMeters / Math.sin(halfFov);
+  viewer.camera.viewBoundingSphere(
+    new BoundingSphere(Cartesian3.ZERO, radiusMeters),
+    new HeadingPitchRange(0, CesiumMath.toRadians(-25), distance)
+  );
+  viewer.camera.lookAtTransform(Matrix4.IDENTITY);
 
   const state = {
     engine: 'CesiumJS',
