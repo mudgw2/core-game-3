@@ -198,7 +198,8 @@ export class SphericalTerrainGenerator {
       // Worlds without a supported ordinary-vegetation profile remain
       // mineral: moisture changes soil/salt tones, never generic green cover.
       const code = atmosphere;
-      const mineralNoise = this.noise(worldX / 18000, worldZ / 18000, 0x71a9);      const strataNoise = this.noise(worldX / 5200, worldZ / 5200, 0x29d3);
+      const mineralNoise = this.noise(worldX / 18000, worldZ / 18000, 0x71a9);
+      const strataNoise = this.noise(worldX / 5200, worldZ / 5200, 0x29d3);
       // Mineral worlds get distinct seeded geological palettes rather than a
       // single grey-brown fallback. These are surface lithologies, not biomes.
       // Atmosphere classes now select visibly different surface lithologies.
@@ -528,7 +529,8 @@ export class SphericalTerrainGenerator {
         const rawHeight = this.sampleHeight(worldX, worldZ);
         const curvature = (worldX * worldX + worldZ * worldZ) / (2 * this.planetRadiusMetres);
         const y = rawHeight - curvature;
-        positions[index * 3] = localX;        positions[index * 3 + 1] = y;
+        positions[index * 3] = localX;
+        positions[index * 3 + 1] = y;
         positions[index * 3 + 2] = localZ;
         this.setTerrainColor(rawHeight, color, palette, worldX, worldZ);
         colors[index * 3] = color.r;
@@ -791,7 +793,8 @@ export class SphericalTerrainGenerator {
         if (payload && this.restoreChunk(x,z,payload)) {
           this.removeCoverageChunk(key);
           this.nearWaterDirty = true;
-          changed = true;          workItems++;
+          changed = true;
+          workItems++;
           continue;
         }
         this.chunkBuildJob = { key, x, z, steps: this.buildChunkSteps(x,z) };
