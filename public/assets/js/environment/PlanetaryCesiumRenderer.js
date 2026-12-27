@@ -1,5 +1,6 @@
 import {
   Cartesian3,
+  CameraEventType,
   CustomHeightmapTerrainProvider,
   BoundingSphere,
   HeadingPitchRange,
@@ -76,7 +77,17 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   // can otherwise force the camera outward before the zoom limit is reached.
   viewer.scene.screenSpaceCameraController.enableCollisionDetection = false;
   viewer.scene.screenSpaceCameraController.minimumZoomDistance = 10;
-  viewer.scene.screenSpaceCameraController.maximumZoomDistance = radiusMeters * 80;
+  const cameraController = viewer.scene.screenSpaceCameraController;
+  cameraController.maximumZoomDistance = radiusMeters * 80;
+
+  // Left drag pans across the globe; right drag orbits; middle drag tilts.
+  cameraController.translateEventTypes = [CameraEventType.LEFT_DRAG];
+  cameraController.rotateEventTypes = [CameraEventType.RIGHT_DRAG];
+  cameraController.tiltEventTypes = [CameraEventType.MIDDLE_DRAG];
+  cameraController.inertiaTranslate = 0.35;
+  cameraController.inertiaSpin = 0.75;
+  cameraController.inertiaZoom = 0.15;
+  cameraController.maximumMovementRatio = 0.08;
 
   // Fit the sphere to the narrower viewport dimension, with a margin.
   const frustum = viewer.camera.frustum;
@@ -99,18 +110,18 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
 
   const surface = new CoreSurfaceImageryProvider(worldData, ellipsoid);
   viewer.terrainProvider = new CustomHeightmapTerrainProvider({
-    width: 33,
-    height: 33,
+    width: 65,
+    height: 65,
     tilingScheme: surface.tilingScheme,
     callback(x, y, level) {
-      if (level > 18) return undefined;
+      if (level > 20) return undefined;
       const rect = surface.tilingScheme.tileXYToRectangle(x, y, level);
-      const heights = new Float32Array(33 * 33);
-      for (let j = 0; j < 33; j++) {
-        const lat = rect.north - (rect.north - rect.south) * j / 32;
-        for (let i = 0; i < 33; i++) {
-          const lon = rect.west + (rect.east - rect.west) * i / 32;
-          heights[j * 33 + i] = surface.heightMeters(lon, lat, radiusMeters);
+      const heights = new Float32Array(65 * 65);
+      for (let j = 0; j < 65; j++) {
+        const lat = rect.north - (rect.north - rect.south) * j / 64;
+        for (let i = 0; i < 65; i++) {
+          const lon = rect.west + (rect.east - rect.west) * i / 64;
+          heights[j * 65 + i] = surface.heightMeters(lon, lat, radiusMeters);
         }
       }
       return heights;
