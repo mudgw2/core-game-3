@@ -60,15 +60,16 @@ function makeSurface(worldData) {
     return mix(plane(iz),plane(iz+1),w);
   }
   const canvas=document.createElement('canvas');
-  canvas.width=1024; canvas.height=512;
-  const ctx=canvas.getContext('2d'), img=ctx.createImageData(1024,512);
-  for(let y=0;y<512;y++) {
-    const lat=Math.PI*(0.5-(y+0.5)/512), cl=Math.cos(lat), sy=Math.sin(lat);
-    for(let x=0;x<1024;x++) {
-      const lon=2*Math.PI*((x+0.5)/1024-0.5);
+  const width=2048, height=1024;
+  canvas.width=width; canvas.height=height;
+  const ctx=canvas.getContext('2d'), img=ctx.createImageData(width,height);
+  for(let y=0;y<height;y++) {
+    const lat=Math.PI*(0.5-(y+0.5)/height), cl=Math.cos(lat), sy=Math.sin(lat);
+    for(let x=0;x<width;x++) {
+      const lon=2*Math.PI*((x+0.5)/width-0.5);
       const sx=cl*Math.cos(lon), sz=cl*Math.sin(lon);
       let n=0, amp=0.55, f=2.2;
-      for(let o=0;o<5;o++) { n+=amp*noise(sx*f+13,sy*f+7,sz*f+19); amp*=0.5; f*=2; }
+      for(let o=0;o<7;o++) { n+=amp*noise(sx*f+13,sy*f+7,sz*f+19); amp*=0.5; f*=2; }
       const polar=Math.abs(sy);
       let rgb;
       if(polar>0.94) rgb=[192,205,205];
@@ -76,7 +77,7 @@ function makeSurface(worldData) {
       else if(n<0.51) rgb=[110,126,104];
       else if(n<0.61) rgb=polar>0.7?[91,112,92]:[76,115,72];
       else rgb=[139,128,99];
-      const i=(y*1024+x)*4;
+      const i=(y*width+x)*4;
       img.data.set([...rgb,255],i);
     }
   }
@@ -117,7 +118,7 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   viewer.scene.globe.baseColor = Color.fromCssColorString('#273b42');
   viewer.scene.globe.enableLighting = false;
   viewer.scene.globe.showGroundAtmosphere = false;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance = radiusMeters * 0.02;
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance = Math.max(100, radiusMeters * 0.00005);
   viewer.scene.screenSpaceCameraController.maximumZoomDistance = radiusMeters * 80;
 
   // Fit the sphere to the narrower viewport dimension, with a margin.
