@@ -385,7 +385,7 @@ export class SphericalTerrainGenerator {
       const topB = edgeIndices[next];
       const bottomA = gridVertexCount + edge;
       const bottomB = gridVertexCount + next;
-      indices.push(topA, bottomA, topB, topB, bottomA, bottomB);
+      indices.push(topA, topB, bottomA, topB, bottomB, bottomA);
     }
 
     const geometry = new THREE.BufferGeometry();
