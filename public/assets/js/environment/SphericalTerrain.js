@@ -583,8 +583,9 @@ export class SphericalTerrainGenerator {
         colors[lower * 3 + 1] = colors[top * 3 + 1];
         colors[lower * 3 + 2] = colors[top * 3 + 2];
         if (step > 0) {
-          // Edge order follows the perimeter; this winding faces outward.
-          indices.push(previousTop, previousLower, top, top, previousLower, lower);
+          // Edge order follows the perimeter; reverse the top-edge
+          // winding so each skirt face points away from the chunk interior.
+          indices.push(previousTop, top, previousLower, top, lower, previousLower);
         }
         previousTop = top;
         previousLower = lower;
