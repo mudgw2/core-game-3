@@ -359,6 +359,35 @@ export class SphericalTerrainGenerator {
     // Keep the replacement set hidden until all rings are ready.
     group.visible = !this.pendingDistantCenter;
     group.position.set(centerX, 0, centerZ);
+    // Extend each perimeter edge downward so tiny precision/LOD gaps cannot
+    // expose the background between neighboring terrain surfaces. Internal
+    // chunk skirts remain beneath the shared surface and do not alter its shape.
+    const edgeIndices = [];
+    for (let i = 0; i <= terrainSegments; i++) edgeIndices.push(i);
+    for (let i = 0; i <= terrainSegments; i++) edgeIndices.push(i * (terrainSegments + 1) + terrainSegments);
+    for (let i = terrainSegments; i >= 0; i--) edgeIndices.push(terrainSegments * (terrainSegments + 1) + i);
+    for (let i = terrainSegments; i >= 0; i--) edgeIndices.push(i * (terrainSegments + 1));
+    let skirtOffset = gridVertexCount;
+    for (const edge of edgeIndices) {
+      const source = edge * 3;
+      const target = skirtOffset * 3;
+      positions[target] = positions[source];
+      positions[target + 1] = positions[source + 1] - 80;
+      positions[target + 2] = positions[source + 2];
+      colors[target] = colors[source];
+      colors[target + 1] = colors[source + 1];
+      colors[target + 2] = colors[source + 2];
+      skirtOffset++;
+    }
+    for (let edge = 0; edge < edgeIndices.length; edge++) {
+      const next = (edge + 1) % edgeIndices.length;
+      const topA = edgeIndices[edge];
+      const topB = edgeIndices[next];
+      const bottomA = gridVertexCount + edge;
+      const bottomB = gridVertexCount + next;
+      indices.push(topA, bottomA, topB, topB, bottomA, bottomB);
+    }
+
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -518,7 +547,11 @@ export class SphericalTerrainGenerator {
     // 108- and 324-segment chunks creates T-junctions along shared borders.
     // Keep the terrain grid uniform; shoreline clipping refines water only.
     const terrainSegments = segments;
-    const positions = new Float32Array((terrainSegments + 1) * (terrainSegments + 1) * 3);
+    const gridVertexCount = (terrainSegments + 1) * (terrainSegments + 1);
+    // Add downward edge skirts to close sub-pixel cracks at streamed chunk and
+    // near-LOD boundaries. The skirts reuse the exact sampled boundary vertices.
+    const skirtVertexCount = (terrainSegments + 1) * 4;
+    const positions = new Float32Array((gridVertexCount + skirtVertexCount) * 3);
     const colors = new Float32Array(positions.length);
     const indices = [];
     let minElevation = Infinity, maxElevation = -Infinity;
