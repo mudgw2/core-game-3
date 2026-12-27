@@ -1,5 +1,4 @@
 import { defineConfig } from 'vite';
-
 export default defineConfig({
   base: '/core-game-3/public/assets/build/environment/',
   publicDir: false,
@@ -12,7 +11,7 @@ export default defineConfig({
     rollupOptions: {
       input: 'public/assets/js/environment/EnvironmentBootstrap.js',
       output: {
-        entryFileNames: 'environment.js',
+        entryFileNames: 'planetary-prototype.js',
         chunkFileNames: 'chunks/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]'
       }

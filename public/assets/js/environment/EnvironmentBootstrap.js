@@ -1,165 +1,51 @@
-import * as THREE from 'three';
-import { EnvironmentRuntime } from './EnvironmentRuntime.js';
-import { WaterMaterialEditor } from './WaterMaterialEditor.js';
-import { EnvironmentChunkCache } from './EnvironmentChunkCache.js';
 import { validateWorldContract } from './EnvironmentWorldContract.js';
-
-const status = document.getElementById('world-status');
-const engineReadout = document.getElementById('engine-readout');
-const errorPanel = document.getElementById('environment-error');
-const walkButton = document.getElementById('ground-mode');
-let activeRuntime = null;
-if (walkButton) {
-  walkButton.disabled = true;
-  walkButton.textContent = 'Walk mode · loading';
-  walkButton.addEventListener('click', () => {
-    if (!activeRuntime) return;
-    const enabled = !activeRuntime.grounded;
-    try {
-      activeRuntime.setGrounded(enabled);
-      walkButton.textContent = enabled ? 'Return to flight' : 'Walk mode';
-      walkButton.setAttribute('aria-pressed', String(enabled));
-    } catch (error) {
-      walkButton.textContent = 'Walk mode · failed';
-      showFailure('walk mode', error);
-    }
-  });
-}
-
-function showFailure(stage, error) {
+const byId = (id) => document.getElementById(id);
+const status = byId('world-status');
+const engine = byId('engine-readout');
+const errorPanel = byId('environment-error');
+const resolveButton = byId('resolve-world');
+function setText(id, value) { const node = byId(id); if (node) node.textContent = value == null || value === '' ? '—' : String(value); }
+function showError(error) {
   const message = error instanceof Error ? error.message : String(error);
-  status.textContent = 'INITIALIZATION FAILED · ' + stage;
-  engineReadout.textContent = 'ENGINE: FAILED';
+  status.textContent = 'CORE WORLD RESOLUTION FAILED';
+  engine.textContent = 'RENDERER: NOT INITIALIZED';
   errorPanel.hidden = false;
-  errorPanel.textContent = 'Environment ' + stage.toLowerCase() + ' failed: ' + message;
-  console.error('CORE environment ' + stage.toLowerCase() + ' failed', error);
+  errorPanel.textContent = message;
+  console.error('CORE planetary prototype data resolution failed', error);
 }
-
 async function resolveWorldData() {
-  const params = new URLSearchParams({
-    seed: document.getElementById('world-seed').value.trim(),
-    system: document.getElementById('system-number').value,
-    world: document.getElementById('world-slot').value
-  });
-  const testUwp = document.getElementById('test-uwp')?.value.trim().toUpperCase();
-  const climateProfile = document.getElementById('test-climate-profile')?.value.trim().toLowerCase();
+  const params = new URLSearchParams({seed:byId('world-seed').value.trim(),system:byId('system-number').value,world:byId('world-slot').value});
+  const testUwp = byId('test-uwp').value.trim().toUpperCase();
   if (testUwp) params.set('uwp', testUwp);
-  if (climateProfile) params.set('climate', climateProfile);
-  const url = new URL('/core-game-3/environment-world.php?' + params, window.location.origin);
-  const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-  const body = await response.text();
+  const endpoint = new URL('/core-game-3/environment-world.php?' + params.toString(), window.location.origin);
+  const response = await fetch(endpoint,{headers:{Accept:'application/json'},cache:'no-store'});
+  const raw = await response.text();
   let data;
-  try {
-    data = JSON.parse(body);
-  } catch {
-    throw new Error('World endpoint returned non-JSON (HTTP ' + response.status + ').');
-  }
-  if (!response.ok) throw new Error(data.error || 'CORE world generation failed (HTTP ' + response.status + ').');
-  if (!data?.world || !data?.geography || !data?.terrain) {
-    throw new Error('CORE response is missing world, geography, or terrain data.');
-  }
+  try { data = JSON.parse(raw); } catch { throw new Error('CORE world endpoint returned non-JSON (HTTP ' + response.status + ').'); }
+  if (!response.ok) throw new Error(data.error || 'CORE world resolution failed (HTTP ' + response.status + ').');
   return validateWorldContract(data);
 }
-
-async function initialize() {
-  try {
-    status.textContent = 'RESOLVING CORE WORLD DATA';
-    engineReadout.textContent = 'ENGINE: WAITING FOR WORLD DATA';
-    const worldData = await resolveWorldData();
-    status.textContent = 'LOADING ENVIRONMENT MATERIAL CONFIGURATION';
-    const waterResponse = await fetch('/core-game-3/data/environment/water.json', {
-      headers: { Accept: 'application/json' }, cache: 'no-store'
-    });
-    if (!waterResponse.ok) throw new Error('Water configuration could not be loaded (HTTP ' + waterResponse.status + ').');
-    const waterConfig = await waterResponse.json();
-    // Temporary visual-isolation switches. They only affect this dev page URL
-    // and never modify the saved water.json configuration.
-    const waterDebug = new URLSearchParams(window.location.search);
-    if (waterDebug.get('waterNoReflection') === '1') waterConfig.debugNoReflection = true;
-    if (waterDebug.get('waterNoFoam') === '1') waterConfig.debugNoFoam = true;
-    if (waterDebug.get('waterNoDepthColor') === '1') waterConfig.debugNoDepthColor = true;
-    if (waterDebug.get('waterNoSurfaceNoise') === '1') waterConfig.debugNoSurfaceNoise = true;
-    if (waterDebug.get('waterNoNearMesh') === '1') waterConfig.debugNoNearWaterMesh = true;
-    if (waterDebug.get('waterNoLodMesh') === '1') waterConfig.debugNoLodWaterMesh = true;
-    status.textContent = 'CREATING BASIC 3D SCENE';
-    let cacheEnabled=true;
-    try{const saved=localStorage.getItem('core.environment.dev.chunk-cache.enabled');if(saved!==null)cacheEnabled=saved==='true';}catch{}
-    const chunkCache=new EnvironmentChunkCache({enabled:cacheEnabled});
-    const runtime = new EnvironmentRuntime({ worldData, waterConfig, chunkCache });
-    activeRuntime = runtime;
-    const cacheToggle=document.getElementById('environment-cache-enabled');
-    const cacheDelete=document.getElementById('environment-cache-delete');
-    const cacheStatus=document.getElementById('environment-cache-status');
-    if(cacheToggle){cacheToggle.checked=cacheEnabled;cacheToggle.addEventListener('change',()=>{
-      cacheEnabled=cacheToggle.checked;runtime.setChunkCacheEnabled(cacheEnabled);
-      try{localStorage.setItem('core.environment.dev.chunk-cache.enabled',String(cacheEnabled));}catch{}
-      if(cacheStatus)cacheStatus.textContent=cacheEnabled?'Cache enabled. Existing and newly generated chunks will be reused.':'Cache disabled. Existing cached data is preserved.';
-    });}
-    if(cacheDelete)cacheDelete.addEventListener('click',async()=>{
-      cacheDelete.disabled=true;if(cacheStatus)cacheStatus.textContent='Deleting this planet cache…';
-      try{const n=await runtime.clearCurrentPlanetCache();if(cacheStatus)cacheStatus.textContent=n?'Deleted '+n+' cached chunk'+(n===1?'':'s')+'. Displayed planet unchanged.':'No cached chunks for this planet. Displayed planet unchanged.';}
-      catch(e){if(cacheStatus)cacheStatus.textContent='Cache deletion failed: '+(e?.message||e);}
-      finally{cacheDelete.disabled=false;}
-    });
-    if(cacheStatus)cacheStatus.textContent=cacheEnabled?'Cache enabled. Generated chunks are stored in this browser.':'Cache disabled. Existing cached data is preserved.';
-    const presetStatus = document.getElementById('uwp-preset-status');
-    document.querySelectorAll('.uwp-preset').forEach(button => button.addEventListener('click', async () => {
-      const uwpInput = document.getElementById('test-uwp');
-      const climateInput = document.getElementById('test-climate-profile');
-      if (uwpInput) uwpInput.value = button.dataset.uwp || '';
-      if (climateInput) climateInput.value = button.dataset.climate || '';
-      document.querySelectorAll('.uwp-preset').forEach(item => item.classList.toggle('is-active', item === button));
-      if (presetStatus) presetStatus.textContent = 'Loading ' + button.textContent.trim() + ' test world…';
-      await window.CORE_ENVIRONMENT?.resolveWorld?.();
-      if (presetStatus) presetStatus.textContent = 'Active test: ' + button.textContent.trim() + ' · UWP ' + (uwpInput?.value || 'generated') + (climateInput?.value ? ' · climate ' + climateInput.value : '');
-    }));
-
-    const waterEditor = new WaterMaterialEditor({
-      root: document.getElementById('water-editor-controls'), runtime, initialConfig: waterConfig
-    });
-    if (walkButton) { walkButton.disabled = false; walkButton.textContent = 'Walk mode'; }
-    window.CORE_ENVIRONMENT = {
-      three: THREE,
-      runtime,
-      waterEditor,
-      worldData,
-      resolveWorld: async () => {
-        try {
-          status.textContent = 'RESOLVING CORE WORLD';
-          const nextWorld = await resolveWorldData();
-          runtime.worldData = nextWorld;
-          runtime.generate();
-          runtime.focusBeacon();
-          window.CORE_ENVIRONMENT.worldData = nextWorld;
-          errorPanel.hidden = true;
-        } catch (error) {
-          showFailure('world regeneration', error);
-        }
-      },
-      getDiagnostics: () => ({
-        threeVersion: THREE.REVISION,
-        render: { ...runtime.renderer.info.render },
-        geometries: runtime.renderer.info.memory.geometries
-      })
-    };
-    engineReadout.textContent = 'ENGINE READY · THREE r' + THREE.REVISION;
-    errorPanel.hidden = true;
-    window.addEventListener('pagehide', () => {
-      runtime.dispose();
-      delete window.CORE_ENVIRONMENT;
-    }, { once: true });
-  } catch (error) {
-    if (walkButton) walkButton.textContent = 'Walk mode · unavailable';
-    showFailure('scene initialization', error);
-  }
+function displayWorld(data) {
+  const world=data.world||{}, geography=data.geography||{}, terrain=data.terrain||{}, parameters=terrain.generator?.parameters||{};
+  const cells=geography.cells||geography.hexes||{};
+  const cellCount=Array.isArray(cells)?cells.length:Object.keys(cells).length;
+  const radiusKm=Number(geography.planet?.radius_km??terrain.world?.radius_km??world.physical?.radius_km);
+  setText('world-identity','WORLD: '+(world.name||world.id||'RESOLVED'));
+  setText('world-profile','UWP: '+(world.uwp||'—')+' · TYPE: '+(world.type||'—'));
+  setText('summary-name',world.name);setText('summary-id',world.id);setText('summary-seed',world.seed);
+  setText('summary-radius',Number.isFinite(radiusKm)?radiusKm.toLocaleString()+' km':'—');
+  setText('summary-geography',cellCount);setText('summary-terrain',parameters.algorithm||terrain.generator?.model||'—');
+  setText('summary-fingerprint',data.environment_contract?.fingerprint?.slice(0,20)||'—');
+  status.textContent='CORE WORLD DATA READY';
+  engine.textContent='RENDERER: CLEARED · CESIUM FOUNDATION NEXT';
+  byId('renderer-status').textContent='World data resolved and contract-validated. No Three.js terrain, water, camera, atmosphere, or scene code is running.';
+  errorPanel.hidden=true;
+  window.CORE_PLANETARY_PROTOTYPE={worldData:data,getStatus:()=>({renderer:'not-initialized',worldId:data.world?.id??null,contractFingerprint:data.environment_contract?.fingerprint??null,geographyCells:cellCount}),resolveWorld:async()=>{const next=await resolveWorldData();displayWorld(next);return next;}};
 }
-
-const incoming = new URLSearchParams(window.location.search);
-if (incoming.has('seed') && incoming.has('system') && incoming.has('world')) {
-  document.getElementById('world-seed').value = incoming.get('seed').slice(0, 120);
-  document.getElementById('system-number').value = incoming.get('system');
-  document.getElementById('world-slot').value = incoming.get('world');
-  document.getElementById('test-uwp').value = '';
-  document.getElementById('test-climate-profile').value = '';
+async function initialize() {
+  try { localStorage.removeItem('core.environment.dev.chunk-cache.enabled'); } catch {}
+  if ('indexedDB' in window) { try { indexedDB.deleteDatabase('core-environment-development-cache'); } catch {} }
+  resolveButton?.addEventListener('click',async()=>{resolveButton.disabled=true;status.textContent='RESOLVING CANONICAL CORE WORLD DATA';try{displayWorld(await resolveWorldData());}catch(error){showError(error);}finally{resolveButton.disabled=false;}});
+  try { status.textContent='RESOLVING CANONICAL CORE WORLD DATA';displayWorld(await resolveWorldData()); } catch(error) { showError(error); }
 }
 initialize();
