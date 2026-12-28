@@ -67,6 +67,14 @@ if ($terrainA !== $terrainB) {
 if (($terrainA['world']['terrain_seed'] ?? '') !== hash('sha256', "CORE-PLANETARY-TERRAIN-V1\n" . $world['seed'] . "\n" . $world['id'])) {
     throw new RuntimeException('Terrain seed does not match the established CORE derivation.');
 }
+if (($terrainA['generator']['parameters']['algorithm'] ?? '') !== 'core_spherical_tectonic_biome_v4'
+    || ($terrainA['generator']['parameters']['biome_model'] ?? '') !== 'latitude_moisture_elevation_v1') {
+    throw new RuntimeException('Terrain generator did not emit the v4 tectonic and biome model.');
+}
+if (!isset($geographyA['map']['geographic_anchor']['latitude'], $geographyA['map']['geographic_anchor']['longitude'])
+    || !isset($geographyA['map']['hexes'][0]['latitude'], $geographyA['map']['hexes'][0]['longitude'])) {
+    throw new RuntimeException('Canonical geography hexes are not anchored to planetary coordinates.');
+}
 if (!empty($terrainA['generator']['parameters']['spawn_land'])) {
     throw new RuntimeException('Terrain must not override canonical geography with a renderer-only starter island.');
 }

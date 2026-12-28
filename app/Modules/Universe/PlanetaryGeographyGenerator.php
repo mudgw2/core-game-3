@@ -59,6 +59,10 @@ final class PlanetaryGeographyGenerator
         // Traveller-style size codes describe approximate planetary diameter in 1,600 km increments.
         // CORE uses a minimum physical body radius for size-zero/asteroid test worlds.
         $radiusKm = $size === 0 ? 80 : $size * 800;
+        // The detailed hex atlas is a real geographic region on the sphere,
+        // not an abstract grid detached from the planet renderer.
+        $anchorLatitude = -65.0 + ($this->roll($rootSeed, 'map-anchor-latitude') / 100.0) * 130.0;
+        $anchorLongitude = -180.0 + ($this->roll($rootSeed, 'map-anchor-longitude') / 100.0) * 360.0;
         $total = $columns * $rows;
         $waterTarget = (int)round($total * $surfaceHydro);
         $cells = [];
@@ -118,6 +122,11 @@ final class PlanetaryGeographyGenerator
                 $isStarterIsland = $starterIsland !== null && !$isWater;
                 if ($isStarterIsland) $features[] = 'starter_island';
 
+                $xKm = ($q - ($columns - 1) / 2 + ($r - ($rows - 1) / 2) / 2) * self::HEX_SCALE_KM;
+                $zKm = ($r - ($rows - 1) / 2) * self::HEX_SCALE_KM * sqrt(3) / 2;
+                $cellLatitude = max(-89.9, min(89.9, $anchorLatitude + rad2deg($zKm / $radiusKm)));
+                $cellLongitude = $anchorLongitude + rad2deg($xKm / max(1.0, $radiusKm * cos(deg2rad($anchorLatitude))));
+                $cellLongitude = fmod($cellLongitude + 540.0, 360.0) - 180.0;
                 $elevation = match ($terrain) {
                     'water' => -0.15,
                     'mountains' => 0.65 + ($mountainScore / 100) * 0.35,
@@ -129,6 +138,8 @@ final class PlanetaryGeographyGenerator
                     'coordinates' => sprintf('%02d%02d', $q + 1, $r + 1),
                     'q' => $q,
                     'r' => $r,
+                    'latitude' => round($cellLatitude, 6),
+                    'longitude' => round($cellLongitude, 6),
                     'terrain' => $terrain,
                     'features' => $features,
                     'water' => $isWater,
@@ -200,6 +211,11 @@ final class PlanetaryGeographyGenerator
                 'coordinate_system' => 'axial_hex_grid',
                 'columns' => $columns, 'rows' => $rows,
                 'hex_scale_km' => self::HEX_SCALE_KM,
+                'geographic_anchor' => [
+                    'latitude' => round($anchorLatitude, 6),
+                    'longitude' => round($anchorLongitude, 6),
+                    'model' => 'seeded_spherical_local_atlas_v1',
+                ],
                 'hex_count' => $total,
                 'water_hex_count' => count($waterKeys),
                 'hexes' => array_values($cells),

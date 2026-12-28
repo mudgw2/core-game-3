@@ -9,7 +9,7 @@ namespace Core\Modules\Universe;
  */
 final class PlanetaryTerrainGenerator
 {
-    public const GENERATOR_VERSION = 3;
+    public const GENERATOR_VERSION = 4;
 
     public function generate(array $world, array $geography): array
     {
@@ -42,19 +42,25 @@ final class PlanetaryTerrainGenerator
                 'version' => self::GENERATOR_VERSION,
                 'model' => 'spherical_domain_warped_fractal_noise',
                 'parameters' => [
-                    'algorithm' => 'core_domain_warped_fractal_v3',
-                    'frequency_unit' => 'cycles_per_10km',
+                    'algorithm' => 'core_spherical_tectonic_biome_v4',
+                    'frequency_unit' => 'cycles_per_planet_circumference',
                     'hydrographics_fraction' => $surfaceHydrographics,
                     'surface_water_allowed' => (bool)$environment['surface_water_allowed'],
                     'atmosphere_code' => (int)$environment['atmosphere_code'],
                     'elevation_scale_km' => max(0.8, min(48.0, $radius * 0.0075)),
                     'relief_exaggeration' => 2.5,
                     'ocean_depth_scale_km' => max(0.25, min(18.0, $radius * 0.0028)),
-                    'continental_frequency' => 2.4,
-                    'regional_frequency' => 16.0,
-                    'mountain_frequency' => (int)$environment['atmosphere_code'] >= 10 ? 5.5 : 7.5,
-                    'detail_frequency' => 48.0,
-                    'domain_warp_strength' => 0.22,
+                    'continental_frequency' => 3.2,
+                    'regional_frequency' => 13.0,
+                    'mountain_frequency' => (int)$environment['atmosphere_code'] >= 10 ? 16.0 : 21.0,
+                    'detail_frequency' => 64.0,
+                    'domain_warp_strength' => 0.34,
+                    'tectonic_frequency' => 5.4,
+                    'erosion_frequency' => 38.0,
+                    'coastal_shelf_fraction' => 0.16,
+                    'biome_model' => 'latitude_moisture_elevation_v1',
+                    'temperature_lapse_rate_c_per_km' => 6.5,
+                    'equator_to_pole_temperature_drop_c' => 28.0,
                     'mountain_threshold' => (int)$environment['atmosphere_code'] >= 10 ? 0.56 : 0.62,
                     'hill_threshold' => (int)$environment['atmosphere_code'] >= 10 ? 0.10 : 0.14,
                     'spawn_land' => $spawnLand,

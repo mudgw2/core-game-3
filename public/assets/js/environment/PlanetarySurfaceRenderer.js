@@ -11,9 +11,9 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   const radius = Math.max(1, Number(radiusKm) * 1000);
   const originLat = THREE.MathUtils.degToRad(latitude);
   const originLon = THREE.MathUtils.degToRad(longitude);
-  const chunkSize = THREE.MathUtils.clamp(radius * 0.003, 3000, 24000);
-  const chunkRadius = 8;
-  const segments = 40;
+  const chunkSize = THREE.MathUtils.clamp(radius * 0.0025, 2500, 18000);
+  const chunkRadius = 9;
+  const segments = 32;
   const stride = segments + 1;
 
   // Local east/up/north basis at the selected geographic location.
@@ -30,9 +30,13 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     metalness: 0,
     side: THREE.DoubleSide
   });
+  const atmosphereStrength = THREE.MathUtils.clamp(Number(surface.atmosphereStrength ?? 0), 0, 1);
+  const atmosphereTint = Array.isArray(surface.atmosphereTint) ? surface.atmosphereTint : [0.62, 0.78, 1];
+  const cloudCoverage = THREE.MathUtils.clamp(Number(surface.cloudCoverage ?? 0), 0, 0.96);
+  const hasAtmosphere = atmosphereStrength > 0.001;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#8ca8b7');
-  scene.fog = new THREE.FogExp2('#aab9b7', 0.0000018);
+  scene.background = new THREE.Color(hasAtmosphere ? '#7897ad' : '#02040a');
+  if (hasAtmosphere) scene.fog = new THREE.FogExp2('#9eafb0', 0.0000014);
 
   const terrainChunks = new Map();
   const pendingChunks = [];
@@ -106,7 +110,10 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
       for (let column = 0; column <= segments; column++) {
         const eastMeters = originEast + (column / segments - 0.5) * chunkSize;
         const geo = geographicAt(eastMeters, northMeters);
-        const height = terrainHeight(geo.lon, geo.lat);
+        const sampled = typeof surface.renderSample === 'function'
+          ? surface.renderSample(geo.lon, geo.lat)
+          : null;
+        const height = sampled ? sampled.heightMeters : terrainHeight(geo.lon, geo.lat);
         const point = localPoint(geo.radial, height);
         const vertex = row * stride + column;
         const p = vertex * 3;
@@ -114,7 +121,8 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
         positions[p + 1] = point.y;
         positions[p + 2] = point.z;
 
-        color.copy(terrainColor(geo.lon, geo.lat, height));
+        if (sampled?.color) color.setRGB(sampled.color[0] / 255, sampled.color[1] / 255, sampled.color[2] / 255, THREE.SRGBColorSpace);
+        else color.copy(terrainColor(geo.lon, geo.lat, height));
         // Stable geographic shading, not a second unrelated noise field.
         const broadShade = THREE.MathUtils.clamp(1.04 - Math.max(0, height) / 30000, 0.72, 1.04);
         colors[p] = color.r * broadShade;
@@ -199,44 +207,90 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     }
   }
 
-  // Camera-centered atmospheric dome. It is rendered before terrain and the
-  // scene background remains a non-black fallback if the dome is clipped.
+  // Atmosphere is driven by the world contract. Airless bodies get a
+  // starfield; atmospheric worlds get a tinted scattering sky and cloud deck.
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(1_000_000, 48, 32),
+    new THREE.SphereGeometry(1_000_000, 64, 40),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       depthTest: false,
-      vertexShader: `varying vec3 vSkyDirection;
+      uniforms: {
+        uAtmosphere: { value: atmosphereStrength },
+        uAtmosphereTint: { value: new THREE.Vector3(...atmosphereTint) },
+        uCloudCoverage: { value: cloudCoverage }
+      },
+      vertexShader: `varying vec3 vDirection;
         void main() {
-          vSkyDirection = normalize(position);
+          vDirection = normalize(position);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
-      fragmentShader: `varying vec3 vSkyDirection;
+      fragmentShader: `varying vec3 vDirection;
+        uniform float uAtmosphere;
+        uniform vec3 uAtmosphereTint;
+        uniform float uCloudCoverage;
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float noise2(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash21(i), hash21(i + vec2(1.0,0.0)), f.x),
+                     mix(hash21(i + vec2(0.0,1.0)), hash21(i + vec2(1.0,1.0)), f.x), f.y);
+        }
         void main() {
-          vec3 direction = normalize(vSkyDirection);
-          float elevation = clamp(direction.y * 0.5 + 0.5, 0.0, 1.0);
-          vec3 horizon = vec3(0.78, 0.82, 0.79);
-          vec3 upper = vec3(0.105, 0.255, 0.39);
-          vec3 skyColor = mix(horizon, upper, smoothstep(0.05, 0.95, elevation));
-          float haze = exp(-abs(direction.y) * 5.5);
-          skyColor = mix(skyColor, vec3(0.86, 0.82, 0.70), haze * 0.18);
-          float sunGlow = pow(max(dot(direction, normalize(vec3(-0.42, 0.58, 0.68))), 0.0), 18.0);
-          skyColor += vec3(0.22, 0.16, 0.09) * sunGlow;
-          gl_FragColor = vec4(skyColor, 1.0);
+          vec3 d = normalize(vDirection);
+          float elevation = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+          vec3 rayleigh = mix(vec3(0.82,0.77,0.66), vec3(0.10,0.29,0.48), smoothstep(0.08,0.96,elevation));
+          rayleigh = mix(rayleigh, uAtmosphereTint, 0.32);
+          float haze = exp(-abs(d.y) * 4.2);
+          vec3 skyColor = mix(vec3(0.006,0.009,0.018), rayleigh, clamp(uAtmosphere,0.0,1.0));
+          skyColor = mix(skyColor, vec3(0.86,0.79,0.66), haze * uAtmosphere * 0.22);
+          float stars = step(0.9975, hash21(floor(d.xz * 1800.0) + floor(d.y * 900.0)));
+          skyColor += vec3(stars * (1.0 - uAtmosphere) * 0.9);
+          float sun = pow(max(dot(d, normalize(vec3(-0.42,0.58,0.68))),0.0), 24.0);
+          skyColor += vec3(0.25,0.18,0.10) * sun * max(0.15,uAtmosphere);
+          gl_FragColor = vec4(skyColor,1.0);
         }`
     })
   );
   sky.renderOrder = -1000;
   scene.add(sky);
 
+  const cloudMaterial = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uCoverage: { value: cloudCoverage }, uOpacity: { value: atmosphereStrength } },
+    vertexShader: `varying vec3 vDirection;
+      void main() { vDirection = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vDirection;
+      uniform float uCoverage;
+      uniform float uOpacity;
+      float hash21(vec2 p) { p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+      float noise2(vec2 p) { vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash21(i),hash21(i+vec2(1.0,0.0)),f.x),mix(hash21(i+vec2(0.0,1.0)),hash21(i+vec2(1.0,1.0)),f.x),f.y); }
+      void main() {
+        vec3 d=normalize(vDirection);
+        float n=noise2(d.xz*22.0+d.y*13.0)*0.62+noise2(d.xz*53.0-d.y*31.0)*0.38;
+        float cloud=smoothstep(1.0-uCoverage*0.9,1.0-uCoverage*0.9+0.13,n);
+        float horizon=0.25+0.75*abs(d.y);
+        float alpha=cloud*uOpacity*0.34*horizon;
+        gl_FragColor=vec4(vec3(0.91,0.94,0.96),alpha);
+      }`
+  });
+  const cloudDome = new THREE.Mesh(new THREE.SphereGeometry(990000, 64, 40), cloudMaterial);
+  cloudDome.renderOrder = -900;
+  cloudDome.visible = hasAtmosphere && cloudCoverage > 0.015;
+  scene.add(cloudDome);
   scene.add(new THREE.HemisphereLight('#dcecff', '#514b3a', 1.45));
   const sun = new THREE.DirectionalLight('#fff0d7', 2.15);
   sun.position.set(-35000, 52000, 28000);
   scene.add(sun);
 
   const camera = new THREE.PerspectiveCamera(68, 1, 0.5, 2_500_000);
-  camera.position.set(0, 7200, 16000);
+  camera.position.set(0, 5200, 11500);
   camera.rotation.order = 'YXZ';
   camera.lookAt(0, 0, 0);
   let yaw = camera.rotation.y;
@@ -329,7 +383,7 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     if (keys.has('KeyR') || keys.has('Space')) movement.y += 1;
     if (keys.has('KeyF')) movement.y -= 1;
     if (movement.lengthSq()) {
-      const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 1250 : 320;
+      const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 900 : 240;
       camera.position.addScaledVector(movement.normalize(), speed / 60);
       enforceTerrainClearance();
     }
@@ -360,6 +414,8 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
       terrainMaterial.dispose();
       sky.geometry.dispose();
       sky.material.dispose();
+      cloudDome.geometry.dispose();
+      cloudMaterial.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     }
