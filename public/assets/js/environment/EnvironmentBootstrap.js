@@ -1,293 +1,159 @@
-import {
-  Engine, Scene, Color3, Color4, Vector3, Quaternion, HemisphericLight, DirectionalLight,
-  ArcRotateCamera, Mesh, VertexData, StandardMaterial, MeshBuilder
-} from '@babylonjs/core';
+import { Engine, Scene, Color3, Vector3, HemisphericLight, DirectionalLight, UniversalCamera, Mesh, MeshBuilder, VertexData, StandardMaterial, Color4 } from '@babylonjs/core';
 
 const canvas = document.getElementById('environment-canvas');
 const status = document.getElementById('environment-status');
 const stats = document.getElementById('environment-stats');
 const seedInput = document.getElementById('world-seed');
-const engine = new Engine(canvas, true, { powerPreference: 'high-performance', antialias: true });
+const engine = new Engine(canvas, true, { powerPreference: 'high-performance' });
 const scene = new Scene(engine);
-scene.clearColor = new Color4(0.48, 0.66, 0.76, 1);
+scene.clearColor = new Color4(0.48, 0.68, 0.82, 1);
 scene.fogMode = Scene.FOGMODE_EXP2;
-scene.fogDensity = 0.00065;
-scene.fogColor = new Color3(0.48, 0.66, 0.76);
+scene.fogDensity = 0.0017;
+scene.fogColor = new Color3(0.48, 0.68, 0.82);
 
-const WORLD_RADIUS = 6371000;
-const CHUNK_SIZE = 64;
-const CHUNK_SEGMENTS = 32;
-const VIEW_RADIUS = 2;
-const MOVE_SPEED = 9;
-const keys = new Set();
-let worldSeed = (seedInput.value || 'CORE-SURFACE-BASELINE-01').trim();
-let seed = 0;
-let anchorDirection = new Vector3(0, 0.35, 0.94).normalize();
-let anchorBasis = null;
-let anchorHeight = 0;
-let playerX = 0;
-let playerZ = 0;
-let chunks = new Map();
-let buildMilliseconds = 0;
-let frameCounter = 0;
-let fpsElapsed = 0;
-
-const camera = new ArcRotateCamera('surface-camera', -Math.PI / 2, 1.12, 10, Vector3.Zero(), scene);
-camera.lowerRadiusLimit = 5;
-camera.upperRadiusLimit = 22;
-camera.wheelDeltaPercentage = 0.012;
-camera.panningSensibility = 0;
-camera.inertia = 0.78;
+const camera = new UniversalCamera('player-camera', new Vector3(0, 15, -24), scene);
+camera.setTarget(new Vector3(0, 5, 0));
+camera.speed = 0.55;
+camera.inertia = 0.72;
+camera.angularSensibility = 3200;
+camera.minZ = 0.15;
+camera.keysUp.push(87); camera.keysDown.push(83); camera.keysLeft.push(65); camera.keysRight.push(68);
+camera.keysUpward.push(32); camera.keysDownward.push(16);
 camera.attachControl(canvas, true);
-camera.keysUp = [];
-camera.keysDown = [];
-camera.keysLeft = [];
-camera.keysRight = [];
+const skyLight = new HemisphericLight('sky-fill', new Vector3(0.15, 1, 0.1), scene);
+skyLight.intensity = 0.82;
+skyLight.groundColor = new Color3(0.22, 0.25, 0.20);
+const sun = new DirectionalLight('sun', new Vector3(-0.45, -1, 0.35), scene);
+sun.position = new Vector3(100, 150, -80);
+sun.intensity = 1.05;
 
-const ambient = new HemisphericLight('surface-ambient', new Vector3(0.15, 1, 0.1), scene);
-ambient.intensity = 0.78;
-ambient.groundColor = new Color3(0.28, 0.31, 0.28);
-const sun = new DirectionalLight('surface-sun', new Vector3(-0.45, -0.85, 0.3), scene);
-sun.position = new Vector3(120, 180, -90);
-sun.intensity = 1.15;
-
-const terrainMaterial = new StandardMaterial('surface-terrain-material', scene);
+const terrainMaterial = new StandardMaterial('terrain-flat-material', scene);
 terrainMaterial.diffuseColor = Color3.White();
-terrainMaterial.specularColor = new Color3(0.035, 0.035, 0.035);
+terrainMaterial.specularColor = new Color3(0.03, 0.03, 0.03);
 terrainMaterial.useVertexColors = true;
-terrainMaterial.backFaceCulling = true;
+terrainMaterial.backFaceCulling = false;
 
-const avatarMaterial = new StandardMaterial('surface-avatar-material', scene);
-avatarMaterial.diffuseColor = new Color3(0.78, 0.66, 0.39);
-avatarMaterial.specularColor = new Color3(0.12, 0.12, 0.12);
-const avatar = MeshBuilder.CreateCapsule('player-avatar-proxy', { height: 1.8, radius: 0.34, tessellation: 12 }, scene);
-avatar.material = avatarMaterial;
-avatar.isPickable = false;
+const water = MeshBuilder.CreateGround('water-plane', { width: 900, height: 900, subdivisions: 1 }, scene);
+water.position.y = 1.1;
+const waterMaterial = new StandardMaterial('water-material', scene);
+waterMaterial.diffuseColor = new Color3(0.12, 0.34, 0.43);
+waterMaterial.emissiveColor = new Color3(0.025, 0.075, 0.10);
+waterMaterial.alpha = 0.78;
+water.material = waterMaterial;
 
-function hash3(x, y, z, s) {
-  let h = Math.imul(x + s, 374761393) ^ Math.imul(y - s, 668265263) ^ Math.imul(z + s * 3, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
+const CHUNK_SIZE = 64, VIEW_RADIUS = 2, SKIRT_DEPTH = 4;
+const chunks = new Map();
+let worldSeed = seedInput.value || 'CORE-LOWPOLY-01';
+let lastChunkX = 999999, lastChunkZ = 999999, lastStats = 0;
+
+function hash2(x, z) {
+  let h = Math.imul(x, 374761393) + Math.imul(z, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
   return (h >>> 0) / 4294967295;
 }
 function smooth(t) { return t * t * (3 - 2 * t); }
-function noise3(x, y, z, s) {
-  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
-  const fx = smooth(x - ix), fy = smooth(y - iy), fz = smooth(z - iz);
-  const c = (dx, dy, dz) => hash3(ix + dx, iy + dy, iz + dz, s);
-  const x00 = c(0,0,0) + (c(1,0,0) - c(0,0,0)) * fx;
-  const x10 = c(0,1,0) + (c(1,1,0) - c(0,1,0)) * fx;
-  const x01 = c(0,0,1) + (c(1,0,1) - c(0,0,1)) * fx;
-  const x11 = c(0,1,1) + (c(1,1,1) - c(0,1,1)) * fx;
-  const y0 = x00 + (x10 - x00) * fy;
-  const y1 = x01 + (x11 - x01) * fy;
-  return y0 + (y1 - y0) * fz;
-}
-function fbm(x, y, z, s, octaves = 3) {
-  let sum = 0, amplitude = 0.5, norm = 0, frequency = 1;
-  for (let i = 0; i < octaves; i++) {
-    sum += (noise3(x * frequency, y * frequency, z * frequency, s + i * 1013) - 0.5) * 2 * amplitude;
-    norm += amplitude;
-    amplitude *= 0.5;
-    frequency *= 2.03;
-  }
-  return sum / norm;
+function noise(x, z, seed) {
+  const ix = Math.floor(x), iz = Math.floor(z), fx = smooth(x - ix), fz = smooth(z - iz);
+  const a = hash2(ix + seed, iz - seed), b = hash2(ix + 1 + seed, iz - seed);
+  const c = hash2(ix + seed, iz + 1 - seed), d = hash2(ix + 1 + seed, iz + 1 - seed);
+  const ab = a + (b - a) * fx, cd = c + (d - c) * fx;
+  return ab + (cd - ab) * fz;
 }
 function seedNumber() {
   let h = 2166136261;
   for (const c of worldSeed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return h >>> 0;
 }
-function basisFor(direction) {
-  const reference = Math.abs(direction.y) > 0.94 ? new Vector3(1, 0, 0) : Vector3.Up();
-  const east = Vector3.Cross(reference, direction).normalize();
-  const north = Vector3.Cross(direction, east).normalize();
-  return { east, north };
+function heightAt(x, z) {
+  const s = seedNumber();
+  const broad = (noise((x + 3100) / 155, (z - 2700) / 155, s) - 0.5) * 27;
+  const hills = (noise((x - 900) / 48, (z + 500) / 48, s) - 0.5) * 12;
+  const detail = (noise((x + 80) / 17, (z - 40) / 17, s) - 0.5) * 2.2;
+  const ridge = Math.max(0, noise((x - 400) / 95, (z + 1200) / 95, s) - 0.61) * 35;
+  return Math.max(-2.5, 7 + broad + hills + detail + ridge);
 }
-function directionAt(x, z, basis = null, center = anchorDirection) {
-  const frame = basis || anchorBasis || basisFor(center);
-  const distance = Math.hypot(x, z);
-  if (distance < 0.0001) return center.clone();
-  const angle = distance / WORLD_RADIUS;
-  const tangent = frame.east.scale(x / distance).add(frame.north.scale(z / distance));
-  return center.scale(Math.cos(angle)).add(tangent.scale(Math.sin(angle))).normalize();
+function colorFor(height, slope) {
+  if (height < 3) return [0.69, 0.63, 0.43, 1];
+  if (slope > 0.72) return [0.43, 0.43, 0.39, 1];
+  if (height > 29) return [0.72, 0.72, 0.67, 1];
+  if (height > 21) return [0.48, 0.49, 0.40, 1];
+  const v = Math.max(0, Math.min(1, (height - 4) / 25));
+  return [0.20 + v * 0.08, 0.36 + v * 0.10, 0.19 + v * 0.025, 1];
 }
-function heightAt(direction) {
-  const wx = direction.x * WORLD_RADIUS;
-  const wy = direction.y * WORLD_RADIUS;
-  const wz = direction.z * WORLD_RADIUS;
-  const continent = fbm(wx / 520000, wy / 520000, wz / 520000, seed, 3);
-  const regional = fbm(wx / 19000, wy / 19000, wz / 19000, seed + 71, 4);
-  const detail = fbm(wx / 1900, wy / 1900, wz / 1900, seed + 149, 3);
-  const micro = fbm(wx / 190, wy / 190, wz / 190, seed + 223, 2);
-  const ridgeNoise = noise3(wx / 11000 + 13, wy / 11000 - 7, wz / 11000 + 4, seed + 317);
-  const ridge = Math.pow(1 - Math.abs(ridgeNoise * 2 - 1), 2.4);
-  if (continent < -0.075) return -900 + continent * 900 + regional * 180;
-  const landMass = Math.max(0, (continent + 0.075) * 3300);
-  return landMass + regional * 260 + detail * 65 + ridge * Math.max(0, continent) * 850 + micro * 12;
-}
-function findStartingLocation() {
-  let best = null;
-  for (let lat = -72; lat <= 72; lat += 12) {
-    for (let lon = -180; lon < 180; lon += 12) {
-      const p = lat * Math.PI / 180, l = lon * Math.PI / 180;
-      const direction = new Vector3(Math.cos(p) * Math.cos(l), Math.sin(p), Math.cos(p) * Math.sin(l));
-      const elevation = heightAt(direction);
-      if (!best || elevation > best.elevation) best = { direction, elevation };
-    }
+function makeChunk(cx, cz, segments) {
+  const key = cx + ':' + cz, previous = chunks.get(key);
+  if (previous) { previous.dispose(); chunks.delete(key); }
+  const side = segments + 1, positions = [], indices = [], normals = [], colors = [];
+  for (let z = 0; z <= segments; z++) for (let x = 0; x <= segments; x++) {
+    const wx = cx * CHUNK_SIZE + x / segments * CHUNK_SIZE;
+    const wz = cz * CHUNK_SIZE + z / segments * CHUNK_SIZE;
+    positions.push(x / segments * CHUNK_SIZE, heightAt(wx, wz), z / segments * CHUNK_SIZE);
   }
-  return best;
-}
-function terrainColor(height, slope) {
-  if (height > 2300) return [0.76, 0.77, 0.74, 1];
-  if (height > 1250) return [0.43, 0.43, 0.39, 1];
-  if (slope > 0.72) return [0.38, 0.39, 0.35, 1];
-  if (height < 120) return [0.64, 0.56, 0.37, 1];
-  if (height < 650) return [0.20, 0.36, 0.18, 1];
-  return [0.30, 0.37, 0.22, 1];
-}
-function disposeChunks() {
-  for (const mesh of chunks.values()) mesh.dispose();
-  chunks.clear();
-}
-function buildChunk(chunkX, chunkZ, basis) {
-  const started = performance.now();
-  const positions = [], indices = [], colors = [], normals = [], heights = [];
-  const step = CHUNK_SIZE / CHUNK_SEGMENTS;
-  const originX = chunkX * CHUNK_SIZE, originZ = chunkZ * CHUNK_SIZE;
-  for (let z = 0; z <= CHUNK_SEGMENTS; z++) {
-    for (let x = 0; x <= CHUNK_SEGMENTS; x++) {
-      const localX = originX + x * step, localZ = originZ + z * step;
-      const height = heightAt(directionAt(localX, localZ, basis));
-      const curvatureDrop = (localX * localX + localZ * localZ) / (2 * WORLD_RADIUS);
-      heights.push(height);
-      positions.push(localX, height - anchorHeight - curvatureDrop, localZ);
-      colors.push(0.25, 0.35, 0.2, 1);
-    }
+  for (let z = 0; z < segments; z++) for (let x = 0; x < segments; x++) {
+    const a = z * side + x, b = a + 1, c = a + side, d = c + 1;
+    indices.push(a, c, b, b, c, d);
   }
-  const row = CHUNK_SEGMENTS + 1;
-  for (let z = 0; z < CHUNK_SEGMENTS; z++) {
-    for (let x = 0; x < CHUNK_SEGMENTS; x++) {
-      const a = z * row + x, b = a + row;
-      indices.push(a, b, a + 1, a + 1, b, b + 1);
-    }
+  const perimeter = [];
+  for (let x = 0; x <= segments; x++) perimeter.push(x);
+  for (let z = 1; z <= segments; z++) perimeter.push(z * side + segments);
+  for (let x = segments - 1; x >= 0; x--) perimeter.push(segments * side + x);
+  for (let z = segments - 1; z > 0; z--) perimeter.push(z * side);
+  const skirtStart = positions.length / 3;
+  for (const i of perimeter) positions.push(positions[i * 3], positions[i * 3 + 1] - SKIRT_DEPTH, positions[i * 3 + 2]);
+  for (let i = 0; i < perimeter.length; i++) {
+    const a = perimeter[i], b = perimeter[(i + 1) % perimeter.length];
+    const sa = skirtStart + i, sb = skirtStart + (i + 1) % perimeter.length;
+    indices.push(a, sa, b, b, sa, sb);
   }
   VertexData.ComputeNormals(positions, indices, normals);
-  for (let i = 0; i < heights.length; i++) {
-    const color = terrainColor(heights[i], 1 - Math.abs(normals[i * 3 + 1]));
-    colors[i * 4] = color[0]; colors[i * 4 + 1] = color[1];
-    colors[i * 4 + 2] = color[2]; colors[i * 4 + 3] = 1;
+  for (let i = 0; i < positions.length / 3; i++) {
+    const slope = 1 - Math.abs(normals[i * 3 + 1] || 0);
+    colors.push(...colorFor(positions[i * 3 + 1], slope));
   }
   const data = new VertexData();
   data.positions = positions; data.indices = indices; data.normals = normals; data.colors = colors;
-  const mesh = new Mesh('surface-chunk-' + chunkX + '-' + chunkZ, scene);
+  const mesh = new Mesh('terrain-' + key, scene);
   data.applyToMesh(mesh, true);
-  mesh.material = terrainMaterial;
-  mesh.isPickable = false;
-  buildMilliseconds += performance.now() - started;
-  return mesh;
+  mesh.position.set(cx * CHUNK_SIZE, 0, cz * CHUNK_SIZE);
+  mesh.material = terrainMaterial; mesh.isPickable = false;
+  mesh.convertToFlatShadedMesh();
+  mesh.metadata = { segments };
+  chunks.set(key, mesh);
 }
-function syncChunks(force = false) {
-  const centerX = Math.floor(playerX / CHUNK_SIZE), centerZ = Math.floor(playerZ / CHUNK_SIZE);
-  if (force) disposeChunks();
-  const wanted = new Set(), basis = anchorBasis || basisFor(anchorDirection);
-  for (let z = centerZ - VIEW_RADIUS; z <= centerZ + VIEW_RADIUS; z++) {
-    for (let x = centerX - VIEW_RADIUS; x <= centerX + VIEW_RADIUS; x++) {
-      const key = x + ',' + z;
-      wanted.add(key);
-      if (!chunks.has(key)) chunks.set(key, buildChunk(x, z, basis));
-    }
+function lodFor(cx, cz) {
+  const dx = cx * CHUNK_SIZE + CHUNK_SIZE / 2 - camera.position.x;
+  const dz = cz * CHUNK_SIZE + CHUNK_SIZE / 2 - camera.position.z;
+  const distance = Math.hypot(dx, dz);
+  return distance < 95 ? 40 : distance < 175 ? 24 : 12;
+}
+function stream(force = false) {
+  const pcx = Math.floor(camera.position.x / CHUNK_SIZE), pcz = Math.floor(camera.position.z / CHUNK_SIZE);
+  if (!force && pcx === lastChunkX && pcz === lastChunkZ) return;
+  lastChunkX = pcx; lastChunkZ = pcz;
+  const wanted = new Set();
+  for (let z = -VIEW_RADIUS; z <= VIEW_RADIUS; z++) for (let x = -VIEW_RADIUS; x <= VIEW_RADIUS; x++) {
+    const cx = pcx + x, cz = pcz + z, key = cx + ':' + cz, lod = lodFor(cx, cz);
+    wanted.add(key);
+    const current = chunks.get(key);
+    if (!current || current.metadata.segments !== lod) makeChunk(cx, cz, lod);
   }
-  for (const [key, mesh] of chunks) {
-    if (!wanted.has(key)) { mesh.dispose(); chunks.delete(key); }
-  }
+  for (const [key, mesh] of chunks) if (!wanted.has(key)) { mesh.dispose(); chunks.delete(key); }
+  status.textContent = 'STREAMING · ' + chunks.size + ' CHUNKS · SEEDED WORLD';
 }
-function reanchorIfNeeded() {
-  const shiftX = Math.trunc(playerX / CHUNK_SIZE) * CHUNK_SIZE;
-  const shiftZ = Math.trunc(playerZ / CHUNK_SIZE) * CHUNK_SIZE;
-  if (shiftX === 0 && shiftZ === 0) return;
-  const previousDirection = anchorDirection;
-  const previousBasis = anchorBasis || basisFor(previousDirection);
-  const nextDirection = directionAt(shiftX, shiftZ, previousBasis, previousDirection);
-  const rotationAxis = Vector3.Cross(previousDirection, nextDirection);
-  const dot = Math.max(-1, Math.min(1, Vector3.Dot(previousDirection, nextDirection)));
-  if (rotationAxis.lengthSquared() > 1e-12) {
-    rotationAxis.normalize();
-    const rotation = Quaternion.RotationAxis(rotationAxis, Math.acos(dot)).toRotationMatrix();
-    anchorBasis = {
-      east: Vector3.TransformNormal(previousBasis.east, rotation).normalize(),
-      north: Vector3.TransformNormal(previousBasis.north, rotation).normalize()
-    };
-  } else {
-    anchorBasis = previousBasis;
-  }
-  anchorDirection = nextDirection;
-  anchorHeight = heightAt(anchorDirection);
-  playerX -= shiftX; playerZ -= shiftZ;
-  syncChunks(true);
-}
-function playerGroundHeight() {
-  const distance = Math.hypot(playerX, playerZ);
-  return heightAt(directionAt(playerX, playerZ)) - anchorHeight - distance * distance / (2 * WORLD_RADIUS);
-}
-function resetWorld() {
-  worldSeed = (seedInput.value || 'CORE-SURFACE-BASELINE-01').trim().slice(0, 48) || 'CORE-SURFACE-BASELINE-01';
-  seedInput.value = worldSeed;
-  seed = seedNumber();
-  const spawn = findStartingLocation();
-  anchorDirection = spawn.direction; anchorBasis = basisFor(anchorDirection); anchorHeight = spawn.elevation;
-  playerX = 0; playerZ = 0; buildMilliseconds = 0;
-  syncChunks(true);
-  avatar.position.set(0, 0.9, 0);
-  camera.target.copyFrom(avatar.position);
-  status.textContent = 'SURFACE ACTIVE · ' + worldSeed;
-  stats.textContent = '25 streamed chunks · 64 m each · 32 × 32 terrain grid';
-}
-function updateAvatar(deltaSeconds) {
-  let forward = 0, strafe = 0;
-  if (keys.has('w') || keys.has('arrowup')) forward++;
-  if (keys.has('s') || keys.has('arrowdown')) forward--;
-  if (keys.has('d') || keys.has('arrowright')) strafe++;
-  if (keys.has('a') || keys.has('arrowleft')) strafe--;
-  if (!forward && !strafe) return;
-  const length = Math.hypot(forward, strafe);
-  forward /= length; strafe /= length;
-  const heading = camera.alpha;
-  playerX += (-Math.cos(heading) * forward - Math.sin(heading) * strafe) * MOVE_SPEED * deltaSeconds;
-  playerZ += (-Math.sin(heading) * forward + Math.cos(heading) * strafe) * MOVE_SPEED * deltaSeconds;
-  reanchorIfNeeded();
-  syncChunks();
-  avatar.position.x = playerX; avatar.position.z = playerZ;
-  avatar.position.y = playerGroundHeight() + 0.9;
-  camera.target.copyFrom(avatar.position);
-}
-window.addEventListener('keydown', event => {
-  if (['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) {
-    if (event.target === canvas || event.target === document.body) event.preventDefault();
-    keys.add(event.key.toLowerCase());
+document.getElementById('regenerate-world').addEventListener('click', () => {
+  worldSeed = (seedInput.value || 'CORE-LOWPOLY-01').trim().slice(0, 48);
+  for (const mesh of chunks.values()) mesh.dispose();
+  chunks.clear(); lastChunkX = 999999; stream(true);
+});
+scene.onBeforeRenderObservable.add(() => {
+  stream();
+  if (performance.now() - lastStats > 500) {
+    const tris = [...chunks.values()].reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0);
+    stats.textContent = chunks.size + ' chunks · ' + Math.round(tris).toLocaleString() + ' triangles · ' + engine.getFps().toFixed(0) + ' FPS';
+    lastStats = performance.now();
   }
 });
-window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
-window.addEventListener('blur', () => keys.clear());
-canvas.addEventListener('click', () => canvas.focus());
-document.getElementById('regenerate-world').addEventListener('click', resetWorld);
-
-resetWorld();
-let previousTime = performance.now();
-engine.runRenderLoop(() => {
-  const now = performance.now(), delta = Math.min(0.05, (now - previousTime) / 1000);
-  previousTime = now;
-  updateAvatar(delta);
-  scene.render();
-  frameCounter++; fpsElapsed += delta;
-  if (fpsElapsed >= 0.5) {
-    const fps = Math.round(frameCounter / fpsElapsed);
-    frameCounter = 0; fpsElapsed = 0;
-    stats.textContent = fps + ' FPS · ' + chunks.size + ' chunks · ' +
-      (chunks.size * CHUNK_SEGMENTS * CHUNK_SEGMENTS * 2).toLocaleString() +
-      ' triangles · ' + buildMilliseconds.toFixed(1) + ' ms chunk build';
-    buildMilliseconds = 0;
-  }
-});
+stream(true);
+engine.runRenderLoop(() => scene.render());
 window.addEventListener('resize', () => engine.resize());
-window.addEventListener('beforeunload', () => { disposeChunks(); scene.dispose(); engine.dispose(); });
+window.addEventListener('beforeunload', () => { scene.dispose(); engine.dispose(); });
