@@ -28,55 +28,122 @@ function localRelief(east, north, baseHeight) {
 }
 
 export function createPlanetarySurfaceRenderer(host, surface, latitude, longitude, radiusKm) {
-  const width = 72_000;
-  const segments = 480;
-  const geometry = new THREE.PlaneGeometry(width, width, segments, segments);
-  geometry.rotateX(-Math.PI / 2);
-
-  const positions = geometry.attributes.position;
-  const colors = new Float32Array(positions.count * 3);
+  const chunkSize = 12_000;
+  const chunkRadius = 3;
   const centerLat = latitude * Math.PI / 180;
   const centerLon = longitude * Math.PI / 180;
   const radius = radiusKm * 1000;
-  const heights = new Float32Array(positions.count);
-
-  for (let i = 0; i < positions.count; i++) {
-    const east = positions.getX(i);
-    const north = -positions.getZ(i);
-    const lat = centerLat + north / radius;
-    const lon = centerLon + east / (radius * Math.max(0.08, Math.cos(centerLat)));
-    const baseHeight = surface.heightMeters(lon, lat, radius);
-    const height = baseHeight + localRelief(east, north, baseHeight);
-    heights[i] = height;
-    positions.setY(i, height * 1.65);
-  }
-
-  geometry.computeVertexNormals();
-  const normals = geometry.attributes.normal;
-  const color = new THREE.Color();
-  for (let i = 0; i < positions.count; i++) {
-    const h = heights[i];
-    const slope = 1 - Math.max(0, normals.getY(i));
-    const detail = valueNoise(positions.getX(i) / 180, positions.getZ(i) / 180);
-    if (h < -80) color.set('#244c68');
-    else if (h < 0) color.set('#8c927c');
-    else if (h > 4200) color.set('#e1e2df');
-    else if (slope > 0.48 || h > 2600) color.set('#77766e');
-    else if (h > 1350) color.set('#887e65');
-    else if (h > 420) color.set('#777d56');
-    else color.set('#64784b');
-    const variation = 0.91 + detail * 0.13;
-    colors[i * 3] = color.r * variation;
-    colors[i * 3 + 1] = color.g * variation;
-    colors[i * 3 + 2] = color.b * variation;
-  }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-  const material = new THREE.MeshStandardMaterial({
+  const longitudeScale = Math.max(0.08, Math.cos(centerLat));
+  const terrainMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide
   });
-  const terrain = new THREE.Mesh(geometry, material);
-  terrain.frustumCulled = false;
+  const terrainChunks = new Map();
+  const pendingChunks = [];
+  let chunkCenterX = 0;
+  let chunkCenterZ = 0;
+
+  function buildChunk(chunkX, chunkZ, segments) {
+    const geometry = new THREE.PlaneGeometry(chunkSize, chunkSize, segments, segments);
+    geometry.rotateX(-Math.PI / 2);
+    const positions = geometry.attributes.position;
+    const heights = new Float32Array(positions.count);
+    const colors = new Float32Array(positions.count * 3);
+    const chunkOriginX = chunkX * chunkSize;
+    const chunkOriginZ = chunkZ * chunkSize;
+    const color = new THREE.Color();
+
+    for (let i = 0; i < positions.count; i++) {
+      const east = chunkOriginX + positions.getX(i);
+      const north = chunkOriginZ - positions.getZ(i);
+      const lat = centerLat + north / radius;
+      const lon = centerLon + east / (radius * longitudeScale);
+      const baseHeight = surface.heightMeters(lon, lat, radius);
+      const height = baseHeight + localRelief(east, north, baseHeight);
+      heights[i] = height;
+      positions.setY(i, height * 1.65);
+    }
+
+    geometry.computeVertexNormals();
+    const normals = geometry.attributes.normal;
+    for (let i = 0; i < positions.count; i++) {
+      const h = heights[i];
+      const slope = 1 - Math.max(0, normals.getY(i));
+      const east = chunkOriginX + positions.getX(i);
+      const north = chunkOriginZ - positions.getZ(i);
+      const detail = valueNoise(east / 180, north / 180);
+      if (h < -80) color.set('#244c68');
+      else if (h < 0) color.set('#8c927c');
+      else if (h > 4200) color.set('#e1e2df');
+      else if (slope > 0.48 || h > 2600) color.set('#77766e');
+      else if (h > 1350) color.set('#887e65');
+      else if (h > 420) color.set('#777d56');
+      else color.set('#64784b');
+      const variation = 0.91 + detail * 0.13;
+      colors[i * 3] = color.r * variation;
+      colors[i * 3 + 1] = color.g * variation;
+      colors[i * 3 + 2] = color.b * variation;
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mesh = new THREE.Mesh(geometry, terrainMaterial);
+    mesh.position.set(chunkOriginX, 0, -chunkOriginZ);
+    mesh.userData.chunkKey = chunkX + ',' + chunkZ;
+    return mesh;
+  }
+
+  function desiredSegments(distanceInChunks) {
+    if (distanceInChunks <= 1.5) return 48;
+    if (distanceInChunks <= 2.5) return 24;
+    return 12;
+  }
+
+  function refreshChunkQueue() {
+    const wanted = new Map();
+    for (let dz = -chunkRadius; dz <= chunkRadius; dz++) {
+      for (let dx = -chunkRadius; dx <= chunkRadius; dx++) {
+        const x = chunkCenterX + dx;
+        const z = chunkCenterZ + dz;
+        const distance = Math.max(Math.abs(dx), Math.abs(dz));
+        wanted.set(x + ',' + z, { x, z, segments: desiredSegments(distance) });
+      }
+    }
+
+    for (const [key, mesh] of terrainChunks) {
+      const request = wanted.get(key);
+      if (!request || mesh.userData.segments !== request.segments) {
+        scene.remove(mesh);
+        mesh.geometry.dispose();
+        terrainChunks.delete(key);
+      } else {
+        wanted.delete(key);
+      }
+    }
+    pendingChunks.length = 0;
+    for (const request of wanted.values()) pendingChunks.push(request);
+    // Build nearest chunks first so the player always has nearby ground.
+    pendingChunks.sort((a, b) =>
+      Math.max(Math.abs(a.x - chunkCenterX), Math.abs(a.z - chunkCenterZ)) -
+      Math.max(Math.abs(b.x - chunkCenterX), Math.abs(b.z - chunkCenterZ))
+    );
+  }
+
+  function updateTerrainStreaming() {
+    const nextX = Math.floor(camera.position.x / chunkSize);
+    const nextZ = Math.floor(-camera.position.z / chunkSize);
+    if (nextX !== chunkCenterX || nextZ !== chunkCenterZ) {
+      chunkCenterX = nextX;
+      chunkCenterZ = nextZ;
+      refreshChunkQueue();
+    }
+    // Limit mesh construction to one chunk per frame to avoid a long hitch.
+    const request = pendingChunks.shift();
+    if (!request) return;
+    const key = request.x + ',' + request.z;
+    if (terrainChunks.has(key)) return;
+    const mesh = buildChunk(request.x, request.z, request.segments);
+    mesh.userData.segments = request.segments;
+    terrainChunks.set(key, mesh);
+    scene.add(mesh);
+  }
 
   const scene = new THREE.Scene();
   const sky = new THREE.Mesh(
@@ -102,7 +169,7 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     })
   );
   sky.renderOrder = -10;
-  scene.add(sky, terrain);
+  scene.add(sky);
   scene.add(new THREE.HemisphereLight('#e4f2ff', '#554b36', 1.8));
   const sun = new THREE.DirectionalLight('#fff0d4', 2.2);
   sun.position.set(-24_000, 35_000, 18_000);
@@ -189,11 +256,13 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     camera.rotation.order = 'YXZ';
     camera.rotation.y = yaw;
     camera.rotation.x = pitch;
+    updateTerrainStreaming();
     renderer.render(scene, camera);
   }
 
   const observer = new ResizeObserver(resize);
   observer.observe(host);
+  refreshChunkQueue();
   resize();
   animate();
 
@@ -209,8 +278,10 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
       renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      geometry.dispose();
-      material.dispose();
+      for (const mesh of terrainChunks.values()) mesh.geometry.dispose();
+      terrainChunks.clear();
+      pendingChunks.length = 0;
+      terrainMaterial.dispose();
       sky.geometry.dispose();
       sky.material.dispose();
       renderer.dispose();
