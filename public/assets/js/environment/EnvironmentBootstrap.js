@@ -85,9 +85,9 @@ function displayWorld(data) {
   status.textContent = 'CORE WORLD DATA READY';
   engine.textContent = 'RENDERER: CESIUMJS · GLOBE ACTIVE';
   byId('renderer-status').textContent =
-    'CesiumJS globe initialized. Double-click a location to fly down to surface altitude; use the Return to orbit button to go back. '
+    'Double-click the globe to open a separate 72 km local 3D terrain scene. Surface controls: drag to look, W/A/S/D to move, R/F to rise or descend, mouse wheel to change height, Shift to move faster. Use Return to orbit to go back. '
     + rendererStatus.radiusKm.toLocaleString()
-    + ' km spherical ellipsoid. CORE procedural terrain is active; high-detail local surface rendering remains the next stage.';
+    + ' km CORE world; local terrain heights and colors are sampled from the canonical procedural terrain definition.';
   errorPanel.hidden = true;
 
   window.CORE_PLANETARY_PROTOTYPE = {
