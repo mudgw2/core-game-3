@@ -1,126 +1,181 @@
 import * as THREE from 'three';
 
-function hash2(x, z) {
-  let n = Math.imul(x, 374761393) + Math.imul(z, 668265263);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 2147483647.5 - 1;
-}
-
-function valueNoise(x, z) {
-  const ix = Math.floor(x), iz = Math.floor(z);
-  const fx = x - ix, fz = z - iz;
-  const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
-  const a = THREE.MathUtils.lerp(hash2(ix, iz), hash2(ix + 1, iz), u);
-  const b = THREE.MathUtils.lerp(hash2(ix, iz + 1), hash2(ix + 1, iz + 1), u);
-  return THREE.MathUtils.lerp(a, b, v);
-}
-
+/**
+ * Local exploration renderer for a point selected on the orbital globe.
+ *
+ * Terrain vertices are evaluated on the actual planet sphere. Every chunk
+ * samples the same canonical longitude/latitude height field, so adjacent
+ * chunks share exact edge positions and the orbital and surface views agree.
+ */
 export function createPlanetarySurfaceRenderer(host, surface, latitude, longitude, radiusKm) {
-  const chunkSize = Math.max(2500, Math.min(12_000, radiusKm * 0.002));
-  const chunkRadius = 5;
-  const centerLat = latitude * Math.PI / 180;
-  const centerLon = longitude * Math.PI / 180;
-  const radius = radiusKm * 1000;
-  const longitudeScale = Math.max(0.08, Math.cos(centerLat));
+  const radius = Math.max(1, Number(radiusKm) * 1000);
+  const originLat = THREE.MathUtils.degToRad(latitude);
+  const originLon = THREE.MathUtils.degToRad(longitude);
+  const chunkSize = THREE.MathUtils.clamp(radius * 0.003, 3000, 24000);
+  const chunkRadius = 8;
+  const segments = 40;
+  const stride = segments + 1;
+
+  // Local east/up/north basis at the selected geographic location.
+  const up = new THREE.Vector3(
+    Math.cos(originLat) * Math.cos(originLon),
+    Math.sin(originLat),
+    Math.cos(originLat) * Math.sin(originLon)
+  ).normalize();
+  const east = new THREE.Vector3(-Math.sin(originLon), 0, Math.cos(originLon)).normalize();
+  const north = new THREE.Vector3().crossVectors(up, east).normalize();
   const terrainMaterial = new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide
+    vertexColors: true,
+    roughness: 1,
+    metalness: 0,
+    side: THREE.DoubleSide
   });
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#8ca8b7');
+  scene.fog = new THREE.FogExp2('#aab9b7', 0.0000018);
+
   const terrainChunks = new Map();
   const pendingChunks = [];
   let chunkCenterX = 0;
   let chunkCenterZ = 0;
+  let active = true;
+  let frame = 0;
 
-  function buildChunk(chunkX, chunkZ, segments) {
-    const geometry = new THREE.PlaneGeometry(chunkSize, chunkSize, segments, segments);
-    geometry.rotateX(-Math.PI / 2);
-    const positions = geometry.attributes.position;
-    const heights = new Float32Array(positions.count);
-    const colors = new Float32Array(positions.count * 3);
-    const chunkOriginX = (chunkX + 0.5) * chunkSize;
-    const chunkOriginZ = (chunkZ + 0.5) * chunkSize;
+  // Convert a local tangent-plane coordinate to an exact spherical coordinate
+  // using the exponential map. This avoids the latitude/longitude stretching
+  // and planar geometry that caused the old "rolling sheet" appearance.
+  function geographicAt(eastMeters, northMeters) {
+    const distance = Math.hypot(eastMeters, northMeters);
+    if (distance < 1e-5) return { lon: originLon, lat: originLat, radial: up.clone() };
+    const angle = distance / radius;
+    const tangent = east.clone().multiplyScalar(eastMeters / distance)
+      .addScaledVector(north, northMeters / distance);
+    const radial = up.clone().multiplyScalar(Math.cos(angle))
+      .addScaledVector(tangent, Math.sin(angle))
+      .normalize();
+    return {
+      lon: Math.atan2(radial.z, radial.x),
+      lat: Math.asin(THREE.MathUtils.clamp(radial.y, -1, 1)),
+      radial
+    };
+  }
+
+  function localPoint(radial, heightMeters) {
+    const world = radial.clone().multiplyScalar(radius + heightMeters);
+    const origin = up.clone().multiplyScalar(radius);
+    world.sub(origin);
+    return new THREE.Vector3(world.dot(east), world.dot(up), -world.dot(north));
+  }
+
+  function terrainHeight(lon, lat) {
+    const value = Number(surface.heightMeters(lon, lat));
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  function terrainColor(lon, lat, height) {
+    if (typeof surface.sample === 'function') {
+      const rgb = surface.sample(lon, lat);
+      if (Array.isArray(rgb) && rgb.length >= 3) {
+        return new THREE.Color().setRGB(
+          THREE.MathUtils.clamp(Number(rgb[0]) / 255, 0, 1),
+          THREE.MathUtils.clamp(Number(rgb[1]) / 255, 0, 1),
+          THREE.MathUtils.clamp(Number(rgb[2]) / 255, 0, 1),
+          THREE.SRGBColorSpace
+        );
+      }
+    }
+    if (height < 0) return new THREE.Color('#285675');
+    if (height > 4200) return new THREE.Color('#d7d7d0');
+    if (height > 1800) return new THREE.Color('#8b8069');
+    if (height > 600) return new THREE.Color('#777f55');
+    return new THREE.Color('#708653');
+  }
+
+  function buildChunk(chunkX, chunkZ) {
+    const vertexCount = stride * stride;
+    const positions = new Float32Array(vertexCount * 3);
+    const colors = new Float32Array(vertexCount * 3);
+    const indices = new (vertexCount > 65535 ? Uint32Array : Uint16Array)(segments * segments * 6);
+    const originEast = chunkX * chunkSize;
+    const originNorth = chunkZ * chunkSize;
     const color = new THREE.Color();
+    let index = 0;
 
-    for (let i = 0; i < positions.count; i++) {
-      const east = chunkOriginX + positions.getX(i);
-      const north = chunkOriginZ - positions.getZ(i);
-      const lat = centerLat + north / radius;
-      const lon = centerLon + east / (radius * longitudeScale);
-      const baseHeight = surface.heightMeters(lon, lat, radius);
-      // Project the tangent-plane coordinates onto the planet's sphere.
-      // Without this term every chunk lies on one flat plane, producing the
-      // artificial rolling sheet and an abrupt finite-world edge.
-      const surfaceDistanceSq = east * east + north * north;
-      const safeDistanceSq = Math.min(surfaceDistanceSq, radius * radius * 0.20);
-      const radialDrop = radius - Math.sqrt(Math.max(1, radius * radius - safeDistanceSq));
-      const height = baseHeight;
-      heights[i] = height;
-      positions.setY(i, height * 1.65 - radialDrop);
+    for (let row = 0; row <= segments; row++) {
+      const northMeters = originNorth + (row / segments - 0.5) * chunkSize;
+      for (let column = 0; column <= segments; column++) {
+        const eastMeters = originEast + (column / segments - 0.5) * chunkSize;
+        const geo = geographicAt(eastMeters, northMeters);
+        const height = terrainHeight(geo.lon, geo.lat);
+        const point = localPoint(geo.radial, height);
+        const vertex = row * stride + column;
+        const p = vertex * 3;
+        positions[p] = point.x;
+        positions[p + 1] = point.y;
+        positions[p + 2] = point.z;
+
+        color.copy(terrainColor(geo.lon, geo.lat, height));
+        // Stable geographic shading, not a second unrelated noise field.
+        const broadShade = THREE.MathUtils.clamp(1.04 - Math.max(0, height) / 30000, 0.72, 1.04);
+        colors[p] = color.r * broadShade;
+        colors[p + 1] = color.g * broadShade;
+        colors[p + 2] = color.b * broadShade;
+
+        if (row < segments && column < segments) {
+          const a = vertex;
+          const b = a + 1;
+          const c = a + stride;
+          const d = c + 1;
+          indices[index++] = a; indices[index++] = b; indices[index++] = c;
+          indices[index++] = b; indices[index++] = d; indices[index++] = c;
+        }
+      }
     }
 
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     geometry.computeVertexNormals();
-    // Positions are edited after PlaneGeometry construction; refresh bounds so
-    // Three.js frustum culling cannot incorrectly discard whole terrain chunks.
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
-    const normals = geometry.attributes.normal;
-    for (let i = 0; i < positions.count; i++) {
-      const h = heights[i];
-      const slope = 1 - Math.max(0, normals.getY(i));
-      const east = chunkOriginX + positions.getX(i);
-      const north = chunkOriginZ - positions.getZ(i);
-      const lat = centerLat + north / radius;
-      const lon = centerLon + east / (radius * longitudeScale);
-      const sampled = typeof surface.sample === 'function'
-        ? surface.sample(lon, lat)
-        : (h < 0 ? [35, 77, 104] : [100, 126, 76]);
-      color.setRGB(sampled[0] / 255, sampled[1] / 255, sampled[2] / 255);
-      const altitudeShade = THREE.MathUtils.clamp(1.06 - Math.max(0, h) / 26000, 0.72, 1.06);
-      const slopeShade = THREE.MathUtils.clamp(1 - slope * 0.62, 0.48, 1);
-      const variation = altitudeShade * slopeShade;
-      colors[i * 3] = color.r * variation;
-      colors[i * 3 + 1] = color.g * variation;
-      colors[i * 3 + 2] = color.b * variation;
-    }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
     const mesh = new THREE.Mesh(geometry, terrainMaterial);
-    mesh.position.set(chunkOriginX, 0, -chunkOriginZ);
+    mesh.frustumCulled = true;
     mesh.userData.chunkKey = chunkX + ',' + chunkZ;
+    mesh.userData.chunkX = chunkX;
+    mesh.userData.chunkZ = chunkZ;
     return mesh;
   }
 
-  // Keep a uniform edge tessellation until stitched LOD boundaries are
-  // implemented. Different resolutions on adjacent chunks create T-junctions
-  // that appear as black cracks at grazing angles.
-  function desiredSegments() { return 32; }
-
   function refreshChunkQueue() {
-    const wanted = new Map();
+    const wanted = new Set();
     for (let dz = -chunkRadius; dz <= chunkRadius; dz++) {
       for (let dx = -chunkRadius; dx <= chunkRadius; dx++) {
-        const x = chunkCenterX + dx;
-        const z = chunkCenterZ + dz;
-        const distance = Math.max(Math.abs(dx), Math.abs(dz));
-        wanted.set(x + ',' + z, { x, z, segments: desiredSegments(distance) });
+        wanted.add((chunkCenterX + dx) + ',' + (chunkCenterZ + dz));
       }
     }
 
+    // Keep overlapping chunks visible while new edge chunks are generated.
     for (const [key, mesh] of terrainChunks) {
-      const request = wanted.get(key);
-      if (!request || mesh.userData.segments !== request.segments) {
+      if (wanted.has(key)) wanted.delete(key);
+      else {
         scene.remove(mesh);
         mesh.geometry.dispose();
         terrainChunks.delete(key);
-      } else {
-        wanted.delete(key);
       }
     }
+
     pendingChunks.length = 0;
-    for (const request of wanted.values()) pendingChunks.push(request);
-    // Build nearest chunks first so the player always has nearby ground.
-    pendingChunks.sort((a, b) =>
-      Math.max(Math.abs(a.x - chunkCenterX), Math.abs(a.z - chunkCenterZ)) -
-      Math.max(Math.abs(b.x - chunkCenterX), Math.abs(b.z - chunkCenterZ))
-    );
+    const requests = [];
+    for (const key of wanted) {
+      const [x, z] = key.split(',').map(Number);
+      const dx = x - chunkCenterX;
+      const dz = z - chunkCenterZ;
+      requests.push({ x, z, distance: dx * dx + dz * dz });
+    }
+    requests.sort((a, b) => a.distance - b.distance);
+    pendingChunks.push(...requests);
   }
 
   function updateTerrainStreaming() {
@@ -131,53 +186,57 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
       chunkCenterZ = nextZ;
       refreshChunkQueue();
     }
-    // Build a small batch each frame: enough to keep ahead of travel without
-    // creating a single large synchronous terrain-generation stall.
-    for (let built = 0; built < 2 && pendingChunks.length; built++) {
+
+    // Build a bounded batch each frame. Nearest chunks are always generated
+    // first; existing terrain remains in place during movement.
+    for (let built = 0; built < 6 && pendingChunks.length; built++) {
       const request = pendingChunks.shift();
       const key = request.x + ',' + request.z;
       if (terrainChunks.has(key)) continue;
-      const mesh = buildChunk(request.x, request.z, request.segments);
-      mesh.userData.segments = request.segments;
+      const mesh = buildChunk(request.x, request.z);
       terrainChunks.set(key, mesh);
       scene.add(mesh);
     }
   }
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#7894a5');
+  // Camera-centered atmospheric dome. It is rendered before terrain and the
+  // scene background remains a non-black fallback if the dome is clipped.
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(1_000_000, 32, 20),
+    new THREE.SphereGeometry(1_000_000, 48, 32),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
-      vertexShader: `varying vec3 vDirection;
+      depthTest: false,
+      vertexShader: `varying vec3 vSkyDirection;
         void main() {
-          vDirection = normalize(position);
+          vSkyDirection = normalize(position);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
-      fragmentShader: `varying vec3 vDirection;
+      fragmentShader: `varying vec3 vSkyDirection;
         void main() {
-          float h = clamp(normalize(vDirection).y * 0.5 + 0.5, 0.0, 1.0);
-          vec3 horizon = vec3(0.70, 0.76, 0.76);
-          vec3 zenith = vec3(0.12, 0.29, 0.43);
-          vec3 skyColor = mix(horizon, zenith, smoothstep(0.02, 0.92, h));
-          float glow = exp(-pow((h - 0.52) * 15.0, 2.0));
-          skyColor += vec3(0.16, 0.12, 0.07) * glow;
+          vec3 direction = normalize(vSkyDirection);
+          float elevation = clamp(direction.y * 0.5 + 0.5, 0.0, 1.0);
+          vec3 horizon = vec3(0.78, 0.82, 0.79);
+          vec3 upper = vec3(0.105, 0.255, 0.39);
+          vec3 skyColor = mix(horizon, upper, smoothstep(0.05, 0.95, elevation));
+          float haze = exp(-abs(direction.y) * 5.5);
+          skyColor = mix(skyColor, vec3(0.86, 0.82, 0.70), haze * 0.18);
+          float sunGlow = pow(max(dot(direction, normalize(vec3(-0.42, 0.58, 0.68))), 0.0), 18.0);
+          skyColor += vec3(0.22, 0.16, 0.09) * sunGlow;
           gl_FragColor = vec4(skyColor, 1.0);
         }`
     })
   );
-  sky.renderOrder = -10;
+  sky.renderOrder = -1000;
   scene.add(sky);
-  scene.add(new THREE.HemisphereLight('#e4f2ff', '#554b36', 1.8));
-  const sun = new THREE.DirectionalLight('#fff0d4', 2.2);
-  sun.position.set(-24_000, 35_000, 18_000);
+
+  scene.add(new THREE.HemisphereLight('#dcecff', '#514b3a', 1.45));
+  const sun = new THREE.DirectionalLight('#fff0d7', 2.15);
+  sun.position.set(-35000, 52000, 28000);
   scene.add(sun);
 
-  const camera = new THREE.PerspectiveCamera(62, 1, 1, 2_500_000);
-  camera.up.set(0, 1, 0);
-  camera.position.set(0, 6200, 15_000);
+  const camera = new THREE.PerspectiveCamera(68, 1, 0.5, 2_500_000);
+  camera.position.set(0, 7200, 16000);
   camera.rotation.order = 'YXZ';
   camera.lookAt(0, 0, 0);
   let yaw = camera.rotation.y;
@@ -187,9 +246,10 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.12;
+  renderer.setClearColor('#8ca8b7', 1);
   renderer.domElement.className = 'core-surface-canvas';
-  renderer.domElement.setAttribute('aria-label', 'CORE procedural planetary surface');
+  renderer.domElement.setAttribute('aria-label', 'CORE planetary surface exploration');
   host.appendChild(renderer.domElement);
 
   let dragging = false;
@@ -204,19 +264,24 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   };
   const onPointerMove = event => {
     if (!dragging) return;
-    yaw -= (event.clientX - lastX) * 0.003;
-    pitch = THREE.MathUtils.clamp(pitch - (event.clientY - lastY) * 0.002, -1.35, -0.04);
+    yaw -= (event.clientX - lastX) * 0.0027;
+    pitch = THREE.MathUtils.clamp(pitch - (event.clientY - lastY) * 0.0021, -1.48, 0.18);
     lastX = event.clientX;
     lastY = event.clientY;
   };
   const onPointerUp = () => { dragging = false; };
-  const onKeyDown = event => { keys.add(event.code); };
-  const onKeyUp = event => { keys.delete(event.code); };
-  const onWheel = event => {
-    camera.position.multiplyScalar(event.deltaY > 0 ? 1.12 : 0.89);
-    camera.position.y = Math.max(500, Math.min(12_000, camera.position.y));
-    camera.position.z = Math.max(1800, Math.min(32_000, camera.position.z));
+  const onKeyDown = event => {
+    keys.add(event.code);
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'Space'].includes(event.code)) event.preventDefault();
   };
+  const onKeyUp = event => keys.delete(event.code);
+  const onWheel = event => {
+    const factor = event.deltaY > 0 ? 1.16 : 0.86;
+    camera.position.multiplyScalar(factor);
+    camera.position.y = THREE.MathUtils.clamp(camera.position.y, 120, radius * 0.08);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -radius * 0.08, radius * 0.08);
+  };
+
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
@@ -225,48 +290,56 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
 
-  let frame = 0;
-  let active = true;
-  const direction = new THREE.Vector3();
+  const observer = new ResizeObserver(() => {
+    const width = Math.max(1, host.clientWidth);
+    const height = Math.max(1, host.clientHeight);
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  });
+  observer.observe(host);
+
   const forward = new THREE.Vector3();
   const right = new THREE.Vector3();
+  const movement = new THREE.Vector3();
 
-  function resize() {
-    const w = Math.max(1, host.clientWidth);
-    const h = Math.max(1, host.clientHeight);
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+  function enforceTerrainClearance() {
+    const eastMeters = camera.position.x;
+    const northMeters = -camera.position.z;
+    const geo = geographicAt(eastMeters, northMeters);
+    const ground = localPoint(geo.radial, terrainHeight(geo.lon, geo.lat));
+    const minimumY = ground.y + 90;
+    if (camera.position.y < minimumY) camera.position.y = minimumY;
   }
 
   function animate() {
     if (!active) return;
     frame = requestAnimationFrame(animate);
-    const speed = keys.has('ShiftLeft') ? 900 : 260;
-    camera.getWorldDirection(forward);
-    right.crossVectors(forward, camera.up).normalize();
-    direction.set(0, 0, 0);
-    if (keys.has('KeyW')) direction.add(forward);
-    if (keys.has('KeyS')) direction.sub(forward);
-    if (keys.has('KeyD')) direction.add(right);
-    if (keys.has('KeyA')) direction.sub(right);
-    if (keys.has('KeyR')) direction.y += 1;
-    if (keys.has('KeyF')) direction.y -= 1;
-    if (direction.lengthSq()) camera.position.addScaledVector(direction.normalize(), speed / 60);
+
     camera.rotation.order = 'YXZ';
     camera.rotation.y = yaw;
     camera.rotation.x = pitch;
+    camera.getWorldDirection(forward);
+    right.crossVectors(forward, camera.up).normalize();
+    movement.set(0, 0, 0);
+    if (keys.has('KeyW')) movement.add(forward);
+    if (keys.has('KeyS')) movement.sub(forward);
+    if (keys.has('KeyD')) movement.add(right);
+    if (keys.has('KeyA')) movement.sub(right);
+    if (keys.has('KeyR') || keys.has('Space')) movement.y += 1;
+    if (keys.has('KeyF')) movement.y -= 1;
+    if (movement.lengthSq()) {
+      const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 1250 : 320;
+      camera.position.addScaledVector(movement.normalize(), speed / 60);
+      enforceTerrainClearance();
+    }
+
     updateTerrainStreaming();
-    // Keep the procedural sky centered on the camera. A fixed sky sphere
-    // eventually leaves the camera behind and exposes the clear-color void.
     sky.position.copy(camera.position);
     renderer.render(scene, camera);
   }
 
-  const observer = new ResizeObserver(resize);
-  observer.observe(host);
   refreshChunkQueue();
-  resize();
   animate();
 
   return {
