@@ -85,6 +85,13 @@ export class CoreSurfaceImageryProvider {
     const ridges = 1 - Math.abs(mountainSource);
     const detail = this.fractal(warped, Number(p.detail_frequency ?? 48), 7, 0.48);
 
+    // Add geographically continuous local relief. The base frequency scales
+    // with planetary radius so the same generator produces comparable
+    // kilometer-scale terrain on small and large worlds.
+    const localFrequency = Math.max(256, Math.min(2048, this.radiusKm * 0.25));
+    const localDetail = this.fractal(warped, localFrequency, 4, 0.52);
+    const localRidge = 1 - Math.abs(localDetail);
+
     const hydro = Math.max(0, Math.min(1, Number(p.hydrographics_fraction ?? 0.5)));
     const seaThreshold = (hydro - 0.5) * 1.35;
     const landSignal = continental * 0.72 + regional * 0.20 + detail * 0.08;
@@ -100,7 +107,10 @@ export class CoreSurfaceImageryProvider {
       const regionalRelief = Math.max(0, regional - hillThreshold);
       const mountainRelief = Math.max(0, ridges - (1 - mountainThreshold)) * Math.max(0, mountainSource);
       const relief = continentalLift * 0.32 + regionalRelief * 0.30 + mountainRelief * 0.55 + Math.abs(detail) * 0.035;
-      elevation = Math.max(0.015, relief * Number(p.elevation_scale_km ?? 12) * Number(p.relief_exaggeration ?? 2.5) * 0.20);
+      const macroElevation = relief * Number(p.elevation_scale_km ?? 12) * Number(p.relief_exaggeration ?? 2.5) * 0.20;
+      const localReliefKm = Math.max(0.05, Number(p.elevation_scale_km ?? 12) * 0.025);
+      const localElevation = (localDetail * 0.55 + localRidge * 0.18) * localReliefKm;
+      elevation = Math.max(0.015, macroElevation + localElevation);
     }
 
     for (const feature of this.modifications) {
@@ -123,7 +133,7 @@ export class CoreSurfaceImageryProvider {
       }
     }
 
-    return { land, elevationKm: elevation, continental, regional, detail };
+    return { land, elevationKm: elevation, continental, regional, detail, localDetail };
   }
 
   heightMeters(lon, lat) {
@@ -131,13 +141,19 @@ export class CoreSurfaceImageryProvider {
   }
 
   sample(lon, lat) {
-    const { land, elevationKm, regional } = this.field(lon, lat);
+    const { land, elevationKm, regional, localDetail } = this.field(lon, lat);
     if (!land) return [35, 77, 104];
-    if (elevationKm > 3.0) return [139, 132, 121];
-    if (elevationKm > 1.2) return [132, 119, 88];
-    if (elevationKm > 0.35) return [112, 119, 76];
-    if (regional > 0.18) return [91, 119, 72];
-    return [76, 113, 74];
+    let base;
+    if (elevationKm > 3.0) base = [139, 132, 121];
+    else if (elevationKm > 1.2) base = [132, 119, 88];
+    else if (elevationKm > 0.35) base = [112, 119, 76];
+    else if (regional > 0.18) base = [91, 119, 72];
+    else base = [76, 113, 74];
+
+    // Subtle deterministic surface variation keeps close-range imagery from
+    // becoming a single flat color while remaining continuous across tiles.
+    const shade = 1 + localDetail * 0.16;
+    return base.map(channel => Math.max(0, Math.min(255, Math.round(channel * shade))));
   }
 
   requestImage(x, y, level) {
