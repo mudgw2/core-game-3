@@ -6,6 +6,8 @@ import {
   Color,
   Ellipsoid,
   Globe,
+  ScreenSpaceEventHandler,
+  ScreenSpaceEventType,
   Viewer
 } from 'cesium';
 import { CoreSurfaceImageryProvider } from './CoreSurfaceImageryProvider.js';
@@ -146,10 +148,61 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   viewer.imageryLayers.addImageryProvider(surface);
   state.status = 'tiled-terrain-preview';
 
+  // Double-click a point on the globe to descend to a terrain-level
+  // inspection altitude. A dedicated handler avoids Cesium's default
+  // double-click zoom behavior competing with this transition.
+  const inputHandler = new ScreenSpaceEventHandler(viewer.scene.canvas);
+  viewer.cesiumWidget.screenSpaceEventHandler.removeInputAction(ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+  const orbitDestination = Cartesian3.fromDegrees(-90, 0, distance, ellipsoid);
+  inputHandler.setInputAction(({ position }) => {
+    const ray = viewer.camera.getPickRay(position);
+    if (!ray) return;
+    const picked = viewer.scene.globe.pick(ray, viewer.scene)
+      ?? ellipsoid.pick(ray, viewer.scene);
+    if (!picked) return;
+
+    const cartographic = ellipsoid.cartesianToCartographic(picked);
+    if (!cartographic) return;
+    const groundHeight = surface.heightMeters(cartographic.longitude, cartographic.latitude);
+    const approachAltitude = Math.max(3000, Math.min(20000, radiusMeters * 0.003));
+    const destination = Cartesian3.fromRadians(
+      cartographic.longitude,
+      cartographic.latitude,
+      groundHeight + approachAltitude,
+      ellipsoid
+    );
+
+    state.viewMode = 'surface-approach';
+    state.selectedLocation = {
+      latitude: cartographic.latitude * 180 / Math.PI,
+      longitude: cartographic.longitude * 180 / Math.PI,
+      altitudeMeters: approachAltitude
+    };
+    viewer.camera.flyTo({
+      destination,
+      orientation: { heading: viewer.camera.heading, pitch: -Math.PI / 4, roll: 0 },
+      duration: 3.5,
+      complete: () => {
+        state.viewMode = 'surface';
+        viewer.scene.requestRender();
+      }
+    });
+  }, ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+
   return {
     viewer,
     getStatus: () => ({ ...state }),
+    returnToOrbit() {
+      state.viewMode = 'orbital';
+      state.selectedLocation = null;
+      viewer.camera.flyTo({
+        destination: orbitDestination,
+        orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 },
+        duration: 3.5
+      });
+    },
     destroy() {
+      inputHandler.destroy();
       if (!viewer.isDestroyed()) viewer.destroy();
       host.classList.remove('cesium-render-host');
     }
