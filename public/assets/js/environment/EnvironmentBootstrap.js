@@ -116,6 +116,7 @@ function makeChunk(cx, cz, segments) {
   data.applyToMesh(mesh, true);
   mesh.position.set(cx * CHUNK_SIZE, 0, cz * CHUNK_SIZE);
   mesh.material = terrainMaterial; mesh.isPickable = false;
+  mesh.convertToFlatShadedMesh();
   mesh.metadata = { segments };
   chunks.set(key, mesh);
 }
