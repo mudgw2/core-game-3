@@ -1,5 +1,6 @@
 import {
   Cartesian3,
+  CameraEventType,
   CustomHeightmapTerrainProvider,
   Matrix4,
   Color,
@@ -76,17 +77,29 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   const cameraController = viewer.scene.screenSpaceCameraController;
   cameraController.maximumZoomDistance = radiusMeters * 80;
 
-  // Keep Cesium's native globe navigation mappings. The previous custom
-  // left/right drag overrides disabled normal globe rotation and free-look.
+  // Define a complete, non-overlapping desktop control scheme instead of
+  // inheriting Cesium's defaults (which assign right-drag to zoom).
+  cameraController.enableRotate = true;
+  cameraController.enableTranslate = true;
+  cameraController.enableZoom = true;
+  cameraController.enableTilt = true;
+  cameraController.enableLook = true;
+  cameraController.rotateEventTypes = CameraEventType.LEFT_DRAG;
+  cameraController.translateEventTypes = CameraEventType.RIGHT_DRAG;
+  cameraController.zoomEventTypes = CameraEventType.WHEEL;
+  cameraController.tiltEventTypes = CameraEventType.MIDDLE_DRAG;
+  cameraController.lookEventTypes = [{
+    eventType: CameraEventType.LEFT_DRAG,
+    modifier: undefined
+  }];
   cameraController.inertiaTranslate = 0.0;
   cameraController.inertiaSpin = 0.0;
   cameraController.inertiaZoom = 0.0;
-  cameraController.maximumMovementRatio = 0.05;
 
-  // Position the camera in world coordinates, looking directly at the globe's
-  // center. Do not use viewBoundingSphere with a sphere centered at ZERO:
-  // Cesium builds a local frame from that center, but the planet center has no
-  // geodetic up direction. That singular frame causes asymmetric vertical pan.
+  // Place the camera on the ellipsoid's equator and aim inward along the local
+  // geodetic down axis. This gives Cesium a valid surface-local frame for its
+  // globe controller; the planet center itself is not a valid local-frame
+  // origin for camera navigation.
   viewer.camera.lookAtTransform(Matrix4.IDENTITY);
   const frustum = viewer.camera.frustum;
   const verticalFov = frustum.fovy;
@@ -94,12 +107,15 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   const halfFov = Math.min(verticalFov, horizontalFov) / 2;
   const distance = 1.18 * radiusMeters / Math.sin(halfFov);
   viewer.camera.setView({
-    destination: new Cartesian3(0, -distance, 0),
+    destination: Cartesian3.fromDegrees(-90, 0, distance, ellipsoid),
     orientation: {
-      direction: Cartesian3.UNIT_Y,
-      up: Cartesian3.UNIT_Z
+      heading: 0,
+      pitch: -Math.PI / 2,
+      roll: 0
     }
   });
+  viewer.resize();
+  viewer.scene.requestRender();
 
   const state = {
     engine: 'CesiumJS',
