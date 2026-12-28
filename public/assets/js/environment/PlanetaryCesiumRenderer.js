@@ -164,7 +164,9 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
     const cartographic = ellipsoid.cartesianToCartographic(picked);
     if (!cartographic) return;
     const groundHeight = surface.heightMeters(cartographic.longitude, cartographic.latitude);
-    const approachAltitude = Math.max(3000, Math.min(20000, radiusMeters * 0.003));
+    // Descend to a genuine local inspection height rather than leaving
+    // the camera several planetary-scale kilometers above the terrain.
+    const approachAltitude = Math.max(750, Math.min(2500, radiusMeters * 0.0004));
     const destination = Cartesian3.fromRadians(
       cartographic.longitude,
       cartographic.latitude,
@@ -180,7 +182,7 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
     };
     viewer.camera.flyTo({
       destination,
-      orientation: { heading: viewer.camera.heading, pitch: -Math.PI / 4, roll: 0 },
+      orientation: { heading: viewer.camera.heading, pitch: -Math.PI / 3, roll: 0 },
       duration: 3.5,
       complete: () => {
         state.viewMode = 'surface';
