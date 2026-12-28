@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
     <title>CORE 3.0 · Development</title>
-    <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-dev.css">
+    <link rel="stylesheet" href="/core-game-3/public/assets/css/environment-workbench.css">
 </head>
 <body class="core-home">
     <main class="home-shell">
