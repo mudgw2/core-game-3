@@ -83,15 +83,12 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   cameraController.enableTranslate = true;
   cameraController.enableZoom = true;
   cameraController.enableTilt = true;
-  cameraController.enableLook = true;
+  cameraController.enableLook = false;
   cameraController.rotateEventTypes = CameraEventType.LEFT_DRAG;
   cameraController.translateEventTypes = CameraEventType.RIGHT_DRAG;
   cameraController.zoomEventTypes = CameraEventType.WHEEL;
   cameraController.tiltEventTypes = CameraEventType.MIDDLE_DRAG;
-  cameraController.lookEventTypes = [{
-    eventType: CameraEventType.LEFT_DRAG,
-    modifier: undefined
-  }];
+  cameraController.lookEventTypes = [];
   cameraController.inertiaTranslate = 0.0;
   cameraController.inertiaSpin = 0.0;
   cameraController.inertiaZoom = 0.0;
