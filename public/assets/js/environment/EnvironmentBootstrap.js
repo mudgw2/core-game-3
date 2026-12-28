@@ -273,7 +273,7 @@ canvas.addEventListener('click', () => canvas.focus());
 document.getElementById('regenerate-world').addEventListener('click', resetWorld);
 
 resetWorld();
-let previousTime = performance.now(), frameCounter = 0, fpsElapsed = 0;
+let previousTime = performance.now();
 engine.runRenderLoop(() => {
   const now = performance.now(), delta = Math.min(0.05, (now - previousTime) / 1000);
   previousTime = now;
