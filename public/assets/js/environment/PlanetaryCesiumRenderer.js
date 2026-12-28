@@ -11,6 +11,7 @@ import {
   Viewer
 } from 'cesium';
 import { CoreSurfaceImageryProvider } from './CoreSurfaceImageryProvider.js';
+import { createPlanetarySurfaceRenderer } from './PlanetarySurfaceRenderer.js';
 import cesiumWidgetsCss from 'cesium/Build/Cesium/Widgets/widgets.css?inline';
 
 if (!document.getElementById('core-cesium-widget-styles')) {
@@ -138,6 +139,7 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   };
 
   const surface = new CoreSurfaceImageryProvider(worldData, ellipsoid);
+  let surfaceRenderer = null;
   viewer.terrainProvider = new CustomHeightmapTerrainProvider({
     width: 65,
     height: 65,
@@ -159,9 +161,9 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   viewer.imageryLayers.addImageryProvider(surface);
   state.status = 'tiled-terrain-preview';
 
-  // Double-click a point on the globe to descend to a terrain-level
-  // inspection altitude. A dedicated handler avoids Cesium's default
-  // double-click zoom behavior competing with this transition.
+  // Double-click enters a dedicated local Three.js terrain scene. This is
+  // intentionally not a camera flight on the orbital globe: the surface
+  // renderer builds an independently navigable, visible terrain mesh.
   const inputHandler = new ScreenSpaceEventHandler(viewer.scene.canvas);
   viewer.cesiumWidget.screenSpaceEventHandler.removeInputAction(ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
   const orbitDestination = Cartesian3.fromDegrees(-90, 0, distance, ellipsoid);
@@ -171,42 +173,32 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
     const picked = viewer.scene.globe.pick(ray, viewer.scene)
       ?? viewer.camera.pickEllipsoid(position, ellipsoid);
     if (!picked) return;
-
     const cartographic = ellipsoid.cartesianToCartographic(picked);
     if (!cartographic) return;
-    const groundHeight = surface.heightMeters(cartographic.longitude, cartographic.latitude);
-    // Descend to a genuine local inspection height rather than leaving
-    // the camera several planetary-scale kilometers above the terrain.
-    const approachAltitude = Math.max(750, Math.min(2500, radiusMeters * 0.0004));
-    const destination = Cartesian3.fromRadians(
-      cartographic.longitude,
-      cartographic.latitude,
-      groundHeight + approachAltitude,
-      ellipsoid
-    );
 
-    state.viewMode = 'surface-approach';
-    state.selectedLocation = {
-      latitude: cartographic.latitude * 180 / Math.PI,
-      longitude: cartographic.longitude * 180 / Math.PI,
-      altitudeMeters: approachAltitude
-    };
-    viewer.camera.flyTo({
-      destination,
-      orientation: { heading: viewer.camera.heading, pitch: -Math.PI / 3, roll: 0 },
-      duration: 3.5,
-      complete: () => {
-        state.viewMode = 'surface';
-        viewer.scene.requestRender();
-      }
-    });
+    const latitude = cartographic.latitude * 180 / Math.PI;
+    const longitude = cartographic.longitude * 180 / Math.PI;
+    if (surfaceRenderer) surfaceRenderer.destroy();
+    viewer.container.style.visibility = 'hidden';
+    surfaceRenderer = createPlanetarySurfaceRenderer(
+      host, surface, latitude, longitude, radiusKm
+    );
+    state.viewMode = 'surface';
+    state.selectedLocation = { latitude, longitude };
+    state.status = 'local-surface-active';
   }, ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
 
   return {
     viewer,
     getStatus: () => ({ ...state }),
     returnToOrbit() {
+      if (surfaceRenderer) {
+        surfaceRenderer.destroy();
+        surfaceRenderer = null;
+      }
+      viewer.container.style.visibility = 'visible';
       state.viewMode = 'orbital';
+      state.status = 'tiled-terrain-preview';
       state.selectedLocation = null;
       viewer.camera.flyTo({
         destination: orbitDestination,
@@ -215,6 +207,7 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
       });
     },
     destroy() {
+      if (surfaceRenderer) surfaceRenderer.destroy();
       inputHandler.destroy();
       if (!viewer.isDestroyed()) viewer.destroy();
       host.classList.remove('cesium-render-host');
