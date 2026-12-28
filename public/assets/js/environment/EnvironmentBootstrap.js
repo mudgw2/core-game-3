@@ -125,7 +125,7 @@ function buildPlanet() {
   for (let lat = 0; lat < latitudeSegments; lat++) {
     for (let lon = 0; lon < longitudeSegments; lon++) {
       const a = lat * row + lon, b = a + row;
-      indices.push(a, a + 1, b, a + 1, b + 1, b);
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
     }
   }
   VertexData.ComputeNormals(positions, indices, normals);
