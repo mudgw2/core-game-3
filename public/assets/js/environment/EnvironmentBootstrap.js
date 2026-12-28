@@ -1,5 +1,5 @@
 import {
-  Engine, Scene, Color3, Color4, Vector3, HemisphericLight, DirectionalLight,
+  Engine, Scene, Color3, Color4, Vector3, Quaternion, HemisphericLight, DirectionalLight,
   ArcRotateCamera, Mesh, VertexData, StandardMaterial, MeshBuilder
 } from '@babylonjs/core';
 
@@ -23,6 +23,7 @@ const keys = new Set();
 let worldSeed = (seedInput.value || 'CORE-SURFACE-BASELINE-01').trim();
 let seed = 0;
 let anchorDirection = new Vector3(0, 0.35, 0.94).normalize();
+let anchorBasis = null;
 let anchorHeight = 0;
 let playerX = 0;
 let playerZ = 0;
@@ -104,7 +105,7 @@ function basisFor(direction) {
   return { east, north };
 }
 function directionAt(x, z, basis = null, center = anchorDirection) {
-  const frame = basis || basisFor(center);
+  const frame = basis || anchorBasis || basisFor(center);
   const distance = Math.hypot(x, z);
   if (distance < 0.0001) return center.clone();
   const angle = distance / WORLD_RADIUS;
@@ -189,7 +190,7 @@ function buildChunk(chunkX, chunkZ, basis) {
 function syncChunks(force = false) {
   const centerX = Math.floor(playerX / CHUNK_SIZE), centerZ = Math.floor(playerZ / CHUNK_SIZE);
   if (force) disposeChunks();
-  const wanted = new Set(), basis = basisFor(anchorDirection);
+  const wanted = new Set(), basis = anchorBasis || basisFor(anchorDirection);
   for (let z = centerZ - VIEW_RADIUS; z <= centerZ + VIEW_RADIUS; z++) {
     for (let x = centerX - VIEW_RADIUS; x <= centerX + VIEW_RADIUS; x++) {
       const key = x + ',' + z;
@@ -205,7 +206,22 @@ function reanchorIfNeeded() {
   const shiftX = Math.trunc(playerX / CHUNK_SIZE) * CHUNK_SIZE;
   const shiftZ = Math.trunc(playerZ / CHUNK_SIZE) * CHUNK_SIZE;
   if (shiftX === 0 && shiftZ === 0) return;
-  anchorDirection = directionAt(shiftX, shiftZ);
+  const previousDirection = anchorDirection;
+  const previousBasis = anchorBasis || basisFor(previousDirection);
+  const nextDirection = directionAt(shiftX, shiftZ, previousBasis, previousDirection);
+  const rotationAxis = Vector3.Cross(previousDirection, nextDirection);
+  const dot = Math.max(-1, Math.min(1, Vector3.Dot(previousDirection, nextDirection)));
+  if (rotationAxis.lengthSquared() > 1e-12) {
+    rotationAxis.normalize();
+    const rotation = Quaternion.RotationAxis(rotationAxis, Math.acos(dot)).toRotationMatrix();
+    anchorBasis = {
+      east: Vector3.TransformNormal(previousBasis.east, rotation).normalize(),
+      north: Vector3.TransformNormal(previousBasis.north, rotation).normalize()
+    };
+  } else {
+    anchorBasis = previousBasis;
+  }
+  anchorDirection = nextDirection;
   anchorHeight = heightAt(anchorDirection);
   playerX -= shiftX; playerZ -= shiftZ;
   syncChunks(true);
@@ -219,7 +235,7 @@ function resetWorld() {
   seedInput.value = worldSeed;
   seed = seedNumber();
   const spawn = findStartingLocation();
-  anchorDirection = spawn.direction; anchorHeight = spawn.elevation;
+  anchorDirection = spawn.direction; anchorBasis = basisFor(anchorDirection); anchorHeight = spawn.elevation;
   playerX = 0; playerZ = 0; buildMilliseconds = 0;
   syncChunks(true);
   avatar.position.set(0, 0.9, 0);
