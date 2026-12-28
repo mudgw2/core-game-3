@@ -15,18 +15,6 @@ function valueNoise(x, z) {
   return THREE.MathUtils.lerp(a, b, v);
 }
 
-function localRelief(east, north, baseHeight) {
-  const broad = valueNoise(east / 8500, north / 8500);
-  const ridge = 1 - Math.abs(valueNoise(east / 3100 + 19, north / 3100 - 7));
-  const hills = valueNoise(east / 950 + 43, north / 950 + 11);
-  const fine = valueNoise(east / 260 - 23, north / 260 + 31);
-  const rock = valueNoise(east / 74 + 101, north / 74 - 53);
-  const landFactor = baseHeight < 0 ? 0.12 : 1;
-  return landFactor * (
-    broad * 115 + (ridge - 0.48) * 260 + hills * 92 + fine * 27 + rock * 7
-  );
-}
-
 export function createPlanetarySurfaceRenderer(host, surface, latitude, longitude, radiusKm) {
   const chunkSize = 12_000;
   const chunkRadius = 5;
@@ -58,12 +46,21 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
       const lat = centerLat + north / radius;
       const lon = centerLon + east / (radius * longitudeScale);
       const baseHeight = surface.heightMeters(lon, lat, radius);
-      const height = baseHeight + localRelief(east, north, baseHeight);
+      // Project the tangent-plane coordinates onto the planet's sphere.
+      // Without this term every chunk lies on one flat plane, producing the
+      // artificial rolling sheet and an abrupt finite-world edge.
+      const surfaceDistanceSq = east * east + north * north;
+      const radialDrop = radius - Math.sqrt(Math.max(1, radius * radius - surfaceDistanceSq));
+      const height = baseHeight;
       heights[i] = height;
-      positions.setY(i, height * 1.65);
+      positions.setY(i, height * 1.65 - radialDrop);
     }
 
     geometry.computeVertexNormals();
+    // Positions are edited after PlaneGeometry construction; refresh bounds so
+    // Three.js frustum culling cannot incorrectly discard whole terrain chunks.
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
     const normals = geometry.attributes.normal;
     for (let i = 0; i < positions.count; i++) {
       const h = heights[i];
@@ -90,11 +87,10 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     return mesh;
   }
 
-  function desiredSegments(distanceInChunks) {
-    if (distanceInChunks <= 1.5) return 48;
-    if (distanceInChunks <= 2.5) return 24;
-    return 12;
-  }
+  // Keep a uniform edge tessellation until stitched LOD boundaries are
+  // implemented. Different resolutions on adjacent chunks create T-junctions
+  // that appear as black cracks at grazing angles.
+  function desiredSegments() { return 32; }
 
   function refreshChunkQueue() {
     const wanted = new Map();
