@@ -83,6 +83,9 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
   cameraController.enableTranslate = true;
   cameraController.enableZoom = true;
   cameraController.enableTilt = true;
+  // Keep tilt at or above the local horizon so middle-drag cannot rotate
+  // the camera underneath the ellipsoid and lose the planet from view.
+  cameraController.maximumTiltAngle = Math.PI / 2;
   cameraController.enableLook = false;
   cameraController.rotateEventTypes = CameraEventType.LEFT_DRAG;
   cameraController.translateEventTypes = CameraEventType.RIGHT_DRAG;
