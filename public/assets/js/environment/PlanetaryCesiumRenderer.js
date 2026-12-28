@@ -158,7 +158,7 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
     const ray = viewer.camera.getPickRay(position);
     if (!ray) return;
     const picked = viewer.scene.globe.pick(ray, viewer.scene)
-      ?? ellipsoid.pick(ray, viewer.scene);
+      ?? viewer.camera.pickEllipsoid(position, ellipsoid);
     if (!picked) return;
 
     const cartographic = ellipsoid.cartesianToCartographic(picked);
