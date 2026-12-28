@@ -16,7 +16,7 @@ function valueNoise(x, z) {
 }
 
 export function createPlanetarySurfaceRenderer(host, surface, latitude, longitude, radiusKm) {
-  const chunkSize = 12_000;
+  const chunkSize = Math.max(2500, Math.min(12_000, radiusKm * 0.002));
   const chunkRadius = 5;
   const centerLat = latitude * Math.PI / 180;
   const centerLon = longitude * Math.PI / 180;
@@ -50,7 +50,8 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
       // Without this term every chunk lies on one flat plane, producing the
       // artificial rolling sheet and an abrupt finite-world edge.
       const surfaceDistanceSq = east * east + north * north;
-      const radialDrop = radius - Math.sqrt(Math.max(1, radius * radius - surfaceDistanceSq));
+      const safeDistanceSq = Math.min(surfaceDistanceSq, radius * radius * 0.20);
+      const radialDrop = radius - Math.sqrt(Math.max(1, radius * radius - safeDistanceSq));
       const height = baseHeight;
       heights[i] = height;
       positions.setY(i, height * 1.65 - radialDrop);
@@ -67,15 +68,15 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
       const slope = 1 - Math.max(0, normals.getY(i));
       const east = chunkOriginX + positions.getX(i);
       const north = chunkOriginZ - positions.getZ(i);
-      const detail = valueNoise(east / 180, north / 180);
-      if (h < -80) color.set('#244c68');
-      else if (h < 0) color.set('#8c927c');
-      else if (h > 4200) color.set('#e1e2df');
-      else if (slope > 0.48 || h > 2600) color.set('#77766e');
-      else if (h > 1350) color.set('#887e65');
-      else if (h > 420) color.set('#777d56');
-      else color.set('#64784b');
-      const variation = 0.91 + detail * 0.13;
+      const lat = centerLat + north / radius;
+      const lon = centerLon + east / (radius * longitudeScale);
+      const sampled = typeof surface.sample === 'function'
+        ? surface.sample(lon, lat)
+        : (h < 0 ? [35, 77, 104] : [100, 126, 76]);
+      color.setRGB(sampled[0] / 255, sampled[1] / 255, sampled[2] / 255);
+      const altitudeShade = THREE.MathUtils.clamp(1.06 - Math.max(0, h) / 26000, 0.72, 1.06);
+      const slopeShade = THREE.MathUtils.clamp(1 - slope * 0.62, 0.48, 1);
+      const variation = altitudeShade * slopeShade;
       colors[i * 3] = color.r * variation;
       colors[i * 3 + 1] = color.g * variation;
       colors[i * 3 + 2] = color.b * variation;
@@ -144,6 +145,7 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   }
 
   const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#7894a5');
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1_000_000, 32, 20),
     new THREE.ShaderMaterial({
