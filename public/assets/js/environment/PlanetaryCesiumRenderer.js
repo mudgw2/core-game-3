@@ -68,6 +68,17 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
     shouldAnimate: false
   });
 
+  // Viewer construction does not reliably apply a custom Globe supplied in
+  // the options object across Cesium versions. Explicitly install the globe
+  // using the exact ellipsoid used by the camera and terrain tiling scheme.
+  // A WGS84 globe paired with CORE's custom-radius camera puts the camera
+  // inside the rendered planet on many worlds, producing a black viewport.
+  viewer.scene.globe = new Globe(ellipsoid);
+  viewer.scene.globe.show = true;
+  if (viewer.scene.globe.ellipsoid !== ellipsoid) {
+    throw new Error('Cesium globe did not accept CORE world ellipsoid.');
+  }
+
   viewer.scene.backgroundColor = Color.fromCssColorString('#050b10');
   viewer.scene.globe.baseColor = Color.fromCssColorString('#273b42');
   viewer.scene.globe.enableLighting = false;
