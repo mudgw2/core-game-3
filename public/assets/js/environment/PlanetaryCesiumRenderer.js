@@ -179,7 +179,7 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
     const latitude = cartographic.latitude * 180 / Math.PI;
     const longitude = cartographic.longitude * 180 / Math.PI;
     if (surfaceRenderer) surfaceRenderer.destroy();
-    viewer.container.style.visibility = 'hidden';
+    viewer.scene.canvas.style.visibility = 'hidden';
     surfaceRenderer = createPlanetarySurfaceRenderer(
       host, surface, latitude, longitude, radiusKm
     );
@@ -196,7 +196,7 @@ export function createPlanetaryCesiumRenderer(host, worldData) {
         surfaceRenderer.destroy();
         surfaceRenderer = null;
       }
-      viewer.container.style.visibility = 'visible';
+      viewer.scene.canvas.style.visibility = 'visible';
       state.viewMode = 'orbital';
       state.status = 'tiled-terrain-preview';
       state.selectedLocation = null;
