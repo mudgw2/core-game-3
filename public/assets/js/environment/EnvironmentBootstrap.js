@@ -1,4 +1,4 @@
-import { Engine, Scene, Color3, Vector3, HemisphericLight, DirectionalLight, UniversalCamera, Mesh, VertexData, StandardMaterial, Color4 } from '@babylonjs/core';
+import { Engine, Scene, Color3, Vector3, HemisphericLight, DirectionalLight, UniversalCamera, Mesh, MeshBuilder, VertexData, StandardMaterial, Color4 } from '@babylonjs/core';
 
 const canvas = document.getElementById('environment-canvas');
 const status = document.getElementById('environment-status');
@@ -33,7 +33,7 @@ terrainMaterial.specularColor = new Color3(0.03, 0.03, 0.03);
 terrainMaterial.useVertexColors = true;
 terrainMaterial.backFaceCulling = false;
 
-const water = Mesh.CreateGround('water-plane', 900, 900, 1, scene);
+const water = MeshBuilder.CreateGround('water-plane', { width: 900, height: 900, subdivisions: 1 }, scene);
 water.position.y = 1.1;
 const waterMaterial = new StandardMaterial('water-material', scene);
 waterMaterial.diffuseColor = new Color3(0.12, 0.34, 0.43);
