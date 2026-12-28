@@ -79,12 +79,13 @@ function displayWorld(data) {
   }
 
   planetaryRenderer = createPlanetaryCesiumRenderer(byId('planet-render-host'), data);
+  byId('return-to-orbit').onclick = () => planetaryRenderer?.returnToOrbit();
   const rendererStatus = planetaryRenderer.getStatus();
 
   status.textContent = 'CORE WORLD DATA READY';
   engine.textContent = 'RENDERER: CESIUMJS · GLOBE ACTIVE';
   byId('renderer-status').textContent =
-    'CesiumJS globe initialized. Double-click a location to fly down to surface altitude; use the return-to-orbit action in the console API to go back. '
+    'CesiumJS globe initialized. Double-click a location to fly down to surface altitude; use the Return to orbit button to go back. '
     + rendererStatus.radiusKm.toLocaleString()
     + ' km spherical ellipsoid. CORE procedural terrain is active; high-detail local surface rendering remains the next stage.';
   errorPanel.hidden = true;
