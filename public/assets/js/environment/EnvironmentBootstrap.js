@@ -1,159 +1,164 @@
-import { Engine, Scene, Color3, Vector3, HemisphericLight, DirectionalLight, UniversalCamera, Mesh, MeshBuilder, VertexData, StandardMaterial, Color4 } from '@babylonjs/core';
+import {
+  Engine, Scene, Color3, Color4, Vector3, HemisphericLight, DirectionalLight,
+  ArcRotateCamera, Mesh, MeshBuilder, VertexData, StandardMaterial
+} from '@babylonjs/core';
 
 const canvas = document.getElementById('environment-canvas');
 const status = document.getElementById('environment-status');
 const stats = document.getElementById('environment-stats');
 const seedInput = document.getElementById('world-seed');
-const engine = new Engine(canvas, true, { powerPreference: 'high-performance' });
+const engine = new Engine(canvas, true, { powerPreference: 'high-performance', antialias: true });
 const scene = new Scene(engine);
-scene.clearColor = new Color4(0.48, 0.68, 0.82, 1);
-scene.fogMode = Scene.FOGMODE_EXP2;
-scene.fogDensity = 0.0017;
-scene.fogColor = new Color3(0.48, 0.68, 0.82);
+scene.clearColor = new Color4(0.008, 0.014, 0.028, 1);
 
-const camera = new UniversalCamera('player-camera', new Vector3(0, 15, -24), scene);
-camera.setTarget(new Vector3(0, 5, 0));
-camera.speed = 0.55;
-camera.inertia = 0.72;
-camera.angularSensibility = 3200;
-camera.minZ = 0.15;
-camera.keysUp.push(87); camera.keysDown.push(83); camera.keysLeft.push(65); camera.keysRight.push(68);
-camera.keysUpward.push(32); camera.keysDownward.push(16);
+const camera = new ArcRotateCamera('planet-camera', -Math.PI * 0.72, Math.PI * 0.38, 275, Vector3.Zero(), scene);
+camera.lowerRadiusLimit = 108;
+camera.upperRadiusLimit = 650;
+camera.wheelDeltaPercentage = 0.018;
+camera.panningSensibility = 0;
+camera.inertia = 0.78;
 camera.attachControl(canvas, true);
-const skyLight = new HemisphericLight('sky-fill', new Vector3(0.15, 1, 0.1), scene);
-skyLight.intensity = 0.82;
-skyLight.groundColor = new Color3(0.22, 0.25, 0.20);
-const sun = new DirectionalLight('sun', new Vector3(-0.45, -1, 0.35), scene);
-sun.position = new Vector3(100, 150, -80);
-sun.intensity = 1.05;
 
-const terrainMaterial = new StandardMaterial('terrain-flat-material', scene);
+const ambient = new HemisphericLight('planet-ambient', new Vector3(0.1, 1, 0.15), scene);
+ambient.intensity = 0.62;
+ambient.groundColor = new Color3(0.10, 0.12, 0.16);
+const sun = new DirectionalLight('planet-sun', new Vector3(-0.55, -0.35, 0.72), scene);
+sun.position = new Vector3(260, 180, -320);
+sun.intensity = 1.65;
+
+const terrainMaterial = new StandardMaterial('planet-terrain-material', scene);
 terrainMaterial.diffuseColor = Color3.White();
-terrainMaterial.specularColor = new Color3(0.03, 0.03, 0.03);
+terrainMaterial.specularColor = new Color3(0.025, 0.025, 0.025);
 terrainMaterial.useVertexColors = true;
-terrainMaterial.backFaceCulling = false;
+terrainMaterial.backFaceCulling = true;
 
-const water = MeshBuilder.CreateGround('water-plane', { width: 900, height: 900, subdivisions: 1 }, scene);
-water.position.y = 1.1;
-const waterMaterial = new StandardMaterial('water-material', scene);
-waterMaterial.diffuseColor = new Color3(0.12, 0.34, 0.43);
-waterMaterial.emissiveColor = new Color3(0.025, 0.075, 0.10);
-waterMaterial.alpha = 0.78;
-water.material = waterMaterial;
+const ocean = MeshBuilder.CreateSphere('planet-ocean', { diameter: 200, segments: 128 }, scene);
+const oceanMaterial = new StandardMaterial('planet-ocean-material', scene);
+oceanMaterial.diffuseColor = new Color3(0.025, 0.17, 0.29);
+oceanMaterial.emissiveColor = new Color3(0.004, 0.025, 0.055);
+oceanMaterial.specularColor = new Color3(0.22, 0.30, 0.38);
+oceanMaterial.specularPower = 64;
+ocean.material = oceanMaterial;
+ocean.isPickable = false;
 
-const CHUNK_SIZE = 64, VIEW_RADIUS = 2, SKIRT_DEPTH = 4;
-const chunks = new Map();
-let worldSeed = seedInput.value || 'CORE-LOWPOLY-01';
-let lastChunkX = 999999, lastChunkZ = 999999, lastStats = 0;
+let worldSeed = (seedInput.value || 'CORE-PLANET-BASELINE-01').trim();
+let planetMesh = null;
+let lastBuildMs = 0;
 
-function hash2(x, z) {
-  let h = Math.imul(x, 374761393) + Math.imul(z, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+function hash3(x, y, z, seed) {
+  let h = Math.imul(x + seed, 374761393) ^ Math.imul(y - seed, 668265263) ^ Math.imul(z + seed * 3, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
   return (h >>> 0) / 4294967295;
 }
 function smooth(t) { return t * t * (3 - 2 * t); }
-function noise(x, z, seed) {
-  const ix = Math.floor(x), iz = Math.floor(z), fx = smooth(x - ix), fz = smooth(z - iz);
-  const a = hash2(ix + seed, iz - seed), b = hash2(ix + 1 + seed, iz - seed);
-  const c = hash2(ix + seed, iz + 1 - seed), d = hash2(ix + 1 + seed, iz + 1 - seed);
-  const ab = a + (b - a) * fx, cd = c + (d - c) * fx;
-  return ab + (cd - ab) * fz;
+function noise3(x, y, z, seed) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = smooth(x - ix), fy = smooth(y - iy), fz = smooth(z - iz);
+  const c = (dx, dy, dz) => hash3(ix + dx, iy + dy, iz + dz, seed);
+  const x00 = c(0,0,0) + (c(1,0,0) - c(0,0,0)) * fx;
+  const x10 = c(0,1,0) + (c(1,1,0) - c(0,1,0)) * fx;
+  const x01 = c(0,0,1) + (c(1,0,1) - c(0,0,1)) * fx;
+  const x11 = c(0,1,1) + (c(1,1,1) - c(0,1,1)) * fx;
+  const y0 = x00 + (x10 - x00) * fy;
+  const y1 = x01 + (x11 - x01) * fy;
+  return y0 + (y1 - y0) * fz;
+}
+function fbm(x, y, z, seed, octaves = 4) {
+  let sum = 0, amplitude = 0.5, norm = 0, frequency = 1;
+  for (let i = 0; i < octaves; i++) {
+    sum += (noise3(x * frequency, y * frequency, z * frequency, seed + i * 1013) - 0.5) * 2 * amplitude;
+    norm += amplitude;
+    amplitude *= 0.5;
+    frequency *= 2.03;
+  }
+  return sum / norm;
 }
 function seedNumber() {
   let h = 2166136261;
   for (const c of worldSeed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return h >>> 0;
 }
-function heightAt(x, z) {
-  const s = seedNumber();
-  const broad = (noise((x + 3100) / 155, (z - 2700) / 155, s) - 0.5) * 27;
-  const hills = (noise((x - 900) / 48, (z + 500) / 48, s) - 0.5) * 12;
-  const detail = (noise((x + 80) / 17, (z - 40) / 17, s) - 0.5) * 2.2;
-  const ridge = Math.max(0, noise((x - 400) / 95, (z + 1200) / 95, s) - 0.61) * 35;
-  return Math.max(-2.5, 7 + broad + hills + detail + ridge);
+function surfaceHeight(nx, ny, nz, seed) {
+  // Low-frequency spherical noise establishes continents without longitude seams.
+  const warp = fbm(nx * 2.1 + 9, ny * 2.1 - 4, nz * 2.1 + 2, seed, 3);
+  const continent = fbm(nx * 2.65 + warp * 0.55, ny * 2.65 + warp * 0.55, nz * 2.65 - warp * 0.55, seed + 41, 4);
+  const regional = fbm(nx * 7.2, ny * 7.2, nz * 7.2, seed + 97, 4);
+  const detail = fbm(nx * 22, ny * 22, nz * 22, seed + 193, 3);
+  const land = continent - 0.035;
+  if (land < 0) return -2.2 + land * 10 + regional * 1.2;
+  const mountainField = fbm(nx * 5.1 + 14, ny * 5.1 - 7, nz * 5.1 + 3, seed + 307, 3);
+  const ridge = Math.pow(Math.max(0, 1 - Math.abs(mountainField) * 1.7), 3);
+  const uplift = Math.max(0, mountainField - 0.12) * 17;
+  return 1.1 + land * 24 + regional * 3.6 + detail * 0.85 + ridge * Math.max(0, land) * 12 + uplift * Math.max(0, land);
 }
-function colorFor(height, slope) {
-  if (height < 3) return [0.69, 0.63, 0.43, 1];
-  if (slope > 0.72) return [0.43, 0.43, 0.39, 1];
-  if (height > 29) return [0.72, 0.72, 0.67, 1];
-  if (height > 21) return [0.48, 0.49, 0.40, 1];
-  const v = Math.max(0, Math.min(1, (height - 4) / 25));
-  return [0.20 + v * 0.08, 0.36 + v * 0.10, 0.19 + v * 0.025, 1];
+function terrainColor(height, latitude, slopeHint) {
+  const polar = Math.abs(latitude) > 1.18;
+  if (height > 18 || polar && height > 5) return [0.78, 0.79, 0.76, 1];
+  if (height > 12) return [0.43, 0.43, 0.39, 1];
+  if (height < 2.0) return [0.68, 0.59, 0.39, 1];
+  if (slopeHint > 0.76) return [0.38, 0.39, 0.35, 1];
+  if (polar) return [0.57, 0.66, 0.66, 1];
+  const green = Math.max(0, Math.min(1, (height - 2) / 11));
+  return [0.17 + green * 0.08, 0.31 + green * 0.10, 0.16 + green * 0.025, 1];
 }
-function makeChunk(cx, cz, segments) {
-  const key = cx + ':' + cz, previous = chunks.get(key);
-  if (previous) { previous.dispose(); chunks.delete(key); }
-  const side = segments + 1, positions = [], indices = [], normals = [], colors = [];
-  for (let z = 0; z <= segments; z++) for (let x = 0; x <= segments; x++) {
-    const wx = cx * CHUNK_SIZE + x / segments * CHUNK_SIZE;
-    const wz = cz * CHUNK_SIZE + z / segments * CHUNK_SIZE;
-    positions.push(x / segments * CHUNK_SIZE, heightAt(wx, wz), z / segments * CHUNK_SIZE);
+function buildPlanet() {
+  const started = performance.now();
+  const seed = seedNumber();
+  const longitudeSegments = 320;
+  const latitudeSegments = 160;
+  const positions = [], indices = [], colors = [], normals = [];
+  for (let latIndex = 0; latIndex <= latitudeSegments; latIndex++) {
+    const latitude = -Math.PI / 2 + (latIndex / latitudeSegments) * Math.PI;
+    const cosLat = Math.cos(latitude), sinLat = Math.sin(latitude);
+    for (let lonIndex = 0; lonIndex <= longitudeSegments; lonIndex++) {
+      const longitude = (lonIndex / longitudeSegments) * Math.PI * 2;
+      const nx = cosLat * Math.cos(longitude), ny = sinLat, nz = cosLat * Math.sin(longitude);
+      const height = surfaceHeight(nx, ny, nz, seed);
+      const radius = 100 + height;
+      positions.push(nx * radius, ny * radius, nz * radius);
+      const color = terrainColor(height, latitude, 0);
+      colors.push(...color);
+    }
   }
-  for (let z = 0; z < segments; z++) for (let x = 0; x < segments; x++) {
-    const a = z * side + x, b = a + 1, c = a + side, d = c + 1;
-    indices.push(a, c, b, b, c, d);
-  }
-  const perimeter = [];
-  for (let x = 0; x <= segments; x++) perimeter.push(x);
-  for (let z = 1; z <= segments; z++) perimeter.push(z * side + segments);
-  for (let x = segments - 1; x >= 0; x--) perimeter.push(segments * side + x);
-  for (let z = segments - 1; z > 0; z--) perimeter.push(z * side);
-  const skirtStart = positions.length / 3;
-  for (const i of perimeter) positions.push(positions[i * 3], positions[i * 3 + 1] - SKIRT_DEPTH, positions[i * 3 + 2]);
-  for (let i = 0; i < perimeter.length; i++) {
-    const a = perimeter[i], b = perimeter[(i + 1) % perimeter.length];
-    const sa = skirtStart + i, sb = skirtStart + (i + 1) % perimeter.length;
-    indices.push(a, sa, b, b, sa, sb);
+  const row = longitudeSegments + 1;
+  for (let lat = 0; lat < latitudeSegments; lat++) {
+    for (let lon = 0; lon < longitudeSegments; lon++) {
+      const a = lat * row + lon, b = a + row;
+      indices.push(a, a + 1, b, a + 1, b + 1, b);
+    }
   }
   VertexData.ComputeNormals(positions, indices, normals);
+  // Shade steep faces as rock without changing the underlying geographic elevation.
   for (let i = 0; i < positions.length / 3; i++) {
-    const slope = 1 - Math.abs(normals[i * 3 + 1] || 0);
-    colors.push(...colorFor(positions[i * 3 + 1], slope));
+    const steepness = 1 - Math.abs(normals[i * 3] * positions[i * 3] / 100 + normals[i * 3 + 1] * positions[i * 3 + 1] / 100 + normals[i * 3 + 2] * positions[i * 3 + 2] / 100);
+    if (steepness > 0.12 && positions[i * 3 + 1] > -95) {
+      const blend = Math.min(0.65, steepness * 1.5);
+      const base = i * 4;
+      colors[base] = colors[base] * (1 - blend) + 0.39 * blend;
+      colors[base + 1] = colors[base + 1] * (1 - blend) + 0.39 * blend;
+      colors[base + 2] = colors[base + 2] * (1 - blend) + 0.36 * blend;
+    }
   }
   const data = new VertexData();
   data.positions = positions; data.indices = indices; data.normals = normals; data.colors = colors;
-  const mesh = new Mesh('terrain-' + key, scene);
-  data.applyToMesh(mesh, true);
-  mesh.position.set(cx * CHUNK_SIZE, 0, cz * CHUNK_SIZE);
-  mesh.material = terrainMaterial; mesh.isPickable = false;
-  mesh.convertToFlatShadedMesh();
-  mesh.metadata = { segments };
-  chunks.set(key, mesh);
-}
-function lodFor(cx, cz) {
-  const dx = cx * CHUNK_SIZE + CHUNK_SIZE / 2 - camera.position.x;
-  const dz = cz * CHUNK_SIZE + CHUNK_SIZE / 2 - camera.position.z;
-  const distance = Math.hypot(dx, dz);
-  return distance < 95 ? 40 : distance < 175 ? 24 : 12;
-}
-function stream(force = false) {
-  const pcx = Math.floor(camera.position.x / CHUNK_SIZE), pcz = Math.floor(camera.position.z / CHUNK_SIZE);
-  if (!force && pcx === lastChunkX && pcz === lastChunkZ) return;
-  lastChunkX = pcx; lastChunkZ = pcz;
-  const wanted = new Set();
-  for (let z = -VIEW_RADIUS; z <= VIEW_RADIUS; z++) for (let x = -VIEW_RADIUS; x <= VIEW_RADIUS; x++) {
-    const cx = pcx + x, cz = pcz + z, key = cx + ':' + cz, lod = lodFor(cx, cz);
-    wanted.add(key);
-    const current = chunks.get(key);
-    if (!current || current.metadata.segments !== lod) makeChunk(cx, cz, lod);
-  }
-  for (const [key, mesh] of chunks) if (!wanted.has(key)) { mesh.dispose(); chunks.delete(key); }
-  status.textContent = 'STREAMING · ' + chunks.size + ' CHUNKS · SEEDED WORLD';
+  if (planetMesh) planetMesh.dispose();
+  planetMesh = new Mesh('planet-geography-' + worldSeed, scene);
+  data.applyToMesh(planetMesh, true);
+  planetMesh.material = terrainMaterial;
+  planetMesh.isPickable = false;
+  planetMesh.metadata = { seed: worldSeed, longitudeSegments, latitudeSegments, vertices: positions.length / 3 };
+  lastBuildMs = performance.now() - started;
+  status.textContent = 'SPHERICAL GEOGRAPHY · SEED ' + worldSeed;
+  stats.textContent = longitudeSegments.toLocaleString() + ' × ' + latitudeSegments.toLocaleString() +
+    ' grid · ' + (positions.length / 3).toLocaleString() + ' vertices · built in ' + lastBuildMs.toFixed(0) + ' ms';
 }
 document.getElementById('regenerate-world').addEventListener('click', () => {
-  worldSeed = (seedInput.value || 'CORE-LOWPOLY-01').trim().slice(0, 48);
-  for (const mesh of chunks.values()) mesh.dispose();
-  chunks.clear(); lastChunkX = 999999; stream(true);
+  worldSeed = (seedInput.value || 'CORE-PLANET-BASELINE-01').trim().slice(0, 48);
+  seedInput.value = worldSeed;
+  buildPlanet();
 });
-scene.onBeforeRenderObservable.add(() => {
-  stream();
-  if (performance.now() - lastStats > 500) {
-    const tris = [...chunks.values()].reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0);
-    stats.textContent = chunks.size + ' chunks · ' + Math.round(tris).toLocaleString() + ' triangles · ' + engine.getFps().toFixed(0) + ' FPS';
-    lastStats = performance.now();
-  }
-});
-stream(true);
+buildPlanet();
 engine.runRenderLoop(() => scene.render());
 window.addEventListener('resize', () => engine.resize());
 window.addEventListener('beforeunload', () => { scene.dispose(); engine.dispose(); });
