@@ -72,45 +72,58 @@ export class CoreSurfaceImageryProvider {
     const point = this.spherePoint(lon, lat);
     const warpStrength = Number(p.domain_warp_strength ?? 0.22);
     const warp = [
-      this.noise(point[0] * 3 + 101, point[1] * 3 + 103, point[2] * 3 + 107),
-      this.noise(point[0] * 3 + 109, point[1] * 3 + 113, point[2] * 3 + 127),
-      this.noise(point[0] * 3 + 131, point[1] * 3 + 137, point[2] * 3 + 139)
+      this.noise(point[0] * 2.7 + 101, point[1] * 2.7 + 103, point[2] * 2.7 + 107),
+      this.noise(point[0] * 2.7 + 109, point[1] * 2.7 + 113, point[2] * 2.7 + 127),
+      this.noise(point[0] * 2.7 + 131, point[1] * 2.7 + 137, point[2] * 2.7 + 139)
     ];
     const warped = point.map((value, index) => value + warp[index] * warpStrength);
 
-    const continental = this.fractal(warped, Number(p.continental_frequency ?? 2.4), 4, 0.52);
-    const regional = this.fractal(warped, Number(p.regional_frequency ?? 16), 4, 0.5);
-    const mountainFrequency = Number(p.mountain_frequency ?? 7.5);
-    const mountainSource = this.fractal(warped, mountainFrequency, 4, 0.48);
-    const ridges = 1 - Math.abs(mountainSource);
-    const detail = this.fractal(warped, Number(p.detail_frequency ?? 48), 7, 0.48);
-
-    // Add geographically continuous local relief. The base frequency scales
-    // with planetary radius so the same generator produces comparable
-    // kilometer-scale terrain on small and large worlds.
-    const localFrequency = Math.max(256, Math.min(2048, this.radiusKm * 0.25));
-    const localDetail = this.fractal(warped, localFrequency, 4, 0.52);
-    const localRidge = 1 - Math.abs(localDetail);
+    // Broad continental plates, then regional terrain systems. These fields
+    // are spherical and deterministic, so the orbital globe and surface view
+    // sample exactly the same geography.
+    const continentalA = this.fractal(warped, Number(p.continental_frequency ?? 2.4), 5, 0.53);
+    const continentalB = this.fractal(warped, Number(p.continental_frequency ?? 2.4) * 2.15, 3, 0.5);
+    const continental = continentalA * 0.78 + continentalB * 0.22;
+    const regional = this.fractal(warped, Number(p.regional_frequency ?? 16), 5, 0.52);
+    const mountainSource = this.fractal(warped, Number(p.mountain_frequency ?? 7.5), 5, 0.5);
+    const ridgeSignal = 1 - Math.abs(mountainSource);
+    const detail = this.fractal(warped, Number(p.detail_frequency ?? 48), 6, 0.48);
+    const fine = this.fractal(warped, Math.max(96, Number(p.detail_frequency ?? 48) * 2.5), 3, 0.5);
 
     const hydro = Math.max(0, Math.min(1, Number(p.hydrographics_fraction ?? 0.5)));
-    const seaThreshold = (hydro - 0.5) * 1.35;
-    const landSignal = continental * 0.72 + regional * 0.20 + detail * 0.08;
-    const land = p.surface_water_allowed === false || landSignal > seaThreshold;
+    const seaThreshold = (hydro - 0.5) * 1.15;
+    const landSignal = continental * 0.84 + regional * 0.12 + detail * 0.04;
+    const waterAllowed = p.surface_water_allowed !== false;
+    const land = !waterAllowed || landSignal > seaThreshold;
+    const elevationScale = Number(p.elevation_scale_km ?? 12);
+    const oceanDepth = Number(p.ocean_depth_scale_km ?? 4);
 
-    const mountainThreshold = Number(p.mountain_threshold ?? 0.62);
-    const hillThreshold = Number(p.hill_threshold ?? 0.14);
     let elevation;
+    let terrainClass;
     if (!land) {
-      elevation = -Math.max(0.02, (seaThreshold - landSignal) * Number(p.ocean_depth_scale_km ?? 4));
+      const basin = Math.max(0, seaThreshold - landSignal);
+      const shelf = Math.max(0, 1 - basin * 7);
+      elevation = -(0.08 + basin * oceanDepth * 1.8 + shelf * 0.10);
+      terrainClass = 'ocean';
     } else {
       const continentalLift = Math.max(0, landSignal - seaThreshold);
-      const regionalRelief = Math.max(0, regional - hillThreshold);
-      const mountainRelief = Math.max(0, ridges - (1 - mountainThreshold)) * Math.max(0, mountainSource);
-      const relief = continentalLift * 0.32 + regionalRelief * 0.30 + mountainRelief * 0.55 + Math.abs(detail) * 0.035;
-      const macroElevation = relief * Number(p.elevation_scale_km ?? 12) * Number(p.relief_exaggeration ?? 2.5) * 0.20;
-      const localReliefKm = Math.max(0.05, Number(p.elevation_scale_km ?? 12) * 0.025);
-      const localElevation = (localDetail * 0.55 + localRidge * 0.18) * localReliefKm;
-      elevation = Math.max(0.015, macroElevation + localElevation);
+      const upland = Math.max(0, regional - 0.04);
+      const mountainMask = Math.max(0, ridgeSignal - 0.30) / 0.70;
+      const mountainCore = Math.pow(mountainMask, 2.15) * Math.max(0, mountainSource * 1.25 + 0.15);
+      const foothills = Math.max(0, ridgeSignal - 0.48) * Math.max(0, regional + 0.2);
+      const broadRelief = continentalLift * 0.55 + upland * 0.42;
+      const mountainRelief = mountainCore * 0.95 + foothills * 0.22;
+      const erosion = Math.abs(detail) * 0.055 + Math.abs(fine) * 0.018;
+      elevation = Math.max(0.012,
+        (broadRelief + mountainRelief + erosion) *
+        elevationScale * Number(p.relief_exaggeration ?? 2.5) * 0.36
+      );
+      // Carve broad valleys into the highlands while retaining continuous
+      // height values at every coordinate.
+      elevation -= Math.max(0, 0.18 - Math.abs(regional - 0.02)) * elevationScale * 0.08;
+      elevation = Math.max(0.008, elevation);
+      terrainClass = mountainRelief > 0.22 ? 'mountain'
+        : elevation > elevationScale * 0.16 ? 'upland' : 'lowland';
     }
 
     for (const feature of this.modifications) {
@@ -133,29 +146,38 @@ export class CoreSurfaceImageryProvider {
       }
     }
 
-    return { land, elevationKm: elevation, continental, regional, detail, localDetail };
+    return { land, elevationKm: elevation, continental, regional, detail, fine, mountainSource, terrainClass };
   }
-
   heightMeters(lon, lat) {
     return this.field(lon, lat).elevationKm * 1000;
   }
 
   sample(lon, lat) {
-    const { land, elevationKm, regional, localDetail } = this.field(lon, lat);
-    if (!land) return [35, 77, 104];
+    const field = this.field(lon, lat);
+    const { land, elevationKm, regional, detail, fine, terrainClass } = field;
+    if (!land) {
+      const depth = Math.min(1, Math.max(0, -elevationKm / 12));
+      const shelf = Math.max(0, 1 - depth * 3);
+      return [
+        Math.round(18 + shelf * 18),
+        Math.round(43 + shelf * 42),
+        Math.round(76 + shelf * 54)
+      ];
+    }
+
     let base;
-    if (elevationKm > 3.0) base = [139, 132, 121];
-    else if (elevationKm > 1.2) base = [132, 119, 88];
-    else if (elevationKm > 0.35) base = [112, 119, 76];
-    else if (regional > 0.18) base = [91, 119, 72];
-    else base = [76, 113, 74];
+    if (terrainClass === 'mountain' || elevationKm > 4.2) base = [126, 119, 108];
+    else if (elevationKm > 2.2) base = [139, 130, 105];
+    else if (elevationKm > 0.9) base = [119, 126, 82];
+    else if (regional < -0.12) base = [151, 139, 99];
+    else if (regional > 0.20) base = [82, 116, 65];
+    else base = [103, 132, 76];
 
-    // Subtle deterministic surface variation keeps close-range imagery from
-    // becoming a single flat color while remaining continuous across tiles.
-    const shade = 1 + localDetail * 0.16;
-    return base.map(channel => Math.max(0, Math.min(255, Math.round(channel * shade))));
+    // Stable moisture/rock variation; the renderer adds lighting and slope
+    // shading without inventing a second, disconnected terrain texture.
+    const variation = 1 + detail * 0.13 + fine * 0.045;
+    return base.map(channel => Math.max(0, Math.min(255, Math.round(channel * variation))));
   }
-
   requestImage(x, y, level) {
     const rect = this.tilingScheme.tileXYToRectangle(x, y, level);
     const canvas = document.createElement('canvas');
