@@ -84,8 +84,9 @@ function displayWorld(data) {
   status.textContent = 'CORE WORLD DATA READY';
   engine.textContent = 'RENDERER: CESIUMJS · GLOBE ACTIVE';
   byId('renderer-status').textContent =
-    'CesiumJS globe initialized. ' + rendererStatus.radiusKm.toLocaleString()
-    + ' km spherical ellipsoid. CORE seeded fractal terrain and authored elevation features active; atmosphere and water geometry remain deferred.';
+    'CesiumJS globe initialized. Double-click a location to fly down to surface altitude; use the return-to-orbit action in the console API to go back. '
+    + rendererStatus.radiusKm.toLocaleString()
+    + ' km spherical ellipsoid. CORE procedural terrain is active; high-detail local surface rendering remains the next stage.';
   errorPanel.hidden = true;
 
   window.CORE_PLANETARY_PROTOTYPE = {
@@ -96,6 +97,7 @@ function displayWorld(data) {
       contractFingerprint: data.environment_contract?.fingerprint ?? null,
       geographyCells: cellCount
     }),
+    returnToOrbit: () => planetaryRenderer?.returnToOrbit(),
     resolveWorld: async () => {
       const next = await resolveWorldData();
       displayWorld(next);
