@@ -29,7 +29,7 @@ function localRelief(east, north, baseHeight) {
 
 export function createPlanetarySurfaceRenderer(host, surface, latitude, longitude, radiusKm) {
   const chunkSize = 12_000;
-  const chunkRadius = 3;
+  const chunkRadius = 5;
   const centerLat = latitude * Math.PI / 180;
   const centerLon = longitude * Math.PI / 180;
   const radius = radiusKm * 1000;
@@ -134,20 +134,22 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
       chunkCenterZ = nextZ;
       refreshChunkQueue();
     }
-    // Limit mesh construction to one chunk per frame to avoid a long hitch.
-    const request = pendingChunks.shift();
-    if (!request) return;
-    const key = request.x + ',' + request.z;
-    if (terrainChunks.has(key)) return;
-    const mesh = buildChunk(request.x, request.z, request.segments);
-    mesh.userData.segments = request.segments;
-    terrainChunks.set(key, mesh);
-    scene.add(mesh);
+    // Build a small batch each frame: enough to keep ahead of travel without
+    // creating a single large synchronous terrain-generation stall.
+    for (let built = 0; built < 2 && pendingChunks.length; built++) {
+      const request = pendingChunks.shift();
+      const key = request.x + ',' + request.z;
+      if (terrainChunks.has(key)) continue;
+      const mesh = buildChunk(request.x, request.z, request.segments);
+      mesh.userData.segments = request.segments;
+      terrainChunks.set(key, mesh);
+      scene.add(mesh);
+    }
   }
 
   const scene = new THREE.Scene();
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(170_000, 32, 20),
+    new THREE.SphereGeometry(1_000_000, 32, 20),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -175,7 +177,7 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   sun.position.set(-24_000, 35_000, 18_000);
   scene.add(sun);
 
-  const camera = new THREE.PerspectiveCamera(62, 1, 1, 180_000);
+  const camera = new THREE.PerspectiveCamera(62, 1, 1, 2_500_000);
   camera.up.set(0, 1, 0);
   camera.position.set(0, 6200, 15_000);
   camera.rotation.order = 'YXZ';
@@ -257,6 +259,9 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     camera.rotation.y = yaw;
     camera.rotation.x = pitch;
     updateTerrainStreaming();
+    // Keep the procedural sky centered on the camera. A fixed sky sphere
+    // eventually leaves the camera behind and exposes the clear-color void.
+    sky.position.copy(camera.position);
     renderer.render(scene, camera);
   }
 
