@@ -48,8 +48,8 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     const positions = geometry.attributes.position;
     const heights = new Float32Array(positions.count);
     const colors = new Float32Array(positions.count * 3);
-    const chunkOriginX = chunkX * chunkSize;
-    const chunkOriginZ = chunkZ * chunkSize;
+    const chunkOriginX = (chunkX + 0.5) * chunkSize;
+    const chunkOriginZ = (chunkZ + 0.5) * chunkSize;
     const color = new THREE.Color();
 
     for (let i = 0; i < positions.count; i++) {
