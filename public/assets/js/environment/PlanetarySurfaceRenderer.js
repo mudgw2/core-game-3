@@ -58,8 +58,10 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   scene.add(sun);
 
   const camera = new THREE.PerspectiveCamera(62, 1, 1, 180_000);
-  camera.position.set(0, 1800, 13_000);
-  camera.lookAt(0, 450, -12_000);
+  camera.up.set(0, 1, 0);
+  camera.position.set(0, 6200, 15_000);
+  camera.rotation.order = 'YXZ';
+  camera.lookAt(0, 0, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
@@ -70,8 +72,11 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   renderer.domElement.setAttribute('aria-label', 'CORE procedural planetary surface');
   host.appendChild(renderer.domElement);
 
-  let yaw = 0;
-  let pitch = -0.08;
+  // Preserve the downward-facing orientation established by lookAt(). The
+  // previous hard-coded near-horizontal pitch overwrote that orientation on
+  // the first animation frame, making the terrain appear inverted or vanish.
+  let yaw = camera.rotation.y;
+  let pitch = camera.rotation.x;
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
@@ -83,7 +88,9 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   const onPointerMove = event => {
     if (!dragging) return;
     yaw -= (event.clientX - lastX) * 0.003;
-    pitch = THREE.MathUtils.clamp(pitch - (event.clientY - lastY) * 0.002, -0.9, 0.55);
+    // Keep the view aimed at the ground; never allow the camera to flip
+    // through the horizon into an upside-down view.
+    pitch = THREE.MathUtils.clamp(pitch - (event.clientY - lastY) * 0.002, -1.35, -0.04);
     lastX = event.clientX; lastY = event.clientY;
   };
   const onPointerUp = () => { dragging = false; };
@@ -91,8 +98,8 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   const onKeyUp = event => { keys.delete(event.code); };
   const onWheel = event => {
     camera.position.multiplyScalar(event.deltaY > 0 ? 1.12 : 0.89);
-    camera.position.y = Math.max(80, Math.min(9000, camera.position.y));
-    camera.position.z = Math.max(900, Math.min(32_000, camera.position.z));
+    camera.position.y = Math.max(500, Math.min(12_000, camera.position.y));
+    camera.position.z = Math.max(1800, Math.min(32_000, camera.position.z));
   };
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
