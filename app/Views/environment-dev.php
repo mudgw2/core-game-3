@@ -34,7 +34,7 @@ $bundleReady = is_file($bundlePath);
     <section class="control-section"><h2>Authoritative world data</h2><dl class="world-summary">
       <div><dt>World name</dt><dd id="summary-name">—</dd></div><div><dt>World ID</dt><dd id="summary-id">—</dd></div><div><dt>World seed</dt><dd id="summary-seed">—</dd></div><div><dt>Planet radius</dt><dd id="summary-radius">—</dd></div><div><dt>Geography cells</dt><dd id="summary-geography">—</dd></div><div><dt>Terrain algorithm</dt><dd id="summary-terrain">—</dd></div><div><dt>Contract fingerprint</dt><dd id="summary-fingerprint">—</dd></div>
     </dl></section>
-    <section class="control-section"><h2>Renderer status</h2><p id="renderer-status" class="status-note">No rendering engine is active. This is intentional while the Cesium foundation is prepared.</p><p class="status-note">Water is deliberately absent. It will remain a separate placeholder system until terrain, atmosphere, lighting and camera behavior are stable.</p></section>
+    <section class="control-section"><h2>Renderer status</h2><p id="renderer-status" class="status-note">No rendering engine is active. This is intentional while the Cesium foundation is prepared.</p><p class="status-note">Double-click a location on the globe to descend to surface altitude.</p><button id="return-to-orbit" class="primary-action" type="button">Return to orbit</button><p class="status-note">High-detail local surface rendering is a separate upcoming stage.</p><p class="status-note">Water remains deferred until terrain, atmosphere, lighting and camera behavior are stable.</p></section>
     <footer class="sidebar-footer"><a href="/core-game-3/roadmap.php">DEVELOPMENT ROADMAP ↗</a></footer>
   </aside>
 </main>
