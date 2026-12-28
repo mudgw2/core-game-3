@@ -16,8 +16,6 @@ function valueNoise(x, z) {
 }
 
 function localRelief(east, north, baseHeight) {
-  // World-space multi-band detail: broad ridges, dissected hills, and
-  // smaller rocky relief. Coordinates are relative to the selected location.
   const broad = valueNoise(east / 8500, north / 8500);
   const ridge = 1 - Math.abs(valueNoise(east / 3100 + 19, north / 3100 - 7));
   const hills = valueNoise(east / 950 + 43, north / 950 + 11);
@@ -25,11 +23,7 @@ function localRelief(east, north, baseHeight) {
   const rock = valueNoise(east / 74 + 101, north / 74 - 53);
   const landFactor = baseHeight < 0 ? 0.12 : 1;
   return landFactor * (
-    broad * 115
-    + (ridge - 0.48) * 260
-    + hills * 92
-    + fine * 27
-    + rock * 7
+    broad * 115 + (ridge - 0.48) * 260 + hills * 92 + fine * 27 + rock * 7
   );
 }
 
@@ -64,8 +58,6 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     const h = heights[i];
     const slope = 1 - Math.max(0, normals.getY(i));
     const detail = valueNoise(positions.getX(i) / 180, positions.getZ(i) / 180);
-    // Elevation + slope material blending: water, lowland soil/grass,
-    // dry uplands, exposed rock, and high-altitude snow.
     if (h < -80) color.set('#244c68');
     else if (h < 0) color.set('#8c927c');
     else if (h > 4200) color.set('#e1e2df');
@@ -81,10 +73,7 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
   const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 1,
-    metalness: 0,
-    side: THREE.DoubleSide
+    vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide
   });
   const terrain = new THREE.Mesh(geometry, material);
   terrain.frustumCulled = false;
@@ -105,8 +94,7 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
           float h = clamp(normalize(vDirection).y * 0.5 + 0.5, 0.0, 1.0);
           vec3 horizon = vec3(0.70, 0.76, 0.76);
           vec3 zenith = vec3(0.12, 0.29, 0.43);
-          float t = smoothstep(0.02, 0.92, h);
-          vec3 skyColor = mix(horizon, zenith, t);
+          vec3 skyColor = mix(horizon, zenith, smoothstep(0.02, 0.92, h));
           float glow = exp(-pow((h - 0.52) * 15.0, 2.0));
           skyColor += vec3(0.16, 0.12, 0.07) * glow;
           gl_FragColor = vec4(skyColor, 1.0);
@@ -114,8 +102,7 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     })
   );
   sky.renderOrder = -10;
-  scene.add(sky);
-  scene.add(terrain);
+  scene.add(sky, terrain);
   scene.add(new THREE.HemisphereLight('#e4f2ff', '#554b36', 1.8));
   const sun = new THREE.DirectionalLight('#fff0d4', 2.2);
   sun.position.set(-24_000, 35_000, 18_000);
@@ -126,31 +113,8 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   camera.position.set(0, 6200, 15_000);
   camera.rotation.order = 'YXZ';
   camera.lookAt(0, 0, 0);
-
   let yaw = camera.rotation.y;
   let pitch = camera.rotation.x;
-  let dragging = false;
-  let lastX = 0;
-  let lastY = 0;
-  const keys = new Set();
-  const onPointerDown = event => {
-    dragging = true; lastX = event.clientX; lastY = event.clientY;
-    renderer.domElement.setPointerCapture(event.pointerId);
-  };
-  const onPointerMove = event => {
-    if (!dragging) return;
-    yaw -= (event.clientX - lastX) * 0.003;
-    pitch = THREE.MathUtils.clamp(pitch - (event.clientY - lastY) * 0.002, -1.35, -0.04);
-    lastX = event.clientX; lastY = event.clientY;
-  };
-  const onPointerUp = () => { dragging = false; };
-  const onKeyDown = event => { keys.add(event.code); };
-  const onKeyUp = event => { keys.delete(event.code); };
-  const onWheel = event => {
-    camera.position.multiplyScalar(event.deltaY > 0 ? 1.12 : 0.89);
-    camera.position.y = Math.max(500, Math.min(12_000, camera.position.y));
-    camera.position.z = Math.max(1800, Math.min(32_000, camera.position.z));
-  };
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
@@ -161,26 +125,22 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   renderer.domElement.setAttribute('aria-label', 'CORE procedural planetary surface');
   host.appendChild(renderer.domElement);
 
-  // Preserve the downward-facing orientation established by lookAt(). The
-  // previous hard-coded near-horizontal pitch overwrote that orientation on
-  // the first animation frame, making the terrain appear inverted or vanish.
-  let yaw = camera.rotation.y;
-  let pitch = camera.rotation.x;
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
   const keys = new Set();
   const onPointerDown = event => {
-    dragging = true; lastX = event.clientX; lastY = event.clientY;
+    dragging = true;
+    lastX = event.clientX;
+    lastY = event.clientY;
     renderer.domElement.setPointerCapture(event.pointerId);
   };
   const onPointerMove = event => {
     if (!dragging) return;
     yaw -= (event.clientX - lastX) * 0.003;
-    // Keep the view aimed at the ground; never allow the camera to flip
-    // through the horizon into an upside-down view.
     pitch = THREE.MathUtils.clamp(pitch - (event.clientY - lastY) * 0.002, -1.35, -0.04);
-    lastX = event.clientX; lastY = event.clientY;
+    lastX = event.clientX;
+    lastY = event.clientY;
   };
   const onPointerUp = () => { dragging = false; };
   const onKeyDown = event => { keys.add(event.code); };
@@ -203,6 +163,7 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
   const direction = new THREE.Vector3();
   const forward = new THREE.Vector3();
   const right = new THREE.Vector3();
+
   function resize() {
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);
@@ -210,6 +171,7 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
+
   function animate() {
     if (!active) return;
     frame = requestAnimationFrame(animate);
@@ -229,6 +191,7 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
     camera.rotation.x = pitch;
     renderer.render(scene, camera);
   }
+
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
@@ -246,7 +209,11 @@ export function createPlanetarySurfaceRenderer(host, surface, latitude, longitud
       renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      geometry.dispose(); material.dispose(); renderer.dispose();
+      geometry.dispose();
+      material.dispose();
+      sky.geometry.dispose();
+      sky.material.dispose();
+      renderer.dispose();
       renderer.domElement.remove();
     }
   };
