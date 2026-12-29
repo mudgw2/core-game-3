@@ -24,7 +24,7 @@ final class Bootstrap
   set_exception_handler(static function(\Throwable $exception)use($logger,$correlationId):void{$logger->write('error','http','uncaught_exception','request',$correlationId,['exception'=>get_class($exception),'message'=>substr($exception->getMessage(),0,500),'file'=>basename($exception->getFile()),'line'=>$exception->getLine()]);if(!headers_sent()){http_response_code(500);header('Content-Type: application/json; charset=utf-8');}echo json_encode(['error'=>'Unexpected server error.','correlation_id'=>$correlationId]);});
   $logger->write('info','http','request_started',$method.' '.$path,$correlationId,['build'=>$config['build'],'environment'=>$config['environment']]);
   try{
-   if($method==='GET'&&$path==='/'){header('Content-Type: text/html; charset=utf-8');require $root.'/app/Views/home.php';}
+   if($method==='GET'&&$path==='/'){header('Content-Type: text/html; charset=utf-8');require $root.'/dev/index.php';}
    elseif($method==='GET'&&$path==='/dev/avatars'){(new GameController($config))->show();}
    elseif($method==='GET'&&$path==='/dev/environment'){header('Content-Type: text/html; charset=utf-8');require $root.'/app/Views/environment-dev.php';}
    elseif($method==='GET'&&$path==='/dev/celestial'){header('Content-Type: text/html; charset=utf-8');require $root.'/app/Views/celestial-dev.php';}
