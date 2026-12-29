@@ -19,7 +19,7 @@
             <p><a href="/core-game-3/dev/avatars/">Avatar &amp; Model Workbench</a></p>
             <p><a href="/core-game-3/dev/environment/">Environment Workbench</a></p>
             <p><a href="/core-game-3/dev/celestial/">Universe &amp; Celestial Workbench</a></p>
-            <p><a href="/core-game-3/roadmap.php">Development Roadmap</a></p>
+            <p><a href="/core-game-3/roadmap">Development Roadmap</a></p>
         </section>
 
         <footer class="home-footer">CORE 3.0 · DEVELOPMENT BUILD</footer>
